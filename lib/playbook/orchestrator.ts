@@ -1,0 +1,867 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "../generated/prisma/client";
+import { prisma } from "../db";
+import { normalizeStoredLinks } from "../analysis/types";
+import { loadRawMessage } from "../raw-message";
+import { captureHeaders, type CapturedHeaders } from "../headers-core";
+import { PHISHING_PLAYBOOK, stageByOrdinal } from "./definition";
+import {
+  LEASE_MS,
+  MAX_STAGE_ATTEMPTS,
+  STAGE_TIMEOUT_MS,
+  afterFailedAttempt,
+  boundJson,
+  evaluateStage,
+  finalRunStatus,
+  guardVerdict,
+  nextRunnableStage,
+  safeErrorCode,
+  withTimeout,
+  type CoverageGap,
+  type StageStatus,
+  type Verdict,
+} from "./state";
+import {
+  STAGE_EXECUTORS,
+  type InvestigationContext,
+  type RawLoad,
+  type StageExecutor,
+} from "./stages";
+
+/*
+ * Persistent, resumable Playbook orchestration.
+ *
+ * - One active run per email (unique activeKey); starting again returns it.
+ * - A worker must hold the run's lease; every write re-checks the lease
+ *   (fencing), so a stalled worker can never overwrite a newer one.
+ * - Stages run strictly in order; completed stages are never re-executed.
+ * - Attempts are counted before execution, so crashes cannot loop forever.
+ * - Every transition is written to the append-only PlaybookEvent trail.
+ */
+
+const PLAYBOOK = PHISHING_PLAYBOOK;
+const ACTIVE_RUN_LIMIT_PER_USER = 5;
+type Tx = Prisma.TransactionClient;
+type Actor = "SYSTEM" | "USER" | "AGENT" | "TOOL";
+
+export function playbookEnabled() {
+  return process.env.PLAYBOOK_ENABLED === "true";
+}
+
+function event(
+  tx: Tx,
+  runId: string,
+  type: string,
+  actor: Actor,
+  detail: Record<string, unknown> = {},
+  stageRunId?: string,
+) {
+  return tx.playbookEvent.create({
+    data: {
+      runId,
+      stageRunId,
+      type,
+      actor,
+      detail: boundJson(detail) as Prisma.InputJsonValue,
+    },
+  });
+}
+
+class LeaseLostError extends Error {
+  constructor() {
+    super("PLAYBOOK_LEASE_LOST");
+  }
+}
+
+/** Fencing: the write succeeds only while this worker still owns the lease. */
+async function assertLease(tx: Tx, runId: string, workerId: string, now: Date) {
+  const owned = await tx.playbookRun.count({
+    where: { id: runId, leaseOwner: workerId, leaseUntil: { gt: now } },
+  });
+  if (!owned) throw new LeaseLostError();
+}
+
+export async function startPlaybookRun(
+  userId: string,
+  storedEmailId: string,
+  trigger: "USER" | "AUTOMATIC" = "USER",
+) {
+  const email = await prisma.storedEmail.findFirst({
+    where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  if (!email) throw new Error("EMAIL_NOT_FOUND");
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const existing = await tx.playbookRun.findUnique({
+        where: { activeKey: storedEmailId },
+      });
+      if (existing) {
+        if (existing.userId !== userId) throw new Error("EMAIL_NOT_FOUND");
+        return { run: existing, created: false };
+      }
+      const active = await tx.playbookRun.count({
+        where: { userId, activeKey: { not: null } },
+      });
+      if (active >= ACTIVE_RUN_LIMIT_PER_USER)
+        throw new Error("PLAYBOOK_ACTIVE_LIMIT_REACHED");
+      const run = await tx.playbookRun.create({
+        data: {
+          userId,
+          storedEmailId,
+          playbookId: PLAYBOOK.id,
+          playbookVersion: PLAYBOOK.version,
+          activeKey: storedEmailId,
+          trigger,
+          stages: {
+            create: PLAYBOOK.stages.map((stage) => ({
+              stageId: stage.id,
+              ordinal: stage.ordinal,
+              maxAttempts: MAX_STAGE_ATTEMPTS,
+            })),
+          },
+        },
+      });
+      await event(
+        tx,
+        run.id,
+        "RUN_CREATED",
+        trigger === "USER" ? "USER" : "SYSTEM",
+        {
+          playbookId: PLAYBOOK.id,
+          playbookVersion: PLAYBOOK.version,
+          stages: PLAYBOOK.stages.map((stage) => stage.id),
+        },
+      );
+      return { run, created: true };
+    });
+  } catch (error) {
+    // A concurrent start for the same email lost the unique activeKey race.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      const existing = await prisma.playbookRun.findFirst({
+        where: { activeKey: storedEmailId, userId },
+      });
+      if (existing) return { run: existing, created: false };
+    }
+    throw error;
+  }
+}
+
+async function acquireLease(runId: string, workerId: string, now: Date) {
+  const acquired = await prisma.playbookRun.updateMany({
+    where: {
+      id: runId,
+      status: { in: ["QUEUED", "RUNNING", "WAITING"] },
+      nextRunAt: { lte: now },
+      OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
+    },
+    data: {
+      leaseOwner: workerId,
+      leaseUntil: new Date(now.getTime() + LEASE_MS),
+    },
+  });
+  return acquired.count === 1;
+}
+
+async function releaseLease(runId: string, workerId: string) {
+  await prisma.playbookRun.updateMany({
+    where: { id: runId, leaseOwner: workerId },
+    data: { leaseOwner: null, leaseUntil: null },
+  });
+}
+
+async function buildContext(run: {
+  id: string;
+  userId: string;
+  storedEmailId: string;
+}): Promise<InvestigationContext> {
+  const email = await prisma.storedEmail.findFirst({
+    where: {
+      id: run.storedEmailId,
+      userId: run.userId,
+      expiresAt: { gt: new Date() },
+    },
+    include: { attachments: true },
+  });
+  if (!email) throw new Error("EMAIL_NOT_FOUND");
+  const done = await prisma.playbookStageRun.findMany({
+    where: {
+      runId: run.id,
+      status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] },
+    },
+    orderBy: { ordinal: "asc" },
+    include: {
+      evidence: {
+        select: { kind: true, dedupKey: true, value: true, observation: true },
+      },
+    },
+  });
+  let raw: Promise<RawLoad> | null = null;
+  const loadRaw = () =>
+    (raw ??= (async (): Promise<RawLoad> => {
+      const result = await loadRawMessage(run.userId, run.storedEmailId);
+      if (!result.available) return result;
+      let headers: CapturedHeaders | null = null;
+      try {
+        const { default: PostalMime } = await import("postal-mime");
+        const parsed = await PostalMime.parse(result.bytes, {
+          maxNestingDepth: 40,
+        });
+        headers = captureHeaders(
+          parsed.headers.map((item) => ({
+            name: item.originalKey || item.key,
+            value: item.value,
+          })),
+        );
+      } catch {
+        headers = null;
+      }
+      return {
+        available: true,
+        source: result.source,
+        sha256: result.sha256,
+        headers,
+      };
+    })());
+  return {
+    playbook: PLAYBOOK,
+    email: {
+      id: email.id,
+      source: email.source,
+      sender: email.sender,
+      replyTo: email.replyTo,
+      recipients: email.recipients,
+      subject: email.subject,
+      receivedAt: email.receivedAt,
+      plainTextBody: email.plainTextBody,
+      links: normalizeStoredLinks(email.extractedLinks),
+      attachments: email.attachments.map((item) => ({
+        fileName: item.fileName,
+        mimeType: item.mimeType,
+        sizeBytes: item.sizeBytes,
+        sha256: item.sha256,
+        md5: item.md5,
+        gmailAttachmentId: item.gmailAttachmentId,
+      })),
+      selectedHeaders: (email.selectedHeaders || {}) as Record<
+        string,
+        string | null
+      >,
+      rawHeaders: (email.rawHeaders as CapturedHeaders | null) ?? null,
+    },
+    loadRaw,
+    priorStages: done.map((stage) => ({
+      stageId: stage.stageId,
+      status: stage.status,
+      output: stage.output,
+      gaps: stage.gaps as CoverageGap[],
+      evidence: stage.evidence,
+    })),
+    findSimilarMessages: (keys) =>
+      findSimilarMessages(run.userId, run.storedEmailId, keys),
+  };
+}
+
+/** Searches only this user's unexpired emails; parameters are bound, never interpolated. */
+async function findSimilarMessages(
+  userId: string,
+  excludeId: string,
+  keys: { senderDomain: string | null; urlHosts: string[]; sha256: string[] },
+) {
+  const now = new Date();
+  const matches = new Map<
+    string,
+    { id: string; subject: string | null; matchedOn: string[] }
+  >();
+  const add = (
+    rows: { id: string; subject: string | null }[],
+    label: string,
+  ) => {
+    for (const row of rows) {
+      const entry = matches.get(row.id) ?? {
+        id: row.id,
+        subject: row.subject,
+        matchedOn: [],
+      };
+      if (!entry.matchedOn.includes(label)) entry.matchedOn.push(label);
+      matches.set(row.id, entry);
+    }
+  };
+  const base = { userId, id: { not: excludeId }, expiresAt: { gt: now } };
+  if (keys.senderDomain)
+    add(
+      await prisma.storedEmail.findMany({
+        where: {
+          ...base,
+          sender: { contains: `@${keys.senderDomain}`, mode: "insensitive" },
+        },
+        select: { id: true, subject: true },
+        take: 20,
+      }),
+      `sender_domain:${keys.senderDomain}`,
+    );
+  if (keys.sha256.length)
+    add(
+      await prisma.storedEmail.findMany({
+        where: {
+          ...base,
+          attachments: { some: { sha256: { in: keys.sha256 } } },
+        },
+        select: { id: true, subject: true },
+        take: 20,
+      }),
+      "attachment_hash",
+    );
+  for (const host of keys.urlHosts.slice(0, 10)) {
+    const rows = await prisma.$queryRaw<
+      { id: string; subject: string | null }[]
+    >`
+      SELECT "id", "subject" FROM "StoredEmail"
+      WHERE "userId" = ${userId} AND "id" <> ${excludeId} AND "expiresAt" > ${now}
+        AND "extractedLinks"::text ILIKE ${`%${host.replace(/[\\%_]/g, "\\$&")}%`}
+      LIMIT 20`;
+    add(rows, `url_host:${host}`);
+  }
+  return [...matches.values()].slice(0, 25);
+}
+
+export type AdvanceResult =
+  | { state: "NOT_DUE" }
+  | { state: "STAGE_DONE"; stageId: string; status: StageStatus }
+  | { state: "RETRY_SCHEDULED"; stageId: string; errorCode: string }
+  | { state: "RUN_FINISHED"; status: string }
+  | { state: "RUN_FAILED"; errorCode: string };
+
+/**
+ * Advances one run by exactly one stage. Safe to call concurrently and
+ * repeatedly: only the lease holder runs, and only the next stage in order.
+ */
+export async function advancePlaybookRun(
+  runId: string,
+  options: { executors?: Record<string, StageExecutor>; now?: () => Date } = {},
+): Promise<AdvanceResult> {
+  const executors = options.executors ?? STAGE_EXECUTORS;
+  const clock = options.now ?? (() => new Date());
+  const workerId = randomUUID();
+  if (!(await acquireLease(runId, workerId, clock())))
+    return { state: "NOT_DUE" };
+  try {
+    const run = await prisma.playbookRun.findUniqueOrThrow({
+      where: { id: runId },
+      include: { stages: { orderBy: { ordinal: "asc" } } },
+    });
+
+    let next;
+    try {
+      next = nextRunnableStage(run.stages);
+    } catch (error) {
+      return await failRun(run.id, workerId, safeErrorCode(error), clock());
+    }
+    if (!next) return await finishRun(run.id, workerId, clock());
+
+    const definition = stageByOrdinal(PLAYBOOK, next.ordinal);
+    const executor = executors[definition.id];
+    if (!executor)
+      return await failRun(
+        run.id,
+        workerId,
+        "PLAYBOOK_EXECUTOR_MISSING",
+        clock(),
+      );
+
+    if (
+      next.status === "WAITING_RETRY" &&
+      next.nextAttemptAt &&
+      next.nextAttemptAt > clock()
+    ) {
+      await prisma.playbookRun.updateMany({
+        where: { id: run.id, leaseOwner: workerId },
+        data: { status: "WAITING", nextRunAt: next.nextAttemptAt },
+      });
+      return { state: "NOT_DUE" };
+    }
+
+    // A stage interrupted repeatedly (e.g. a crashing worker) has used its attempts.
+    if (next.attempts >= next.maxAttempts)
+      return await failStage(
+        run.id,
+        next.id,
+        definition.id,
+        workerId,
+        "STAGE_ATTEMPTS_EXHAUSTED",
+        next.attempts,
+        next.maxAttempts,
+        clock(),
+      );
+
+    // Count the attempt before executing, so a crash still consumes it.
+    const recovered = next.status === "RUNNING";
+    const attempt = next.attempts + 1;
+    await prisma.$transaction(async (tx) => {
+      await assertLease(tx, run.id, workerId, clock());
+      await tx.playbookStageRun.update({
+        where: { id: next.id },
+        data: {
+          status: "RUNNING",
+          attempts: attempt,
+          startedAt: next.startedAt ?? clock(),
+          errorCode: null,
+        },
+      });
+      await tx.playbookRun.update({
+        where: { id: run.id },
+        data: {
+          status: "RUNNING",
+          currentOrdinal: next.ordinal,
+          startedAt: run.startedAt ?? clock(),
+        },
+      });
+      if (recovered)
+        await event(
+          tx,
+          run.id,
+          "STAGE_RECOVERED",
+          "SYSTEM",
+          { stageId: definition.id, previousAttempts: next.attempts },
+          next.id,
+        );
+      await event(
+        tx,
+        run.id,
+        "STAGE_STARTED",
+        "SYSTEM",
+        { stageId: definition.id, attempt },
+        next.id,
+      );
+    });
+
+    let result;
+    try {
+      const context = await buildContext(run);
+      result = await withTimeout(executor(context), STAGE_TIMEOUT_MS);
+    } catch (error) {
+      return await failStage(
+        run.id,
+        next.id,
+        definition.id,
+        workerId,
+        safeErrorCode(error),
+        attempt,
+        next.maxAttempts,
+        clock(),
+      );
+    }
+
+    const evaluation = evaluateStage(definition, result);
+    await prisma.$transaction(async (tx) => {
+      await assertLease(tx, run.id, workerId, clock());
+      await tx.playbookEvidence.deleteMany({ where: { stageRunId: next.id } });
+      if (result.evidence.length)
+        await tx.playbookEvidence.createMany({
+          data: result.evidence.slice(0, 500).map((item) => ({
+            runId: run.id,
+            stageRunId: next.id,
+            stageId: definition.id,
+            actionId: item.actionId,
+            kind: item.kind,
+            dedupKey: item.dedupKey.slice(0, 500),
+            value: item.value.slice(0, 2000),
+            observation: item.observation,
+            source: item.source,
+            detail:
+              item.detail === undefined
+                ? undefined
+                : (boundJson(item.detail, 8 * 1024) as Prisma.InputJsonValue),
+          })),
+        });
+      await tx.playbookStageRun.update({
+        where: { id: next.id },
+        data: {
+          status: evaluation.status,
+          completedAt: clock(),
+          nextAttemptAt: null,
+          actions: boundJson(evaluation.actions) as Prisma.InputJsonValue,
+          gaps: evaluation.gaps as unknown as Prisma.InputJsonValue,
+          output: boundJson(result.output) as Prisma.InputJsonValue,
+        },
+      });
+      for (const action of evaluation.actions)
+        await event(
+          tx,
+          run.id,
+          "ACTION_RECORDED",
+          "SYSTEM",
+          {
+            stageId: definition.id,
+            actionId: action.actionId,
+            outcome: action.outcome,
+            reason: action.reason ?? null,
+            summary: action.summary,
+            tools: action.tools ?? [],
+          },
+          next.id,
+        );
+      for (const violation of evaluation.violations)
+        await event(
+          tx,
+          run.id,
+          "COMPLETION_RULE_ENFORCED",
+          "SYSTEM",
+          { stageId: definition.id, violation },
+          next.id,
+        );
+      await event(
+        tx,
+        run.id,
+        "STAGE_COMPLETED",
+        "SYSTEM",
+        {
+          stageId: definition.id,
+          status: evaluation.status,
+          evidenceCount: result.evidence.length,
+          mandatoryGaps: evaluation.gaps.filter((gap) => gap.mandatory).length,
+          nextStage: definition.nextStage,
+        },
+        next.id,
+      );
+      await tx.playbookRun.update({
+        where: { id: run.id },
+        data: {
+          status: "RUNNING",
+          currentOrdinal: Math.min(next.ordinal + 1, PLAYBOOK.stages.length),
+          nextRunAt: clock(),
+          mandatoryGapCount: {
+            increment: evaluation.gaps.filter((gap) => gap.mandatory).length,
+          },
+          optionalGapCount: {
+            increment: evaluation.gaps.filter((gap) => !gap.mandatory).length,
+          },
+        },
+      });
+    });
+    return {
+      state: "STAGE_DONE",
+      stageId: definition.id,
+      status: evaluation.status,
+    };
+  } catch (error) {
+    if (error instanceof LeaseLostError) return { state: "NOT_DUE" };
+    throw error;
+  } finally {
+    await releaseLease(runId, workerId);
+  }
+}
+
+async function failStage(
+  runId: string,
+  stageRunId: string,
+  stageId: string,
+  workerId: string,
+  errorCode: string,
+  attempts: number,
+  maxAttempts: number,
+  now: Date,
+): Promise<AdvanceResult> {
+  const decision = afterFailedAttempt(attempts, maxAttempts, now);
+  await prisma.$transaction(async (tx) => {
+    await assertLease(tx, runId, workerId, now);
+    await tx.playbookStageRun.update({
+      where: { id: stageRunId },
+      data: {
+        status: decision.status,
+        errorCode,
+        nextAttemptAt: decision.nextAttemptAt,
+      },
+    });
+    if (decision.status === "WAITING_RETRY") {
+      await tx.playbookRun.update({
+        where: { id: runId },
+        data: { status: "WAITING", nextRunAt: decision.nextAttemptAt! },
+      });
+      await event(
+        tx,
+        runId,
+        "STAGE_RETRY_SCHEDULED",
+        "SYSTEM",
+        { stageId, errorCode, attempts, nextAttemptAt: decision.nextAttemptAt },
+        stageRunId,
+      );
+    } else {
+      await event(
+        tx,
+        runId,
+        "STAGE_FAILED",
+        "SYSTEM",
+        { stageId, errorCode, attempts },
+        stageRunId,
+      );
+    }
+  });
+  if (decision.status === "FAILED")
+    return failRun(runId, workerId, errorCode, now);
+  return { state: "RETRY_SCHEDULED", stageId, errorCode };
+}
+
+/** A failed mandatory stage fails the run. The verdict is INCOMPLETE, never safe. */
+async function failRun(
+  runId: string,
+  workerId: string,
+  errorCode: string,
+  now: Date,
+): Promise<AdvanceResult> {
+  await prisma.$transaction(async (tx) => {
+    await assertLease(tx, runId, workerId, now);
+    await tx.playbookRun.update({
+      where: { id: runId },
+      data: {
+        status: "FAILED",
+        activeKey: null,
+        errorCode,
+        verdict: "INCOMPLETE",
+        completedAt: now,
+      },
+    });
+    await event(tx, runId, "RUN_FAILED", "SYSTEM", {
+      errorCode,
+      verdict: "INCOMPLETE",
+    });
+  });
+  return { state: "RUN_FAILED", errorCode };
+}
+
+async function finishRun(
+  runId: string,
+  workerId: string,
+  now: Date,
+): Promise<AdvanceResult> {
+  const stages = await prisma.playbookStageRun.findMany({
+    where: { runId },
+    orderBy: { ordinal: "asc" },
+  });
+  const status = finalRunStatus(stages);
+  const verdictStage = stages.find((stage) => stage.stageId === "verdict");
+  const proposed = ((
+    verdictStage?.output as { classification?: Verdict } | null
+  )?.classification ?? "UNDETERMINED") as Verdict;
+  const gaps = stages.flatMap((stage) => stage.gaps as CoverageGap[]);
+  const mandatoryGapCount = gaps.filter((gap) => gap.mandatory).length;
+  const verdict = guardVerdict(proposed, mandatoryGapCount);
+  await prisma.$transaction(async (tx) => {
+    await assertLease(tx, runId, workerId, now);
+    await tx.playbookRun.update({
+      where: { id: runId },
+      data: {
+        status,
+        verdict,
+        activeKey: null,
+        completedAt: now,
+        mandatoryGapCount,
+        optionalGapCount: gaps.length - mandatoryGapCount,
+      },
+    });
+    if (verdict !== proposed)
+      await event(tx, runId, "VERDICT_GUARDED", "SYSTEM", {
+        proposed,
+        verdict,
+        mandatoryGapCount,
+      });
+    await event(tx, runId, "RUN_COMPLETED", "SYSTEM", {
+      status,
+      verdict,
+      mandatoryGapCount,
+    });
+  });
+  return { state: "RUN_FINISHED", status };
+}
+
+/** Drives one run until it finishes, waits, or the deadline passes. */
+export async function drivePlaybookRun(
+  runId: string,
+  deadline: number,
+  options?: Parameters<typeof advancePlaybookRun>[1],
+) {
+  let last: AdvanceResult = { state: "NOT_DUE" };
+  while (Date.now() < deadline) {
+    last = await advancePlaybookRun(runId, options);
+    if (last.state !== "STAGE_DONE") break;
+  }
+  return last;
+}
+
+/** Worker entry point: resumes due, waiting, and interrupted runs (expired leases). */
+export async function processDuePlaybookRuns(options: {
+  limit?: number;
+  deadline: number;
+}) {
+  const now = new Date();
+  const due = await prisma.playbookRun.findMany({
+    where: {
+      status: { in: ["QUEUED", "RUNNING", "WAITING"] },
+      nextRunAt: { lte: now },
+      OR: [{ leaseUntil: null }, { leaseUntil: { lte: now } }],
+    },
+    select: { id: true },
+    orderBy: { nextRunAt: "asc" },
+    take: options.limit ?? 10,
+  });
+  const results: { runId: string; state: string }[] = [];
+  for (const run of due) {
+    if (Date.now() >= options.deadline) break;
+    try {
+      const result = await drivePlaybookRun(run.id, options.deadline);
+      results.push({ runId: run.id, state: result.state });
+    } catch {
+      results.push({ runId: run.id, state: "ERROR" });
+    }
+  }
+  return results;
+}
+
+/**
+ * Resumes a failed run from its failed stage. Completed stages and their
+ * evidence are kept and are not re-executed.
+ */
+export async function retryPlaybookRun(userId: string, runId: string) {
+  return prisma.$transaction(async (tx) => {
+    const run = await tx.playbookRun.findFirst({
+      where: { id: runId, userId },
+      include: { stages: true },
+    });
+    if (!run) throw new Error("PLAYBOOK_RUN_NOT_FOUND");
+    if (run.status !== "FAILED") throw new Error("PLAYBOOK_RUN_NOT_RETRYABLE");
+    const email = await tx.storedEmail.count({
+      where: { id: run.storedEmailId, userId, expiresAt: { gt: new Date() } },
+    });
+    if (!email) throw new Error("EMAIL_NOT_FOUND");
+    const failed = run.stages.filter(
+      (stage) => stage.status === "FAILED" || stage.status === "RUNNING",
+    );
+    await tx.playbookStageRun.updateMany({
+      where: { id: { in: failed.map((stage) => stage.id) } },
+      data: {
+        status: "PENDING",
+        attempts: 0,
+        errorCode: null,
+        nextAttemptAt: null,
+      },
+    });
+    await tx.playbookRun.update({
+      where: { id: run.id },
+      data: {
+        status: "QUEUED",
+        activeKey: run.storedEmailId,
+        errorCode: null,
+        verdict: null,
+        completedAt: null,
+        nextRunAt: new Date(),
+      },
+    });
+    await event(tx, run.id, "RUN_RETRY_REQUESTED", "USER", {
+      resetStages: failed.map((stage) => stage.stageId),
+      keptStages: run.stages
+        .filter(
+          (stage) =>
+            stage.status === "COMPLETED" ||
+            stage.status === "COMPLETED_WITH_GAPS",
+        )
+        .map((stage) => stage.stageId),
+    });
+    return run.id;
+  });
+}
+
+export async function cancelPlaybookRun(userId: string, runId: string) {
+  return prisma.$transaction(async (tx) => {
+    const run = await tx.playbookRun.findFirst({
+      where: { id: runId, userId },
+    });
+    if (!run) throw new Error("PLAYBOOK_RUN_NOT_FOUND");
+    if (!["QUEUED", "RUNNING", "WAITING"].includes(run.status))
+      throw new Error("PLAYBOOK_RUN_NOT_ACTIVE");
+    await tx.playbookStageRun.updateMany({
+      where: { runId, status: { notIn: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+      data: { status: "CANCELLED" },
+    });
+    await tx.playbookRun.update({
+      where: { id: runId },
+      data: {
+        status: "CANCELLED",
+        activeKey: null,
+        leaseOwner: null,
+        leaseUntil: null,
+        completedAt: new Date(),
+        verdict: "INCOMPLETE",
+      },
+    });
+    await event(tx, runId, "RUN_CANCELLED", "USER", {});
+    return runId;
+  });
+}
+
+/** Owner-only view of a run with its stages, evidence, and audit trail. */
+export async function getPlaybookRunForUser(userId: string, runId: string) {
+  return prisma.playbookRun.findFirst({
+    where: {
+      id: runId,
+      userId,
+      storedEmail: { expiresAt: { gt: new Date() } },
+    },
+    select: {
+      id: true,
+      storedEmailId: true,
+      playbookId: true,
+      playbookVersion: true,
+      status: true,
+      verdict: true,
+      currentOrdinal: true,
+      mandatoryGapCount: true,
+      optionalGapCount: true,
+      errorCode: true,
+      trigger: true,
+      createdAt: true,
+      startedAt: true,
+      completedAt: true,
+      stages: {
+        orderBy: { ordinal: "asc" },
+        select: {
+          stageId: true,
+          ordinal: true,
+          status: true,
+          attempts: true,
+          maxAttempts: true,
+          startedAt: true,
+          completedAt: true,
+          nextAttemptAt: true,
+          actions: true,
+          gaps: true,
+          output: true,
+          errorCode: true,
+          evidence: {
+            select: {
+              actionId: true,
+              kind: true,
+              dedupKey: true,
+              value: true,
+              observation: true,
+              source: true,
+            },
+          },
+        },
+      },
+      events: {
+        orderBy: { sequence: "asc" },
+        select: {
+          sequence: true,
+          type: true,
+          actor: true,
+          detail: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+}

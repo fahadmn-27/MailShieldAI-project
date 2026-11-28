@@ -3,6 +3,10 @@ import { prisma } from "@/lib/db";
 import { processMailbox, renewWatch } from "@/lib/gmail/monitor";
 import { recoveryDue, watchNeedsRenewal } from "@/lib/gmail/monitor-core";
 import { cleanupExpiredEmails } from "@/lib/cleanup";
+import {
+  playbookEnabled,
+  processDuePlaybookRuns,
+} from "@/lib/playbook/orchestrator";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -22,6 +26,7 @@ export async function POST(request: Request) {
   if (!authorized(request.headers.get("authorization")))
     return new Response(null, { status: 401 });
   const now = new Date();
+  const startedAt = Date.now();
   // Retention runs on every maintenance tick as well as the daily cron, so
   // expired emails and encrypted raw messages are removed promptly.
   let cleaned = { count: 0, rawMessages: 0 };
@@ -81,7 +86,21 @@ export async function POST(request: Request) {
       }
     }
   }
+  // Resume queued, retrying, and interrupted Playbook investigations with the
+  // time left in this invocation. Disabled unless PLAYBOOK_ENABLED is "true".
+  let playbookRuns: { runId: string; state: string }[] = [];
+  if (playbookEnabled()) {
+    try {
+      playbookRuns = await processDuePlaybookRuns({
+        limit: 10,
+        deadline: startedAt + 240_000,
+      });
+    } catch {
+      console.error("Playbook worker failed during maintenance");
+    }
+  }
   return Response.json({
+    playbookRunsAdvanced: playbookRuns.length,
     checked: connections.length,
     renewed,
     synced,
