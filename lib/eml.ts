@@ -3,19 +3,23 @@ import { Prisma } from "./generated/prisma/client";
 import { prisma } from "./db";
 import { expiresAt } from "./gmail/sync";
 import { parseEml, EML_FILE_SIZE_LIMIT } from "./eml-core";
+import { encryptRawUpload } from "./raw-message";
 export { parseEml, EML_FILE_SIZE_LIMIT } from "./eml-core";
 
 export async function storeEmlUpload(userId: string, file: File) {
   if (file.size > EML_FILE_SIZE_LIMIT) throw new Error("EML_TOO_LARGE");
-  const parsed = await parseEml(
-    Buffer.from(await file.arrayBuffer()),
-    file.name,
-  );
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const parsed = await parseEml(bytes, file.name);
   const duplicate = await prisma.storedEmail.findUnique({
     where: { userId_contentHash: { userId, contentHash: parsed.contentHash } },
     select: { id: true },
   });
   if (duplicate) throw new Error("DUPLICATE_EML");
+  const retention = expiresAt();
+  // The original file is kept only encrypted, bound to this user, and only
+  // until the email's retention timestamp. It is needed for independent
+  // DKIM/SPF/DMARC verification in the Playbook header-analysis stage.
+  const raw = encryptRawUpload(bytes, userId);
   return prisma.storedEmail.create({
     data: {
       userId,
@@ -31,11 +35,22 @@ export async function storeEmlUpload(userId: string, file: File) {
       plainTextBody: parsed.plainTextBody,
       extractedLinks: parsed.extractedLinks as Prisma.InputJsonValue,
       selectedHeaders: parsed.selectedHeaders as Prisma.InputJsonValue,
+      rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
       contentTruncated: parsed.contentTruncated,
       parseNote: parsed.parseNote,
       processingStatus: "NOT_ANALYZED",
-      expiresAt: expiresAt(),
+      expiresAt: retention,
       attachments: { create: parsed.attachments },
+      rawMessage: {
+        create: {
+          userId,
+          ciphertext: raw.ciphertext,
+          sha256: raw.sha256,
+          sizeBytes: raw.sizeBytes,
+          keyVersion: raw.keyVersion,
+          expiresAt: retention,
+        },
+      },
     },
   });
 }

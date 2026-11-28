@@ -1,20 +1,36 @@
 import { cleanupExpiredEmails } from "@/lib/cleanup";
-import { requireEnv } from "@/lib/server-env";
 import { safeEqual } from "@/lib/token-crypto";
-export async function POST(request: Request) {
+
+export const runtime = "nodejs";
+
+/**
+ * Deletes expired emails, their reports and attachments metadata, and their
+ * encrypted raw messages. Accepts CLEANUP_SECRET (manual POST) or CRON_SECRET
+ * (Vercel Cron sends `Authorization: Bearer $CRON_SECRET` with a GET).
+ */
+function authorized(request: Request) {
   const bearer =
     request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || "";
-  let expected = "";
-  try {
-    expected = requireEnv("CLEANUP_SECRET");
-  } catch {
+  if (!bearer) return false;
+  return [process.env.CLEANUP_SECRET, process.env.CRON_SECRET].some((secret) =>
+    Boolean(secret && safeEqual(bearer, secret)),
+  );
+}
+
+async function run(request: Request) {
+  if (!process.env.CLEANUP_SECRET && !process.env.CRON_SECRET)
     return Response.json(
       { error: "Cleanup is not configured." },
       { status: 503 },
     );
-  }
-  if (!safeEqual(bearer, expected))
+  if (!authorized(request))
     return Response.json({ error: "Unauthorized." }, { status: 401 });
   const result = await cleanupExpiredEmails();
-  return Response.json({ deleted: result.count });
+  return Response.json({
+    deleted: result.count,
+    rawMessagesDeleted: result.rawMessages,
+  });
 }
+
+export const GET = run;
+export const POST = run;

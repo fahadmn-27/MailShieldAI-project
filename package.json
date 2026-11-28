@@ -8,6 +8,7 @@
     "build": "prisma generate && next build",
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "node --require ./tests/node-user-shim.cjs --import tsx --test tests/*.test.ts",
+    "test:db": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx --test tests/db/*.test.ts",
     "lint": "eslint .",
     "evaluate": "tsx scripts/evaluate.ts",
     "format:check": "prettier --check .",
