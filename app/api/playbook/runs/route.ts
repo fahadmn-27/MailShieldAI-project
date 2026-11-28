@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     // Progress continues after the response; the maintenance worker resumes anything left over.
     after(async () => {
       try {
-        await drivePlaybookRun(run.id, Date.now() + 240_000);
+        await drivePlaybookRun(run.id, Date.now() + 285_000);
       } catch {
         console.error("Playbook run could not be advanced", { runId: run.id });
       }

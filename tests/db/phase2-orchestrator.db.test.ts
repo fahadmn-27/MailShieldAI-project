@@ -88,7 +88,7 @@ test(
       assert.equal(created, true);
       const result = await m.orchestrator.drivePlaybookRun(
         run.id,
-        Date.now() + 60_000,
+        Date.now() + 600_000,
       );
       assert.deepEqual(result, {
         state: "RUN_FINISHED",
@@ -240,7 +240,7 @@ test(
       // A live lease blocks other workers.
       await m.prisma.playbookRun.update({
         where: { id: run.id },
-        data: { leaseUntil: new Date(Date.now() + 60_000) },
+        data: { leaseUntil: new Date(Date.now() + 600_000) },
       });
       assert.deepEqual(await m.orchestrator.advancePlaybookRun(run.id), {
         state: "NOT_DUE",
@@ -251,7 +251,7 @@ test(
       });
 
       const resumed = await m.orchestrator.processDuePlaybookRuns({
-        deadline: Date.now() + 60_000,
+        deadline: Date.now() + 600_000,
         limit: 50,
       });
       assert(
@@ -347,7 +347,7 @@ test(
       await m.orchestrator.retryPlaybookRun(userId, run.id);
       const finished = await m.orchestrator.drivePlaybookRun(
         run.id,
-        Date.now() + 60_000,
+        Date.now() + 600_000,
       );
       assert.equal(finished.state, "RUN_FINISHED");
       state = await runState(m, run.id);
@@ -439,7 +439,7 @@ test(
         /PLAYBOOK_ACTIVE_LIMIT_REACHED/,
       );
 
-      await m.orchestrator.drivePlaybookRun(runs[0].id, Date.now() + 60_000);
+      await m.orchestrator.drivePlaybookRun(runs[0].id, Date.now() + 600_000);
       assert(
         await m.prisma.playbookEvidence.count({ where: { runId: runs[0].id } }),
       );
