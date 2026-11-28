@@ -1,5 +1,19 @@
 # MailShield AI — Phase 4
 
+## Playbook Phase 2: workflow and job orchestration
+
+The Playbook converts the SOC phishing playbook into a persistent, resumable investigation. It is **off by default** (`PLAYBOOK_ENABLED="true"` turns it on) and does not change existing analysis, reports, labels, notifications, or the dashboard.
+
+- **Definition.** `lib/playbook/phishing-analysis.v1.json` defines the seven stages (Report Intake, Initial Triage, Header Analysis, URL Analysis, Attachment Analysis, Verdict, Post-Incident). Each stage has an objective, required inputs, required actions (mandatory or optional, with tools), expected outputs, completion conditions, and the next stage. It is validated at startup: stages must be in order and hand off strictly to the next one.
+- **Order and completion are enforced.** A stage runs only when every earlier stage is done. Every defined action must report PERFORMED, NOT_APPLICABLE, or NOT_PERFORMED with a reason. An unreported action becomes a gap. "Not applicable" is accepted only when the definition allows it and the stage proved the fact (no URLs, no attachments, no public IPs).
+- **Unknown is never safe.** A mandatory action that was not performed (tool not integrated, service unavailable, consent missing, input unavailable) is recorded as a coverage gap, and the stage is `COMPLETED_WITH_GAPS`. A BENIGN verdict is automatically downgraded to INCONCLUSIVE while mandatory gaps exist. A failed mandatory stage fails the run with verdict INCOMPLETE.
+- **Persistent and resumable.** Runs, stages, evidence, and an append-only audit trail are stored in `PlaybookRun`, `PlaybookStageRun`, `PlaybookEvidence`, and `PlaybookEvent`. A worker must hold a time-limited lease, and every write re-checks it, so two workers never run the same stage. Attempts are counted before execution. A failed stage retries after 1, then 5 minutes, and fails after 3 attempts. An interrupted stage (expired lease) is resumed, completed stages are never re-executed, and a failed run can be resumed from its failed stage.
+- **Execution.** Starting a run processes stages after the response, within the route's time limit. The `/api/gmail/maintenance` job resumes queued, waiting, and interrupted runs on each tick.
+- **Current capability.** Stages run local, read-only collectors: metadata, original-message hash, indicator rules, Received chain, public IPs, receiver-reported SPF/DKIM/DMARC, URL hosts, attachment hashes, and a similar-message search across the user's own stored emails. Independent DNS verification, reputation lookups, sandboxing, and the AI classification are recorded as NOT_PERFORMED until Phases 3 and 4, so every run currently ends `COMPLETED_WITH_GAPS` with verdict `UNDETERMINED`.
+- **API (owner only, same-origin for changes):** `POST /api/playbook/runs` with `{"emailId": "..."}` starts or returns the active run. `GET /api/playbook/runs/{id}` returns stages, actions, evidence, gaps, and the audit trail. `POST /api/playbook/runs/{id}/retry` resumes a failed run. `POST /api/playbook/runs/{id}/cancel` cancels an active run. Each email has at most one active run, and each user at most 5. Investigation data is deleted with its email or account.
+
+Apply the migration `20261129000000_playbook_phase2_orchestration` before deploying.
+
 ## Playbook Phase 1: data capture
 
 This phase prepares the data the upcoming AI Playbook Agent needs. It changes no analysis, scoring, report, label, or UI behavior.

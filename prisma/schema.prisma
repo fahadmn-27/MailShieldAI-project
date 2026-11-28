@@ -82,6 +82,7 @@ model User {
   usageRecords       AnalysisUsage[]
   evaluationRuns     EvaluationRun[]
   rawMessages        RawMessage[]
+  playbookRuns       PlaybookRun[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 }
@@ -232,6 +233,7 @@ model StoredEmail {
   reports           AnalysisReport[]
   notifications     Notification[]
   rawMessage        RawMessage?
+  playbookRuns      PlaybookRun[]
 
   @@unique([gmailConnectionId, gmailMessageId])
   @@unique([userId, contentHash])
@@ -464,4 +466,120 @@ model EvaluationResult {
 
   @@unique([runId, caseId])
   @@index([runId])
+}
+
+enum PlaybookRunStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  COMPLETED
+  COMPLETED_WITH_GAPS
+  FAILED
+  CANCELLED
+}
+
+enum PlaybookStageStatus {
+  PENDING
+  RUNNING
+  WAITING_RETRY
+  WAITING_EXTERNAL
+  COMPLETED
+  COMPLETED_WITH_GAPS
+  FAILED
+  CANCELLED
+}
+
+/// One persistent, resumable Playbook investigation of one stored email.
+model PlaybookRun {
+  id                String             @id @default(cuid())
+  userId            String
+  storedEmailId     String
+  playbookId        String
+  playbookVersion   String
+  status            PlaybookRunStatus  @default(QUEUED)
+  /// Set to the email ID while the run is active, so each email has at most one active run.
+  activeKey         String?            @unique
+  trigger           String
+  currentOrdinal    Int                @default(1)
+  leaseOwner        String?
+  leaseUntil        DateTime?
+  nextRunAt         DateTime           @default(now())
+  verdict           String?
+  mandatoryGapCount Int                @default(0)
+  optionalGapCount  Int                @default(0)
+  errorCode         String?
+  createdAt         DateTime           @default(now())
+  startedAt         DateTime?
+  completedAt       DateTime?
+  updatedAt         DateTime           @updatedAt
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storedEmail       StoredEmail        @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  stages            PlaybookStageRun[]
+  events            PlaybookEvent[]
+  evidence          PlaybookEvidence[]
+
+  @@index([userId, createdAt])
+  @@index([storedEmailId, createdAt])
+  @@index([status, nextRunAt])
+}
+
+model PlaybookStageRun {
+  id            String              @id @default(cuid())
+  runId         String
+  stageId       String
+  ordinal       Int
+  status        PlaybookStageStatus @default(PENDING)
+  attempts      Int                 @default(0)
+  maxAttempts   Int
+  startedAt     DateTime?
+  completedAt   DateTime?
+  nextAttemptAt DateTime?
+  actions       Json                @default("[]")
+  gaps          Json                @default("[]")
+  output        Json?
+  errorCode     String?
+  run           PlaybookRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  evidence      PlaybookEvidence[]
+  events        PlaybookEvent[]
+
+  @@unique([runId, ordinal])
+  @@unique([runId, stageId])
+}
+
+/// Append-only audit trail. Rows are inserted, never updated.
+model PlaybookEvent {
+  id         String            @id @default(cuid())
+  sequence   Int               @default(autoincrement())
+  runId      String
+  stageRunId String?
+  type       String
+  actor      String
+  detail     Json              @default("{}")
+  createdAt  DateTime          @default(now())
+  run        PlaybookRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stageRun   PlaybookStageRun? @relation(fields: [stageRunId], references: [id], onDelete: Cascade)
+
+  @@index([runId, sequence])
+}
+
+model PlaybookEvidence {
+  id          String           @id @default(cuid())
+  runId       String
+  stageRunId  String
+  stageId     String
+  actionId    String
+  kind        String
+  /// Stable indicator identity used to count the same indicator once across engines.
+  dedupKey    String
+  value       String
+  observation String
+  source      String
+  detail      Json?
+  createdAt   DateTime         @default(now())
+  run         PlaybookRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stageRun    PlaybookStageRun @relation(fields: [stageRunId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@index([stageRunId])
+  @@index([dedupKey])
 }
