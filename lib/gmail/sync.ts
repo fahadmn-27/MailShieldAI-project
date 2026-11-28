@@ -64,6 +64,7 @@ async function persistMessage(
         plainTextBody: parsed.plainTextBody,
         extractedLinks: parsed.extractedLinks,
         selectedHeaders: parsed.selectedHeaders,
+        rawHeaders: parsed.rawHeaders,
         contentTruncated: parsed.contentTruncated,
         parseNote: parsed.parseNote,
         processingStatus: parsed.contentTruncated

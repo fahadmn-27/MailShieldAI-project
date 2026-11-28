@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { processMailbox, renewWatch } from "@/lib/gmail/monitor";
 import { recoveryDue, watchNeedsRenewal } from "@/lib/gmail/monitor-core";
+import { cleanupExpiredEmails } from "@/lib/cleanup";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -21,6 +22,14 @@ export async function POST(request: Request) {
   if (!authorized(request.headers.get("authorization")))
     return new Response(null, { status: 401 });
   const now = new Date();
+  // Retention runs on every maintenance tick as well as the daily cron, so
+  // expired emails and encrypted raw messages are removed promptly.
+  let cleaned = { count: 0, rawMessages: 0 };
+  try {
+    cleaned = await cleanupExpiredEmails(now);
+  } catch {
+    console.error("Retention cleanup failed during maintenance");
+  }
   const interval = Math.max(
     5,
     Math.min(1440, Number(process.env.MONITORING_RECOVERY_MINUTES || 15) || 15),
@@ -77,5 +86,7 @@ export async function POST(request: Request) {
     renewed,
     synced,
     failed,
+    expiredEmailsDeleted: cleaned.count,
+    expiredRawMessagesDeleted: cleaned.rawMessages,
   });
 }

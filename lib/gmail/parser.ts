@@ -1,6 +1,8 @@
 import { convert } from "html-to-text";
 import type { gmail_v1 } from "googleapis";
 import type { NormalizedLink } from "../analysis/types";
+import { captureHeaders, type CapturedHeaders } from "../headers-core";
+import { hashAttachment } from "../attachment-hash";
 
 const BODY_LIMIT = 200_000;
 const URL_PATTERN = /https?:\/\/[^\s<>"')\]]+/gi;
@@ -15,16 +17,24 @@ export interface ParsedGmailMessage {
   plainTextBody: string;
   extractedLinks: NormalizedLink[];
   selectedHeaders: Record<string, string | null>;
+  rawHeaders: CapturedHeaders;
   contentTruncated: boolean;
   parseNote: string | null;
-  attachments: { fileName: string; mimeType: string; sizeBytes: number }[];
+  attachments: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    gmailAttachmentId: string | null;
+    sha256: string | null;
+    md5: string | null;
+  }[];
 }
 
+export function decodeBase64UrlBytes(value: string) {
+  return Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+}
 export function decodeBase64Url(value: string) {
-  return Buffer.from(
-    value.replace(/-/g, "+").replace(/_/g, "/"),
-    "base64",
-  ).toString("utf8");
+  return decodeBase64UrlBytes(value).toString("utf8");
 }
 function header(
   headers: gmail_v1.Schema$MessagePartHeader[] | null | undefined,
@@ -65,10 +75,20 @@ function walk(
   const mime = (part.mimeType || "").toLowerCase();
   const filename = part.filename?.trim();
   if (filename) {
+    // Small attachments can arrive inline; they are hashed in memory only.
+    // Larger ones keep their Gmail attachment ID so a later investigation
+    // stage can fetch and hash them on demand.
+    const inline = part.body?.data
+      ? decodeBase64UrlBytes(part.body.data)
+      : null;
+    const digests = inline ? hashAttachment(inline) : null;
     attachments.push({
       fileName: filename,
       mimeType: part.mimeType || "application/octet-stream",
-      sizeBytes: part.body?.size || 0,
+      sizeBytes: part.body?.size || inline?.length || 0,
+      gmailAttachmentId: part.body?.attachmentId || null,
+      sha256: digests?.sha256 || null,
+      md5: digests?.md5 || null,
     });
     return;
   }
@@ -150,6 +170,7 @@ export function parseGmailMessage(
       messageId: header(headers, "Message-ID"),
       returnPath: header(headers, "Return-Path"),
     },
+    rawHeaders: captureHeaders(headers),
     contentTruncated: wasLong || notes.length > 0,
     parseNote: notes.length ? notes.join(" ") : null,
     attachments,

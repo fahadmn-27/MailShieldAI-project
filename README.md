@@ -1,5 +1,17 @@
 # MailShield AI — Phase 4
 
+## Playbook Phase 1: data capture
+
+This phase prepares the data the upcoming AI Playbook Agent needs. It changes no analysis, scoring, report, label, or UI behavior.
+
+- **Full headers.** Every imported Gmail message and uploaded EML now stores its complete header list in order (`StoredEmail.rawHeaders`), including the `Received` chain, `DKIM-Signature`, `Received-SPF`, and ARC headers. Capture is bounded (300 headers, 16,000 characters per value, 256 KB total) and marked `truncated` when a limit applies. Emails imported earlier have `rawHeaders = null`; later stages must report that as "not captured", never as clean.
+- **Attachment digests.** EML attachments and small inline Gmail attachments are hashed (SHA-256 and MD5) in memory at import. The bytes are never written to disk, stored, opened, or executed. Larger Gmail attachments keep their `gmailAttachmentId` so the attachment-analysis stage can fetch and hash them on demand.
+- **Encrypted raw EML (approved, max 30 days).** The original uploaded file is stored in `RawMessage` encrypted with AES-256-GCM. The key is derived with HKDF from `TOKEN_ENCRYPTION_KEY` for this purpose only, so no new secret is required. Each ciphertext is bound to its owner and content hash, so a row copied to another user or email fails to decrypt, and the decrypted bytes are re-verified against the stored hash. The row shares its email's retention timestamp, is deleted with the email, the "delete all stored data" action, or the account, and is removed by the scheduled cleanup.
+- **Gmail raw messages are not stored.** They are fetched on demand with the existing read-only scope (`format=raw`) when an investigation needs them.
+- **Access.** `loadRawMessage` in `lib/raw-message.ts` is the only reader. It runs server-side only, re-checks ownership and expiry on every call, and reports "unavailable" with a reason instead of failing open. No route returns raw bytes to the browser.
+
+Apply the migration `20261128000000_playbook_phase1_data_capture` with a direct database connection before deploying. It is additive only. For automatic cleanup on Vercel, set `CRON_SECRET` (at least 16 random characters) in the project's environment variables.
+
 ## Phase 4: near-real-time Gmail monitoring
 
 Phase 4 adds an optional Gmail inbox watch through one shared Google Cloud Pub/Sub topic and one authenticated push subscription. A notification starts bounded Gmail history synchronization, the existing analysis pipeline, Gmail warning-label reconciliation, and an in-app report notification for medium/high reports. Delivery and AI analysis may be delayed. **Sync now** remains available even when monitoring is off. The separate fictional `/demo` does not use Gmail.
@@ -138,7 +150,7 @@ For each automatically analyzed message, MailShield may send:
 
 It does not send account tokens, sessions, database IDs, unrelated messages, raw HTML, the original EML file, or attachment bodies. The API request uses `store: false`. After consent is enabled, newly imported Gmail and EML messages are analyzed automatically. Users can reanalyze one message, delete a stored report, delete an uploaded EML record, disable future analysis, or delete all stored data.
 
-Emails and their dependent reports use the existing 30-day retention timestamp. Expired email is hidden immediately. Physical cleanup uses the protected `POST /api/cleanup` endpoint; no automatic scheduler is added in this phase.
+Emails and their dependent reports use the existing 30-day retention timestamp. Expired email is hidden immediately. Physical cleanup runs automatically: `vercel.json` schedules a daily `GET /api/cleanup` (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`), and the 15-minute `/api/gmail/maintenance` job also runs it. A manual `POST /api/cleanup` with `CLEANUP_SECRET` still works.
 
 ## Analysis pipeline
 
@@ -169,7 +181,7 @@ Version `checks-1.0.0` implements:
 - unusual, double, executable, and script attachment extensions;
 - SPF, DKIM, and DMARC values parsed from Authentication-Results.
 
-Authentication headers are shown as unverified message-header evidence. MailShield does not independently validate DNS or the header chain. URLs are never visited. Attachment bodies are never opened, executed, retained, or malware-scanned.
+Authentication headers are shown as unverified message-header evidence. MailShield does not independently validate DNS or the header chain. URLs are never visited. Attachment bodies are never opened, executed, retained, or malware-scanned; since the Playbook data-capture phase their SHA-256/MD5 digests are computed in memory (see below).
 
 ## Structured report and scoring
 
@@ -193,7 +205,7 @@ Scoring version `hybrid-1.0.0` assigns deterministic findings 4/9/16 points for 
 - Parses common multipart email, prefers text, and converts HTML-only messages to plain text.
 - Extracts headers, URLs/link text, and attachment metadata.
 - Hashes the original bytes with SHA-256 to deduplicate per user.
-- Discards the original uploaded file after successful parsing.
+- Stores the original uploaded file only encrypted (see "Playbook Phase 1: data capture") until the email's 30-day retention timestamp, then deletes it.
 - Never renders raw HTML, loads remote images, executes embedded content, or makes extracted URLs clickable.
 
 MSG is not supported in Phase 3.

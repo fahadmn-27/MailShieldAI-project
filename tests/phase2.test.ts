@@ -58,7 +58,7 @@ test("mutation origin checks use the configured public origin", () => {
   );
 });
 
-test("nested Gmail MIME parsing prefers plain text and stores attachment metadata only", () => {
+test("nested Gmail MIME parsing prefers plain text and stores attachment metadata and digests only", () => {
   const parsed = parseGmailMessage({
     id: "m-1",
     threadId: "t-1",
@@ -105,7 +105,14 @@ test("nested Gmail MIME parsing prefers plain text and stores attachment metadat
     { url: "https://html.example/read", visibleText: "read" },
   ]);
   assert.deepEqual(parsed.attachments, [
-    { fileName: "notes.pdf", mimeType: "application/pdf", sizeBytes: 1234 },
+    {
+      fileName: "notes.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 1234,
+      gmailAttachmentId: "a-1",
+      sha256: null,
+      md5: null,
+    },
   ]);
   assert.equal(
     parsed.selectedHeaders.authenticationResults,

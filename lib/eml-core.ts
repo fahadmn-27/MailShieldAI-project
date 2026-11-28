@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import PostalMime from "postal-mime";
 import { convert } from "html-to-text";
 import type { NormalizedLink } from "./analysis/types";
+import { captureHeaders } from "./headers-core";
+import { hashAttachment } from "./attachment-hash";
 
 export const EML_FILE_SIZE_LIMIT = 5 * 1024 * 1024;
 const STORED_BODY_LIMIT = 200_000;
@@ -37,10 +39,11 @@ function htmlLinks(html: string) {
     visibleText: convert(match[2], { wordwrap: false }).trim().slice(0, 500),
   }));
 }
-function byteLength(content: ArrayBuffer | Uint8Array | string) {
-  return typeof content === "string"
-    ? Buffer.byteLength(content)
-    : content.byteLength;
+function attachmentBytes(content: ArrayBuffer | Uint8Array | string) {
+  if (typeof content === "string") return Buffer.from(content);
+  return content instanceof Uint8Array
+    ? Buffer.from(content.buffer, content.byteOffset, content.byteLength)
+    : Buffer.from(content);
 }
 
 export async function parseEml(buffer: Buffer, fileName: string) {
@@ -122,14 +125,26 @@ export async function parseEml(buffer: Buffer, fileName: string) {
       messageId: parsed.messageId || null,
       returnPath: parsed.returnPath || null,
     },
+    rawHeaders: captureHeaders(
+      parsed.headers.map((item) => ({
+        name: item.originalKey || item.key,
+        value: item.value,
+      })),
+    ),
     contentTruncated,
     parseNote: contentTruncated
       ? "Body text was truncated to 200,000 characters."
       : null,
-    attachments: parsed.attachments.map((item, index) => ({
-      fileName: item.filename || `unnamed-attachment-${index + 1}`,
-      mimeType: item.mimeType || "application/octet-stream",
-      sizeBytes: byteLength(item.content),
-    })),
+    // Attachment bytes are hashed in memory and then discarded with the
+    // parse result; they are never opened, executed, or stored separately.
+    attachments: parsed.attachments.map((item, index) => {
+      const bytes = attachmentBytes(item.content);
+      return {
+        fileName: item.filename || `unnamed-attachment-${index + 1}`,
+        mimeType: item.mimeType || "application/octet-stream",
+        sizeBytes: bytes.byteLength,
+        ...hashAttachment(bytes),
+      };
+    }),
   };
 }

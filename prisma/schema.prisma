@@ -81,6 +81,7 @@ model User {
   notifications      Notification[]
   usageRecords       AnalysisUsage[]
   evaluationRuns     EvaluationRun[]
+  rawMessages        RawMessage[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 }
@@ -210,6 +211,8 @@ model StoredEmail {
   plainTextBody     String
   extractedLinks    Json
   selectedHeaders   Json
+  /// Full header list for Playbook header analysis. Null for emails imported before capture existed.
+  rawHeaders        Json?
   processingStatus  EmailProcessingStatus @default(NOT_ANALYZED)
   contentTruncated  Boolean               @default(false)
   parseNote         String?
@@ -228,6 +231,7 @@ model StoredEmail {
   attachments       EmailAttachment[]
   reports           AnalysisReport[]
   notifications     Notification[]
+  rawMessage        RawMessage?
 
   @@unique([gmailConnectionId, gmailMessageId])
   @@unique([userId, contentHash])
@@ -241,9 +245,34 @@ model EmailAttachment {
   fileName      String
   mimeType      String
   sizeBytes     Int
+  /// Digests computed in memory; attachment bytes are never stored.
+  sha256            String?
+  md5               String?
+  /// Gmail attachment ID, used to fetch and hash large attachments on demand.
+  gmailAttachmentId String?
   storedEmail   StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
 
   @@index([storedEmailId])
+  @@index([sha256])
+}
+
+/// Encrypted original bytes of an uploaded EML file (AES-256-GCM, HKDF-derived key,
+/// bound to the owner and content hash). Deleted with its email and never kept past expiresAt.
+model RawMessage {
+  id            String      @id @default(cuid())
+  storedEmailId String      @unique
+  userId        String
+  ciphertext    Bytes
+  sha256        String
+  sizeBytes     Int
+  keyVersion    String
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+  storedEmail   StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model AnalysisReport {
