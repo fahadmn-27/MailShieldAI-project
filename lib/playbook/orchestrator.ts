@@ -33,11 +33,14 @@ import {
   createAgentProvider,
 } from "./agent/providers/config";
 import {
-  configuredBackend,
+  configuredToolMode,
   mockBackend,
   unavailableBackend,
 } from "./tools/external";
 import type { ActionResult } from "./state";
+import { integrationConfig } from "./integrations/config";
+import { createLiveBackend } from "./integrations/live-backend";
+import { dbCache, dbRateLimiter } from "./integrations/infra-db";
 import {
   STAGE_EXECUTORS,
   type InvestigationContext,
@@ -118,7 +121,7 @@ function startOfUtcDay(now = new Date()) {
  * (the existing consent). Otherwise the run uses local collectors only.
  */
 async function chooseEngine(userId: string): Promise<EngineChoice> {
-  const toolMode = configuredBackend().mode;
+  const toolMode = configuredToolMode();
   if (!agentProviderConfigured())
     return {
       engine: "LOCAL_COLLECTORS",
@@ -163,6 +166,12 @@ export async function startPlaybookRun(
   trigger: "USER" | "AUTOMATIC" = "USER",
   /** Tests only: fix the engine instead of reading configuration. */
   engineOverride?: EngineChoice,
+  /**
+   * Explicit, per-run consent for sending more than an indicator to a third
+   * party. Both default to false; indicator lookups follow the user's
+   * threat-intelligence setting.
+   */
+  submission: { allowUrlSubmission?: boolean; allowFileUpload?: boolean } = {},
 ) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
@@ -170,6 +179,15 @@ export async function startPlaybookRun(
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
   const choice = engineOverride ?? (await chooseEngine(userId));
+  const consentUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { threatIntelLookupsEnabled: true },
+  });
+  const consent = {
+    allowThreatIntelLookups: Boolean(consentUser?.threatIntelLookupsEnabled),
+    allowUrlSubmission: submission.allowUrlSubmission === true,
+    allowFileUpload: submission.allowFileUpload === true,
+  };
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.playbookRun.findUnique({
@@ -196,6 +214,7 @@ export async function startPlaybookRun(
           agentProvider: choice.agentProvider,
           agentModel: choice.agentModel,
           toolMode: choice.toolMode,
+          ...consent,
           stages: {
             create: PLAYBOOK.stages.map((stage) => ({
               stageId: stage.id,
@@ -219,6 +238,7 @@ export async function startPlaybookRun(
           agentProvider: choice.agentProvider,
           agentModel: choice.agentModel,
           toolMode: choice.toolMode,
+          consent,
         },
       );
       return { run, created: true };
@@ -319,8 +339,43 @@ async function buildContext(run: {
         source: result.source,
         sha256: result.sha256,
         headers,
+        bytes: result.bytes,
       };
     })());
+  // Attachment bytes come from the original message (EML upload or Gmail
+  // raw), kept in memory only, never written to disk or shown to the model.
+  let parsedAttachments: Promise<
+    { content: Buffer; filename: string | null }[] | null
+  > | null = null;
+  const loadAttachment = async (index: number) => {
+    const target = email.attachments[index];
+    if (!target) return null;
+    parsedAttachments ??= (async () => {
+      const raw = await loadRaw();
+      if (!raw.available || !raw.bytes) return null;
+      const { default: PostalMime } = await import("postal-mime");
+      const parsed = await PostalMime.parse(raw.bytes, { maxNestingDepth: 40 });
+      return parsed.attachments.map((item) => ({
+        content:
+          typeof item.content === "string"
+            ? Buffer.from(item.content)
+            : Buffer.from(item.content as ArrayBuffer),
+        filename: item.filename ?? null,
+      }));
+    })().catch(() => null);
+    const all = await parsedAttachments;
+    if (!all) return null;
+    const { hashAttachment } = await import("../attachment-hash");
+    const match =
+      (target.sha256 &&
+        all.find(
+          (item) => hashAttachment(item.content).sha256 === target.sha256,
+        )) ||
+      (!target.sha256 &&
+        all.find((item) => item.filename === target.fileName)) ||
+      null;
+    return match ? match.content : null;
+  };
   return {
     playbook: PLAYBOOK,
     email: {
@@ -348,6 +403,7 @@ async function buildContext(run: {
       rawHeaders: (email.rawHeaders as CapturedHeaders | null) ?? null,
     },
     loadRaw,
+    loadAttachment,
     priorStages: done.map((stage) => ({
       stageId: stage.stageId,
       status: stage.status,
@@ -973,19 +1029,39 @@ function usageUpdate(output: Record<string, unknown>) {
 
 /** Executors for a run: the AI agent for AI_AGENT runs, local collectors otherwise. */
 function executorsFor(run: {
+  userId: string;
   engine: string;
   toolMode: string;
+  allowThreatIntelLookups: boolean;
+  allowUrlSubmission: boolean;
+  allowFileUpload: boolean;
 }): Record<string, StageExecutor> {
   if (run.engine !== "AI_AGENT") return STAGE_EXECUTORS;
   const backend =
     run.toolMode === "mock" && process.env.NODE_ENV !== "production"
       ? mockBackend()
-      : unavailableBackend;
+      : run.toolMode === "live"
+        ? createLiveBackend({
+            config: integrationConfig(),
+            cache: dbCache,
+            limiter: dbRateLimiter,
+            userId: run.userId,
+            consent: {
+              lookups: run.allowThreatIntelLookups,
+              urlSubmission: run.allowUrlSubmission,
+              fileUpload: run.allowFileUpload,
+            },
+          })
+        : unavailableBackend;
   try {
     return createAgentExecutors(
       PLAYBOOK.stages,
       createAgentProvider(),
       backend,
+      {
+        urlSubmission: run.allowUrlSubmission,
+        fileUpload: run.allowFileUpload,
+      },
     );
   } catch {
     // Provider configuration was removed after the run started: the stage
@@ -1022,6 +1098,9 @@ export async function getPlaybookRunForUser(userId: string, runId: string) {
       agentProvider: true,
       agentModel: true,
       toolMode: true,
+      allowThreatIntelLookups: true,
+      allowUrlSubmission: true,
+      allowFileUpload: true,
       simulated: true,
       inputTokens: true,
       outputTokens: true,

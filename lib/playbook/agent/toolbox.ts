@@ -24,6 +24,8 @@ import type {
   ReputationVerdict,
 } from "../tools/external";
 import { detectPromptInjection, sanitizeForModel } from "../tools/injection";
+import { hashAttachment } from "../../attachment-hash";
+import { staticScan } from "../integrations/static-scan";
 import type { JsonSchema } from "./model";
 
 /*
@@ -73,6 +75,11 @@ export type ToolRuntime = {
   context: InvestigationContext;
   backend: ExternalToolBackend;
   indicators: Indicators;
+  /**
+   * Per-run consent fixed when the run started. The model cannot change it:
+   * URLs are submitted and files uploaded only when these are true.
+   */
+  consent: { urlSubmission: boolean; fileUpload: boolean };
   /** Evidence of prior stages plus this stage so far, keyed by dedupKey. */
   knownEvidence: Map<
     string,
@@ -533,11 +540,18 @@ tool({
   jsonSchema: NO_ARGS,
   run: async (runtime) => {
     const raw = await runtime.context.loadRaw();
-    const hops = parseReceivedChain(await headersFor(runtime));
+    const headers = await headersFor(runtime);
+    const hops = parseReceivedChain(headers);
+    // SPF needs the IP that connected to the receiving server: the newest
+    // Received hop that carries a public IP.
+    const receiving = hops.find((hop) => hop.publicIps.length);
     const result = await runtime.backend.verifyAuthentication({
+      raw: raw.available ? (raw.bytes ?? null) : null,
       senderDomain: addressDomain(runtime.context.email.sender),
-      originIp: originIp(hops)?.ip ?? null,
-      hasOriginal: raw.available,
+      clientIp: receiving?.publicIps[0] ?? null,
+      mailFrom:
+        headerValues(headers, "return-path")[0]?.replace(/[<>\s]/g, "") || null,
+      helo: receiving?.from ?? null,
     });
     return external(
       result,
@@ -546,13 +560,17 @@ tool({
           kind: "verified_auth_result",
           dedupKey: `authverify:${method}`,
           value: data[method],
+          // NONE (no signature / no record) is a verified fact, not unknown.
           observation:
             data[method] === "FAIL"
               ? ("SUSPICIOUS" as const)
               : data[method] === "PASS"
                 ? ("CLEAN" as const)
-                : ("UNKNOWN" as const),
+                : data[method] === "NONE"
+                  ? ("OBSERVED" as const)
+                  : ("UNKNOWN" as const),
           source: "",
+          detail: { details: data.details ?? null },
         })),
       (data) => data,
     );
@@ -682,7 +700,7 @@ tool({
   name: "check_url_reputation",
   playbookTools: ["virustotal.url", "urlscan.scan"],
   description:
-    "Reputation and redirect information for one URL from external scanners. The URL is never visited by MailShield.",
+    "Reputation of one URL: a VirusTotal lookup by URL hash, plus a private urlscan.io scan only if the user consented to URL submission for this run and the URL does not look personal. MailShield never visits the URL itself.",
   schema: z.object({ urlId: ref(/^U\d{1,3}$/, "urlId") }).strict(),
   jsonSchema: {
     type: "object",
@@ -698,7 +716,9 @@ tool({
         data: { error: `Unknown urlId ${urlId}. Use list_urls first.` },
         evidence: [],
       };
-    const result = await runtime.backend.checkUrl(item.url);
+    const result = await runtime.backend.checkUrl(item.url, {
+      allowSubmission: runtime.consent.urlSubmission,
+    });
     return external(
       result,
       (data) => [
@@ -708,7 +728,13 @@ tool({
           value: data.verdict,
           observation: observationFor(data.verdict),
           source: "",
-          detail: { urlId, host: item.host, detections: data.detections },
+          detail: {
+            urlId,
+            host: item.host,
+            detections: data.detections,
+            sources: data.sources ?? null,
+            submitted: data.submitted ?? false,
+          },
         },
       ],
       (data) => ({
@@ -764,29 +790,21 @@ tool({
   name: "get_attachment_hashes",
   playbookTools: ["local.attachment_hash", "gmail.attachment_fetch"],
   description:
-    "SHA-256 and MD5 of each attachment, computed in memory at import. Missing hashes are listed.",
+    "SHA-256 and MD5 of each attachment. Hashes missing from import (large Gmail attachments) are computed now, in memory, from the original attachment.",
   schema: noArgs,
   jsonSchema: NO_ARGS,
-  run: async ({ indicators }) => {
+  run: async ({ indicators, context }) => {
+    for (const [index, item] of indicators.attachments.entries()) {
+      if (item.sha256 || !context.loadAttachment) continue;
+      const bytes = await context.loadAttachment(index).catch(() => null);
+      if (bytes) Object.assign(item, hashAttachment(bytes));
+    }
     const missing = indicators.attachments
       .filter((item) => !item.sha256)
       .map((item) => item.id);
-    if (
-      indicators.attachments.length &&
-      missing.length === indicators.attachments.length
-    )
-      return {
-        status: "UNAVAILABLE",
-        reason: "TOOL_NOT_INTEGRATED",
-        data: {
-          missing,
-          note: "Hashes were not computed at import; on-demand Gmail fetching is not enabled yet.",
-        },
-        evidence: [],
-      };
     return {
       status: missing.length ? "UNAVAILABLE" : "OK",
-      reason: missing.length ? "TOOL_NOT_INTEGRATED" : undefined,
+      reason: missing.length ? "INPUT_UNAVAILABLE" : undefined,
       data: {
         hashes: indicators.attachments.map((item) => ({
           id: item.id,
@@ -794,6 +812,11 @@ tool({
           md5: item.md5,
         })),
         missing,
+        ...(missing.length
+          ? {
+              note: "Some attachments could not be loaded to hash; this is a coverage gap.",
+            }
+          : {}),
       },
       evidence: indicators.attachments.flatMap((item) =>
         item.sha256
@@ -826,23 +849,70 @@ tool({
     required: ["attachmentId"],
     additionalProperties: false,
   },
-  run: async ({ indicators }, { attachmentId }) =>
-    indicators.attachments.some((item) => item.id === attachmentId)
-      ? {
+  run: async ({ indicators, context }, { attachmentId }) => {
+    const index = indicators.attachments.findIndex(
+      (item) => item.id === attachmentId,
+    );
+    if (index < 0)
+      return {
+        status: "REJECTED",
+        data: { error: `Unknown attachmentId ${attachmentId}.` },
+        evidence: [],
+      };
+    const item = indicators.attachments[index];
+    const bytes = context.loadAttachment
+      ? await context.loadAttachment(index).catch(() => null)
+      : null;
+    if (!bytes)
+      return {
+        status: "UNAVAILABLE",
+        reason: "INPUT_UNAVAILABLE",
+        data: {
           status: "UNAVAILABLE",
-          reason: "TOOL_NOT_INTEGRATED",
-          data: {
-            status: "UNAVAILABLE",
-            meaning:
-              "Static scanning is not enabled yet. This is a coverage gap.",
-          },
-          evidence: [],
-        }
-      : {
-          status: "REJECTED",
-          data: { error: `Unknown attachmentId ${attachmentId}.` },
-          evidence: [],
+          meaning:
+            "The attachment could not be loaded for static analysis. This is a coverage gap.",
         },
+        evidence: [],
+      };
+    const digest = item.sha256 ?? hashAttachment(bytes).sha256;
+    const result = staticScan(bytes, item.fileName, item.mimeType);
+    return {
+      status: "OK",
+      data: untrusted({
+        attachmentId,
+        ...result,
+        note: "Static analysis only: nothing was executed. No findings is not proof of safety.",
+      }),
+      evidence: [
+        {
+          kind: "static_scan",
+          dedupKey: `static:${digest}`,
+          value: result.trueType,
+          // No static indicators is an observation, never CLEAN.
+          observation: result.findings.some(
+            (finding) => finding.severity === "HIGH",
+          )
+            ? ("SUSPICIOUS" as const)
+            : ("OBSERVED" as const),
+          source: "local.static_scan",
+          detail: {
+            fileName: item.fileName,
+            typeMismatch: result.typeMismatch,
+          },
+        },
+        ...result.findings
+          .filter((finding) => finding.severity !== "LOW")
+          .map((finding) => ({
+            kind: "static_finding",
+            dedupKey: `static:${digest}:${finding.id}`,
+            value: finding.detail.slice(0, 300),
+            observation: "SUSPICIOUS" as const,
+            source: "local.static_scan",
+            detail: { severity: finding.severity, attachmentId },
+          })),
+      ],
+    };
+  },
 });
 tool({
   name: "lookup_file_hash",
@@ -900,7 +970,7 @@ tool({
   name: "submit_to_sandbox",
   playbookTools: ["anyrun.submit"],
   description:
-    "Optional dynamic analysis in an external isolated sandbox. Requires API access and the user's consent.",
+    "Optional dynamic analysis in the external ANY.RUN sandbox. The file is uploaded only if the user consented to file upload for this run and an API key is configured; otherwise this returns a coverage gap.",
   schema: z
     .object({ attachmentId: ref(/^A\d{1,3}$/, "attachmentId") })
     .strict(),
@@ -920,19 +990,34 @@ tool({
         data: { error: `Unknown or unhashed attachmentId ${attachmentId}.` },
         evidence: [],
       };
-    const result = await runtime.backend.submitSandbox(item.sha256);
+    const index = runtime.indicators.attachments.indexOf(item);
+    const result = await runtime.backend.submitSandbox(
+      {
+        sha256: item.sha256,
+        fileName: item.fileName,
+        loadBytes: async () =>
+          runtime.context.loadAttachment
+            ? runtime.context.loadAttachment(index)
+            : null,
+      },
+      { allowUpload: runtime.consent.fileUpload },
+    );
     return external(
       result,
-      (data) => [
-        {
-          kind: "sandbox",
-          dedupKey: `sandbox:${item.sha256}`,
-          value: data.verdict,
-          observation: observationFor(data.verdict),
-          source: "",
-          detail: { behaviors: data.behaviors.slice(0, 20) },
-        },
-      ],
+      // A submitted task without a report yet has no verdict: no evidence.
+      (data) =>
+        data.pending
+          ? []
+          : [
+              {
+                kind: "sandbox",
+                dedupKey: `sandbox:${item.sha256}`,
+                value: data.verdict,
+                observation: observationFor(data.verdict),
+                source: "",
+                detail: { behaviors: data.behaviors.slice(0, 20) },
+              },
+            ],
       (data) => data,
     );
   },

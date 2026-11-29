@@ -83,6 +83,13 @@ const REASON_FROM_STATUS: Record<string, GapReason> = {
   ERROR: "TOOL_ERROR",
 };
 
+/** Per-run consent for actions that send more than an indicator to a third party. */
+export type RunConsent = { urlSubmission: boolean; fileUpload: boolean };
+export const NO_SUBMISSION_CONSENT: RunConsent = {
+  urlSubmission: false,
+  fileUpload: false,
+};
+
 /** Execution order within a turn; unknown names run first and are rejected. */
 export function executionRank(name: string) {
   if (name === "complete_stage") return 3;
@@ -101,6 +108,7 @@ export function createAgentStageExecutor(
   provider: AgentModelProvider,
   backend: ExternalToolBackend,
   limits = AGENT_LIMITS,
+  consent: RunConsent = NO_SUBMISSION_CONSENT,
 ): StageExecutor {
   return async (
     context: InvestigationContext,
@@ -132,6 +140,7 @@ export function createAgentStageExecutor(
       backend,
       indicators: buildIndicators(context, publicIps),
       knownEvidence: new Map(),
+      consent,
     };
     for (const prior of context.priorStages)
       for (const item of prior.evidence)
@@ -733,11 +742,12 @@ export function createAgentExecutors(
   stages: PlaybookStageDefinition[],
   provider: AgentModelProvider,
   backend: ExternalToolBackend,
+  consent: RunConsent = NO_SUBMISSION_CONSENT,
 ): Record<string, StageExecutor> {
   return Object.fromEntries(
     stages.map((stage) => [
       stage.id,
-      createAgentStageExecutor(stage, provider, backend),
+      createAgentStageExecutor(stage, provider, backend, AGENT_LIMITS, consent),
     ]),
   );
 }

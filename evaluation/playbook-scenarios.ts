@@ -306,6 +306,16 @@ export function scenarioContext(
       source: "EML_UPLOAD",
       sha256: "0".repeat(63) + "1",
       headers,
+      // A synthetic original message, so verification tools have bytes to read.
+      bytes: Buffer.from(
+        [
+          ...headers.headers.map((item) => `${item.name}: ${item.value}`),
+          "MIME-Version: 1.0",
+          "Content-Type: text/plain; charset=utf-8",
+          "",
+          scenario.body,
+        ].join("\r\n"),
+      ),
     }),
     findSimilarMessages: async () => [],
   };

@@ -1,5 +1,45 @@
 # MailShield AI — Phase 4
 
+## Playbook Phase 4: external security integrations
+
+Each integration is wired to its playbook stage and called only through the agent's permitted tools. All keys are server-side environment variables; none is required for the app to run.
+
+| Stage | Tool (agent) | Service | Sends | Consent needed |
+|---|---|---|---|---|
+| 3 Headers | `verify_email_authentication` | Independent SPF, DKIM, DMARC (mailauth, MIT) against DNS | Sender domains as DNS queries only | none |
+| 3 Headers | `lookup_ip_reputation` | AbuseIPDB (reputation) + IPinfo Lite (ASN, country) | The IP address | user setting `threatIntelLookupsEnabled` |
+| 4 URLs | `check_url_reputation` | VirusTotal URL report | SHA-256 of the URL (not the URL) | user setting |
+| 4 URLs | `check_url_reputation` | urlscan.io **private** scan | The full URL | per-run `allowUrlSubmission`; never for URLs that look personal |
+| 5 Attachments | `get_attachment_hashes`, `static_scan_attachment` | Local in-memory hashing and static analysis | Nothing | none |
+| 5 Attachments | `lookup_file_hash` | VirusTotal file report | SHA-256 | user setting |
+| 5 Attachments | `submit_to_sandbox` (optional) | ANY.RUN sandbox | The file | per-run `allowFileUpload` and a paid ANY.RUN API key |
+
+**Safety rules:**
+- A missing key is `NOT_CONFIGURED`, and missing consent is `CONSENT_REQUIRED`. A failed call is `SERVICE_UNAVAILABLE` or `TOOL_ERROR`, and a full quota or HTTP 429 is `RATE_LIMITED`. Each of these is a coverage gap and blocks BENIGN.
+- An indicator a service has never seen, a low-confidence AbuseIPDB score (1-24), a pending scan, and an unevaluable SPF check are all UNKNOWN. UNKNOWN also blocks BENIGN.
+- "No static findings" is recorded as an observation, never as CLEAN.
+- URL submissions are private urlscan.io scans, never VirusTotal submissions.
+- URLs carrying tokens, sessions, reset or unsubscribe parameters, email addresses, or long opaque IDs are never submitted, even with consent. They are only looked up by hash.
+- Attachments are never executed. They are uploaded only to ANY.RUN, and only with explicit per-run consent and a configured key; the bytes are not even loaded otherwise.
+
+**Reliability:**
+- **Timeouts and retries.** Every call has a timeout (`TI_TIMEOUT_MS`, default 15 s). It retries once on network errors or 5xx only, never on 4xx or 429.
+- **Rate limits.** Limits are global per service and are enforced atomically in PostgreSQL before calling. The defaults match the free tiers.
+- **Cooldown.** An HTTP 429 pauses the service for its `Retry-After`.
+- **Cache.** Results are cached in `ExternalLookupCache` with per-type TTLs. Private scans are cached per user. Expired entries are removed by the scheduled cleanup.
+
+**Consent API:**
+- `GET /api/playbook/settings` returns the user's lookup setting and which integrations are configured, by name only.
+- `POST /api/playbook/settings` with `{"threatIntelLookupsEnabled": true}` turns indicator lookups on.
+- `POST /api/playbook/runs` accepts `"allowUrlSubmission": true` and `"allowFileUpload": true` for one run.
+- Each run stores a consent snapshot that the agent cannot change.
+
+**Tool mode:** `PLAYBOOK_TOOL_MODE` defaults to `live`, where each service reports `NOT_CONFIGURED` until its key is set. `mock` is for development and is refused in production. `unavailable` disables all external tools.
+
+**Attribution:** IPinfo Lite's free use requires attribution to IPinfo wherever its data is shown; add it with the Phase 6 UI. VirusTotal's free Public API is for non-commercial use only.
+
+Apply the migration `20261201000000_playbook_phase4_integrations` before deploying.
+
 ## Playbook Phase 3: AI Playbook Agent
 
 The AI agent conducts the investigation inside the enforced playbook stages. In each stage the model decides which permitted tool to call, reads the results, decides on follow-up calls (e.g. the reputation of every IP or URL a listing tool returned), records every action with its own assessment and the evidence keys it relies on, and answers the stage's decision question. It does not receive precomputed conclusions: email data and tool results reach it only through its own tool calls.
@@ -27,7 +67,7 @@ The AI agent conducts the investigation inside the enforced playbook stages. In 
 - Every run stores its engine, provider, model, tool mode, token usage, and estimated cost.
 
 **External tools in Phase 3:**
-- Real integrations arrive in Phase 4. Until then, external tools report `UNAVAILABLE` (`TOOL_NOT_INTEGRATED`), which is a coverage gap.
+- Real integrations were added in Phase 4 (see above). Until a key is configured, a tool reports `NOT_CONFIGURED`, which is a coverage gap.
 - For development and tests, `PLAYBOOK_TOOL_MODE="mock"` enables labelled simulated results. Mock mode is refused when `NODE_ENV=production`.
 - Runs that used mock data are flagged `simulated`.
 

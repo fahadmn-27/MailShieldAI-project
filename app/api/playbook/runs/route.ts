@@ -14,10 +14,22 @@ export async function POST(request: Request) {
     const userId = await playbookUser(request, true);
     const body = (await request.json().catch(() => null)) as {
       emailId?: unknown;
+      allowUrlSubmission?: unknown;
+      allowFileUpload?: unknown;
     } | null;
     const emailId = typeof body?.emailId === "string" ? body.emailId : "";
     if (!/^[a-z0-9]{10,40}$/i.test(emailId)) throw new Error("INVALID_REQUEST");
-    const { run, created } = await startPlaybookRun(userId, emailId, "USER");
+    // Submitting full URLs or uploading files needs explicit consent per run.
+    const { run, created } = await startPlaybookRun(
+      userId,
+      emailId,
+      "USER",
+      undefined,
+      {
+        allowUrlSubmission: body?.allowUrlSubmission === true,
+        allowFileUpload: body?.allowFileUpload === true,
+      },
+    );
     // Progress continues after the response; the maintenance worker resumes anything left over.
     after(async () => {
       try {

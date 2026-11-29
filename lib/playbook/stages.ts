@@ -42,6 +42,8 @@ export type RawLoad =
       source: string;
       sha256: string;
       headers: CapturedHeaders | null;
+      /** Original bytes, server-side only; never shown to the model. */
+      bytes?: Buffer;
     }
   | { available: false; reason: string };
 
@@ -86,6 +88,11 @@ export type InvestigationContext = {
   /** Loads the original message server-side (memoized per invocation). */
   loadRaw: () => Promise<RawLoad>;
   priorStages: PriorStage[];
+  /**
+   * Loads one attachment's bytes server-side for hashing and static analysis
+   * (index into email.attachments). Never shown to the model.
+   */
+  loadAttachment?: (index: number) => Promise<Buffer | null>;
   /** Live audit events from inside a stage (agent reasoning, tool calls); optional. */
   recordEvent?: (
     type: string,

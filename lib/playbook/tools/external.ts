@@ -1,7 +1,8 @@
 /*
- * External security tools (Phase 4 wires the real APIs). Every call returns
- * a status. Only OK carries a verdict; UNAVAILABLE / RATE_LIMITED / ERROR
- * are coverage gaps and are never interpreted as safe.
+ * External security tools. Every call returns a status. Only OK carries a
+ * verdict; UNAVAILABLE / RATE_LIMITED / ERROR are coverage gaps, and an OK
+ * result whose verdict is UNKNOWN is unverified evidence. Neither is ever
+ * interpreted as safe. Live integrations live in ../integrations.
  */
 
 export type ExternalStatus = "OK" | "UNAVAILABLE" | "RATE_LIMITED" | "ERROR";
@@ -17,7 +18,8 @@ export type ExternalResult<T> = {
     | "CONSENT_REQUIRED"
     | "SERVICE_UNAVAILABLE"
     | "RATE_LIMITED"
-    | "TOOL_ERROR";
+    | "TOOL_ERROR"
+    | "INPUT_UNAVAILABLE";
   /** Which service answered, e.g. "virustotal" or "mock.virustotal". */
   source: string;
   /** True when the result is simulated test data, never a real API answer. */
@@ -30,36 +32,68 @@ export type AuthVerification = {
   dkim: "PASS" | "FAIL" | "NONE" | "UNKNOWN";
   dmarc: "PASS" | "FAIL" | "NONE" | "UNKNOWN";
   aligned: boolean | null;
+  /** Raw per-mechanism results and context, for the evidence detail. */
+  details?: Record<string, unknown>;
 };
 export type IpReputation = {
   verdict: ReputationVerdict;
   country: string | null;
   asn: string | null;
   abuseScore: number | null;
+  totalReports?: number | null;
+  sources?: Record<string, string>;
 };
 export type UrlReputation = {
   verdict: ReputationVerdict;
   detections: number | null;
   finalUrl: string | null;
+  sources?: Record<string, string>;
+  submitted?: boolean;
 };
 export type FileReputation = {
   verdict: ReputationVerdict;
   detections: number | null;
   label: string | null;
 };
-export type SandboxReport = { verdict: ReputationVerdict; behaviors: string[] };
+export type SandboxReport = {
+  verdict: ReputationVerdict;
+  behaviors: string[];
+  /** A submitted task whose report is not ready yet: no verdict, not evidence. */
+  pending?: boolean;
+  taskId?: string | null;
+};
+
+export type AuthInput = {
+  /** Original message bytes, server-side only. Null when unavailable. */
+  raw: Buffer | null;
+  senderDomain: string | null;
+  /** IP that connected to the receiving server (newest public Received hop). */
+  clientIp: string | null;
+  mailFrom: string | null;
+  helo: string | null;
+};
+export type SandboxInput = {
+  sha256: string;
+  fileName: string;
+  /** Loaded only when an upload is actually allowed and about to happen. */
+  loadBytes: () => Promise<Buffer | null>;
+};
 
 export interface ExternalToolBackend {
   mode: "unavailable" | "mock" | "live";
-  verifyAuthentication(input: {
-    senderDomain: string | null;
-    originIp: string | null;
-    hasOriginal: boolean;
-  }): Promise<ExternalResult<AuthVerification>>;
+  verifyAuthentication(
+    input: AuthInput,
+  ): Promise<ExternalResult<AuthVerification>>;
   lookupIp(ip: string): Promise<ExternalResult<IpReputation>>;
-  checkUrl(url: string): Promise<ExternalResult<UrlReputation>>;
+  checkUrl(
+    url: string,
+    options?: { allowSubmission?: boolean },
+  ): Promise<ExternalResult<UrlReputation>>;
   lookupHash(sha256: string): Promise<ExternalResult<FileReputation>>;
-  submitSandbox(sha256: string): Promise<ExternalResult<SandboxReport>>;
+  submitSandbox(
+    input: SandboxInput,
+    options?: { allowUpload?: boolean },
+  ): Promise<ExternalResult<SandboxReport>>;
 }
 
 const unavailable = <T>(
@@ -180,8 +214,8 @@ export function mockBackend(
   };
   return {
     mode: "mock",
-    verifyAuthentication: async ({ senderDomain, hasOriginal }) =>
-      hasOriginal
+    verifyAuthentication: async ({ senderDomain, raw }) =>
+      raw
         ? answer(
             "auth",
             "dns",
@@ -245,10 +279,25 @@ export function mockBackend(
 }
 
 /** Mocks are refused in production so simulated data can never reach real users. */
+/**
+ * Which external tool backend new runs use. Default "live": each real
+ * integration reports NOT_CONFIGURED until its key is set. "mock" is refused
+ * in production so simulated data can never reach real users.
+ */
+export function configuredToolMode(
+  env: Record<string, string | undefined> = process.env,
+): "live" | "mock" | "unavailable" {
+  const mode = env.PLAYBOOK_TOOL_MODE?.trim().toLowerCase() || "live";
+  if (mode === "unavailable") return "unavailable";
+  if (mode === "mock") return env.NODE_ENV === "production" ? "live" : "mock";
+  return "live";
+}
+
+/** Mock or unavailable backend for tests and tooling; live runs use ../integrations. */
 export function configuredBackend(
   env: Record<string, string | undefined> = process.env,
 ): ExternalToolBackend {
-  if (env.PLAYBOOK_TOOL_MODE === "mock" && env.NODE_ENV !== "production")
-    return mockBackend();
-  return unavailableBackend;
+  return configuredToolMode(env) === "mock"
+    ? mockBackend()
+    : unavailableBackend;
 }
