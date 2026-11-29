@@ -1,6 +1,10 @@
 import { addressDomain } from "../header-core";
 import { parseReceivedChain } from "../header-core";
-import type { PlaybookStageDefinition } from "../definition";
+import {
+  verdictRelevantStageIds,
+  type PlaybookStageDefinition,
+} from "../definition";
+import { securityCoverage } from "../state";
 import type {
   ActionResult,
   EvidenceItem,
@@ -78,6 +82,19 @@ const REASON_FROM_STATUS: Record<string, GapReason> = {
   RATE_LIMITED: "RATE_LIMITED",
   ERROR: "TOOL_ERROR",
 };
+
+/** Execution order within a turn; unknown names run first and are rejected. */
+export function executionRank(name: string) {
+  if (name === "complete_stage") return 3;
+  if (name === "record_action") return 2;
+  if (
+    name === "submit_verdict" ||
+    name === "propose_actions" ||
+    name === "write_report"
+  )
+    return 1;
+  return 0;
+}
 
 export function createAgentStageExecutor(
   stage: PlaybookStageDefinition,
@@ -229,6 +246,8 @@ export function createAgentStageExecutor(
         });
       }
       Object.assign(facts, execution.facts ?? {});
+      if (execution.status === "OK" && execution.output)
+        Object.assign(output, execution.output);
       const record: CallRecord = {
         turn,
         tool: call.name,
@@ -445,16 +464,28 @@ export function createAgentStageExecutor(
           });
         if (args.classification !== "INCONCLUSIVE" && !args.evidenceRefs.length)
           return reject(call, turn, "VERDICT_NEEDS_EVIDENCE");
-        const mandatoryGaps = context.priorStages
-          .flatMap((item) => item.gaps)
-          .filter((gap) => gap.mandatory);
-        if (args.classification === "BENIGN" && mandatoryGaps.length)
+        // Security coverage of the evidence stages so far (all precede the verdict).
+        const coverage = securityCoverage(
+          context.priorStages,
+          verdictRelevantStageIds(context.playbook),
+        );
+        if (args.classification === "BENIGN" && coverage.securityGaps.length)
           return reject(call, turn, "BENIGN_NOT_ALLOWED_WITH_GAPS", {
-            mandatoryGaps: mandatoryGaps.map(
+            mandatoryGaps: coverage.securityGaps.map(
               (gap) => `${gap.stageId}.${gap.actionId}:${gap.reason}`,
             ),
             note: "Missing evidence is never safe. Use INCONCLUSIVE.",
           });
+        if (args.classification === "BENIGN" && coverage.unknownEvidence.length)
+          return reject(
+            call,
+            turn,
+            "BENIGN_NOT_ALLOWED_WITH_UNKNOWN_EVIDENCE",
+            {
+              unknownEvidence: coverage.unknownEvidence,
+              note: "Some security checks returned UNKNOWN. Unverified evidence is never safe. Use INCONCLUSIVE.",
+            },
+          );
         if (
           args.classification === "MALICIOUS_PHISHING" &&
           !args.evidenceRefs.some((key) =>
@@ -614,21 +645,28 @@ export function createAgentStageExecutor(
             : "MODEL_ENDED_WITHOUT_COMPLETE";
         break;
       }
-      const results: AgentToolResult[] = [];
-      for (const [index, call] of step.toolCalls.entries()) {
+      // Within one turn, run evidence-producing tools first, then verdict,
+      // proposal and report tools, then record_action, then complete_stage.
+      // Each record is still validated against the calls that actually
+      // succeeded and the evidence they produced; results go back to the
+      // model in its original order.
+      const results: AgentToolResult[] = new Array(step.toolCalls.length);
+      const order = step.toolCalls
+        .map((call, index) => ({ call, index, rank: executionRank(call.name) }))
+        .sort((a, b) => a.rank - b.rank || a.index - b.index);
+      for (const { call, index } of order) {
         if (
           index >= limits.maxCallsPerTurn ||
           toolCallCount >= limits.maxToolCalls
         ) {
-          results.push(reject(call, turn, "TOOL_CALL_LIMIT"));
+          results[index] = reject(call, turn, "TOOL_CALL_LIMIT");
           continue;
         }
         toolCallCount++;
-        results.push(
+        results[index] =
           call.name in CONTROL_TOOLS
             ? runControlTool(call, turn)
-            : await runDataTool(call, turn),
-        );
+            : await runDataTool(call, turn);
       }
       if (completion) break;
       if (toolCallCount >= limits.maxToolCalls) {

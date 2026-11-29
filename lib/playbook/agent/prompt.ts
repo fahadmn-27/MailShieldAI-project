@@ -2,7 +2,7 @@ import type { PlaybookStageDefinition } from "../definition";
 import type { InvestigationContext } from "../stages";
 import type { Indicators } from "./toolbox";
 
-export const AGENT_PROMPT_VERSION = "playbook-agent-1.0.1";
+export const AGENT_PROMPT_VERSION = "playbook-agent-1.0.2";
 
 /** Stable across all stages and runs, so providers can cache it. */
 export const AGENT_SYSTEM_PROMPT = `

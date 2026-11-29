@@ -5,7 +5,11 @@ import { prisma } from "../db";
 import { normalizeStoredLinks } from "../analysis/types";
 import { loadRawMessage } from "../raw-message";
 import { captureHeaders, type CapturedHeaders } from "../headers-core";
-import { PHISHING_PLAYBOOK, stageByOrdinal } from "./definition";
+import {
+  PHISHING_PLAYBOOK,
+  stageByOrdinal,
+  verdictRelevantStageIds,
+} from "./definition";
 import {
   LEASE_MS,
   MAX_STAGE_ATTEMPTS,
@@ -14,7 +18,8 @@ import {
   boundJson,
   evaluateStage,
   finalRunStatus,
-  guardVerdict,
+  guardSecurityVerdict,
+  securityCoverage,
   nextRunnableStage,
   safeErrorCode,
   withTimeout,
@@ -760,6 +765,7 @@ async function finishRun(
   const stages = await prisma.playbookStageRun.findMany({
     where: { runId },
     orderBy: { ordinal: "asc" },
+    include: { evidence: { select: { dedupKey: true, observation: true } } },
   });
   const status = finalRunStatus(stages);
   const verdictStage = stages.find((stage) => stage.stageId === "verdict");
@@ -768,7 +774,23 @@ async function finishRun(
   )?.classification ?? "UNDETERMINED") as Verdict;
   const gaps = stages.flatMap((stage) => stage.gaps as CoverageGap[]);
   const mandatoryGapCount = gaps.filter((gap) => gap.mandatory).length;
-  const verdict = guardVerdict(proposed, mandatoryGapCount);
+  // Only evidence and verdict stages decide whether BENIGN is justified;
+  // post-verdict documentation gaps are reported separately.
+  const coverage = securityCoverage(
+    stages.map((stage) => ({
+      stageId: stage.stageId,
+      gaps: stage.gaps as CoverageGap[],
+      evidence: stage.evidence,
+    })),
+    verdictRelevantStageIds(PLAYBOOK),
+  );
+  const verdict = guardSecurityVerdict(proposed, coverage);
+  const coverageDetail = {
+    mandatoryGapCount,
+    securityGapCount: coverage.securityGaps.length,
+    unknownSecurityEvidence: coverage.unknownEvidence.slice(0, 50),
+    documentationGapCount: coverage.documentationGaps.length,
+  };
   await prisma.$transaction(async (tx) => {
     await assertLease(tx, runId, workerId, now);
     await tx.playbookRun.update({
@@ -786,12 +808,12 @@ async function finishRun(
       await event(tx, runId, "VERDICT_GUARDED", "SYSTEM", {
         proposed,
         verdict,
-        mandatoryGapCount,
+        ...coverageDetail,
       });
     await event(tx, runId, "RUN_COMPLETED", "SYSTEM", {
       status,
       verdict,
-      mandatoryGapCount,
+      ...coverageDetail,
     });
   });
   return { state: "RUN_FINISHED", status };

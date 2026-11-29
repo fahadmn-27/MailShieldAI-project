@@ -47,6 +47,8 @@ export type ToolExecution = {
   evidence: Omit<EvidenceItem, "actionId">[];
   facts?: StageFacts;
   simulated?: boolean;
+  /** Stored in the stage output by the backend (e.g. the recorded IOC list). */
+  output?: Record<string, unknown>;
 };
 
 export type Indicators = {
@@ -939,7 +941,7 @@ tool({
 /* ---------- Stage 6 and 7: Verdict and Post-Incident ---------- */
 tool({
   name: "get_investigation_findings",
-  playbookTools: ["local.correlator", "local.ioc_recorder"],
+  playbookTools: ["local.correlator"],
   description:
     "All recorded actions, evidence (with keys to cite), and coverage gaps from earlier stages of this investigation.",
   schema: noArgs,
@@ -972,6 +974,67 @@ tool({
     },
     evidence: [],
   }),
+});
+const IOC_KINDS: Record<string, string> = {
+  ip: "ip",
+  url_host: "domain",
+  file_hash: "sha256",
+  message_hash: "message_sha256",
+  sender: "sender",
+  url_reputation: "url",
+};
+tool({
+  name: "record_iocs",
+  playbookTools: ["local.ioc_recorder"],
+  description:
+    "Records the indicators of compromise observed in this investigation (built by the backend from tool-produced evidence) and returns them with the verdict and security coverage. Takes no input; the model cannot add indicators.",
+  schema: noArgs,
+  jsonSchema: NO_ARGS,
+  run: async ({ context }) => {
+    const evidence = context.priorStages.flatMap((stage) => stage.evidence);
+    const byKey = new Map(evidence.map((item) => [item.dedupKey, item]));
+    const reputation = (key: string) => byKey.get(key)?.observation;
+    const iocs = [...byKey.values()]
+      .filter((item) => item.kind in IOC_KINDS)
+      .map((item) => ({
+        type: IOC_KINDS[item.kind],
+        value:
+          item.kind === "url_reputation"
+            ? item.dedupKey.replace(/^urlrep:/, "")
+            : item.value,
+        observation:
+          item.kind === "ip"
+            ? (reputation(`iprep:${item.value}`) ?? item.observation)
+            : item.kind === "file_hash"
+              ? (reputation(`filerep:${item.value}`) ?? item.observation)
+              : item.observation,
+        evidenceKey: item.dedupKey,
+      }))
+      .slice(0, 200);
+    const verdict = context.priorStages.find(
+      (stage) => stage.stageId === "verdict",
+    );
+    return {
+      status: "OK",
+      data: {
+        recorded: iocs.length,
+        iocs: iocs.map((item) => ({
+          ...item,
+          value: item.type === "url" ? defangUrl(item.value) : item.value,
+        })),
+        verdict:
+          (verdict?.output as { classification?: string } | null)
+            ?.classification ?? null,
+        securityGaps: context.priorStages.flatMap((stage) =>
+          stage.gaps
+            .filter((gap) => gap.mandatory)
+            .map((gap) => `${gap.stageId}.${gap.actionId}:${gap.reason}`),
+        ),
+      },
+      evidence: [],
+      output: { iocs },
+    };
+  },
 });
 tool({
   name: "find_similar_messages",

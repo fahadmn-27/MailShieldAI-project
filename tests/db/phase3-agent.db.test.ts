@@ -268,3 +268,99 @@ test(
     });
   },
 );
+
+function routineEml(originIp: string) {
+  return new File(
+    [
+      [
+        `Received: from sender.example (sender.example [${originIp}]) by mx.example; Mon, 28 Sep 2026 10:00:02 +0000`,
+        "Authentication-Results: mx.example; spf=pass; dkim=pass; dmarc=pass",
+        "Return-Path: <bounce@sender.example>",
+        "From: Team <team@sender.example>",
+        "To: user@example.net",
+        "Subject: Monthly project update",
+        `Message-ID: <${uniqueId("m")}@sender.example>`,
+        "MIME-Version: 1.0",
+        "Content-Type: text/html; charset=utf-8",
+        "",
+        '<p>Here is the monthly update.</p><a href="https://news.sender.example/update">Read the update</a>',
+      ].join("\r\n"),
+    ],
+    "routine.eml",
+  );
+}
+
+test(
+  "a documentation gap keeps a justified BENIGN; UNKNOWN security evidence does not",
+  { skip: skipReason },
+  async () => {
+    await withUser(async (userId, m) => {
+      const scripted = createAgentExecutors(
+        PHISHING_PLAYBOOK.stages,
+        new ScriptedAnalystProvider(),
+        mockBackend(),
+      );
+      const failingDocs = async () => ({
+        actions: [
+          {
+            actionId: "record_iocs",
+            outcome: "NOT_PERFORMED" as const,
+            reason: "TOOL_ERROR" as const,
+            summary: "recorder failed",
+          },
+          {
+            actionId: "write_report",
+            outcome: "PERFORMED" as const,
+            summary: "saved",
+          },
+        ],
+        evidence: [],
+        output: {},
+      });
+
+      const clean = await m.storeEmlUpload(userId, routineEml("8.8.4.4"));
+      const first = (
+        await m.orchestrator.startPlaybookRun(userId, clean.id, "USER", AI_MOCK)
+      ).run;
+      await m.orchestrator.drivePlaybookRun(first.id, Date.now() + 600_000, {
+        executors: { ...scripted, post_incident: failingDocs },
+      });
+      const firstRun = await m.prisma.playbookRun.findUnique({
+        where: { id: first.id },
+      });
+      assert.deepEqual(
+        [firstRun.status, firstRun.verdict],
+        ["COMPLETED_WITH_GAPS", "BENIGN"],
+      );
+      const done = await m.prisma.playbookEvent.findFirst({
+        where: { runId: first.id, type: "RUN_COMPLETED" },
+      });
+      assert.equal(done.detail.securityGapCount, 0);
+      assert.equal(done.detail.documentationGapCount, 1);
+      assert.deepEqual(done.detail.unknownSecurityEvidence, []);
+
+      const unknown = await m.storeEmlUpload(userId, routineEml("9.9.9.9"));
+      const second = (
+        await m.orchestrator.startPlaybookRun(
+          userId,
+          unknown.id,
+          "USER",
+          AI_MOCK,
+        )
+      ).run;
+      await m.orchestrator.drivePlaybookRun(second.id, Date.now() + 600_000, {
+        executors: scripted,
+      });
+      const secondRun = await m.prisma.playbookRun.findUnique({
+        where: { id: second.id },
+      });
+      assert.equal(secondRun.verdict, "INCONCLUSIVE");
+      const secondDone = await m.prisma.playbookEvent.findFirst({
+        where: { runId: second.id, type: "RUN_COMPLETED" },
+      });
+      assert(
+        secondDone.detail.unknownSecurityEvidence.includes("iprep:9.9.9.9"),
+      );
+    }, true);
+  },
+);

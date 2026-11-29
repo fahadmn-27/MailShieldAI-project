@@ -272,6 +272,62 @@ export function guardVerdict(
   return verdict;
 }
 
+export type SecurityCoverage = {
+  /** Mandatory gaps in verdict-relevant stages (evidence gathering and the verdict). */
+  securityGaps: CoverageGap[];
+  /** Evidence keys whose result is UNKNOWN (e.g. a reputation lookup with no verdict). */
+  unknownEvidence: string[];
+  /** Mandatory gaps in documentation stages after the verdict. Reported, never used for the verdict. */
+  documentationGaps: CoverageGap[];
+};
+
+export function securityCoverage(
+  stages: {
+    stageId: string;
+    gaps: CoverageGap[];
+    evidence: { dedupKey: string; observation: string }[];
+  }[],
+  verdictRelevant: Set<string>,
+): SecurityCoverage {
+  const relevant = stages.filter((stage) => verdictRelevant.has(stage.stageId));
+  const documentation = stages.filter(
+    (stage) => !verdictRelevant.has(stage.stageId),
+  );
+  return {
+    securityGaps: relevant.flatMap((stage) =>
+      stage.gaps.filter((gap) => gap.mandatory),
+    ),
+    unknownEvidence: [
+      ...new Set(
+        relevant.flatMap((stage) =>
+          stage.evidence
+            .filter((item) => item.observation === "UNKNOWN")
+            .map((item) => item.dedupKey),
+        ),
+      ),
+    ],
+    documentationGaps: documentation.flatMap((stage) =>
+      stage.gaps.filter((gap) => gap.mandatory),
+    ),
+  };
+}
+
+/**
+ * The security-verdict guard. BENIGN requires complete, verified security
+ * coverage: any mandatory gap in an evidence or verdict stage, or any
+ * UNKNOWN security result, turns it into INCONCLUSIVE. Documentation gaps
+ * after the verdict are deliberately not part of this decision.
+ */
+export function guardSecurityVerdict(
+  verdict: Verdict,
+  coverage: SecurityCoverage,
+): Verdict {
+  if (verdict !== "BENIGN") return verdict;
+  return coverage.securityGaps.length || coverage.unknownEvidence.length
+    ? "INCONCLUSIVE"
+    : "BENIGN";
+}
+
 /** Error codes are stored and shown; free text could contain email content, so it is replaced. */
 export function safeErrorCode(error: unknown) {
   const message = error instanceof Error ? error.message : "";

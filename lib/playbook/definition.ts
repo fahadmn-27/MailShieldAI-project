@@ -33,6 +33,12 @@ const stageSchema = z.object({
     })
     .optional(),
   nextStage: z.string().nullable(),
+  /**
+   * Whether this stage gathers or decides security evidence. Mandatory gaps
+   * in a verdict-relevant stage block a BENIGN verdict; gaps in later
+   * documentation stages are reported separately.
+   */
+  verdictRelevant: z.boolean(),
 });
 
 export const playbookSchema = z
@@ -72,6 +78,18 @@ export const playbookSchema = z
           });
         actionIds.add(action.id);
       }
+      const verdictOrdinal = playbook.stages.find(
+        (item) => item.id === "verdict",
+      )?.ordinal;
+      if (
+        verdictOrdinal &&
+        stage.ordinal <= verdictOrdinal &&
+        !stage.verdictRelevant
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: `Stage ${stage.id} runs before or at the verdict and must be verdict-relevant.`,
+        });
       if (!stage.requiredActions.some((action) => action.mandatory))
         ctx.addIssue({
           code: "custom",
@@ -97,4 +115,13 @@ export function stageByOrdinal(
   if (!stage || stage.ordinal !== ordinal)
     throw new Error("PLAYBOOK_STAGE_NOT_FOUND");
   return stage;
+}
+
+/** Stage ids whose mandatory gaps count against a BENIGN verdict. */
+export function verdictRelevantStageIds(playbook: PlaybookDefinition) {
+  return new Set(
+    playbook.stages
+      .filter((stage) => stage.verdictRelevant)
+      .map((stage) => stage.id),
+  );
 }

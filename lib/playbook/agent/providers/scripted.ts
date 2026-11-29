@@ -48,6 +48,7 @@ const NO_ARG_TOOLS = [
   "get_attachment_hashes",
   "get_investigation_findings",
   "find_similar_messages",
+  "record_iocs",
 ];
 
 function unwrap(value: unknown): Record<string, unknown> {
@@ -194,10 +195,13 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
               (item) => item.observation === "SUSPICIOUS",
             );
             const gaps = mandatoryGapCount();
+            const unknown = evidence.filter(
+              (item) => item.observation === "UNKNOWN",
+            );
             const classification =
               malicious.length || suspicious.length >= 2
                 ? "MALICIOUS_PHISHING"
-                : gaps || suspicious.length
+                : gaps || suspicious.length || unknown.length
                   ? "INCONCLUSIVE"
                   : "BENIGN";
             const cited = [...malicious, ...suspicious]

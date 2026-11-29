@@ -36,6 +36,7 @@ import {
   sanitizeForModel,
 } from "../lib/playbook/tools/injection";
 import { evaluateStage } from "../lib/playbook/state";
+import type { StageExecutor } from "../lib/playbook/stages";
 import {
   SCENARIOS,
   scenarioBackend,
@@ -766,5 +767,339 @@ test("the evaluation budget refuses model calls before the cap is exceeded", asy
         { ...expensive, rates: { input: null, output: null } },
         1,
       ),
+  );
+});
+
+/* ---------- Phase 3 fixes: record_iocs, verdict separation, turn ordering ---------- */
+
+test("stage 7 records IOCs with the dedicated tool, built only from tool evidence", async () => {
+  const stage7 = stageByOrdinal(PHISHING_PLAYBOOK, 7);
+  const names = permittedDataTools(stage7).map((item) => item.name);
+  assert(names.includes("record_iocs"));
+  assert(
+    !names.includes("get_investigation_findings"),
+    "correlation stays in the verdict stage",
+  );
+  const result = await runInvestigationInMemory(
+    scenarioContext(byId("normal")),
+    createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      scripted(),
+      scenarioBackend(byId("normal")),
+    ),
+  );
+  const post = result.stages.find(
+    (stage) => stage.stageId === "post_incident",
+  )!;
+  const record = post.actions!.find(
+    (action) => action.actionId === "record_iocs",
+  )!;
+  assert.equal(record.outcome, "PERFORMED");
+  const iocs = (
+    post.output as {
+      iocs: {
+        type: string;
+        value: string;
+        observation: string;
+        evidenceKey: string;
+      }[];
+    }
+  ).iocs;
+  assert(
+    iocs.some(
+      (item) =>
+        item.type === "ip" &&
+        item.value === "8.8.4.4" &&
+        item.observation === "CLEAN",
+    ),
+  );
+  const known = new Set(
+    result.stages.flatMap((stage) =>
+      stage.evidence.map((item) => item.dedupKey),
+    ),
+  );
+  assert(
+    iocs.every((item) => known.has(item.evidenceKey)),
+    "every IOC traces to recorded evidence",
+  );
+  assert.deepEqual(result.coverage.documentationGaps, []);
+});
+
+test("documentation gaps after the verdict do not change it; security gaps and UNKNOWN evidence still block BENIGN", async () => {
+  const { guardSecurityVerdict } = await import("../lib/playbook/state");
+  const gap = (stageId: string) => ({
+    stageId,
+    actionId: "x",
+    mandatory: true,
+    reason: "TOOL_ERROR" as const,
+    summary: "",
+  });
+  assert.equal(
+    guardSecurityVerdict("BENIGN", {
+      securityGaps: [],
+      unknownEvidence: [],
+      documentationGaps: [gap("post_incident")],
+    }),
+    "BENIGN",
+  );
+  assert.equal(
+    guardSecurityVerdict("BENIGN", {
+      securityGaps: [gap("header_analysis")],
+      unknownEvidence: [],
+      documentationGaps: [],
+    }),
+    "INCONCLUSIVE",
+  );
+  assert.equal(
+    guardSecurityVerdict("BENIGN", {
+      securityGaps: [],
+      unknownEvidence: ["iprep:1.2.3.4"],
+      documentationGaps: [],
+    }),
+    "INCONCLUSIVE",
+  );
+  assert.equal(
+    guardSecurityVerdict("MALICIOUS_PHISHING", {
+      securityGaps: [gap("verdict")],
+      unknownEvidence: ["x"],
+      documentationGaps: [],
+    }),
+    "MALICIOUS_PHISHING",
+  );
+
+  // End to end: a documentation stage that fails to record IOCs leaves a justified BENIGN intact.
+  const failingDocs = async () => ({
+    actions: [
+      {
+        actionId: "record_iocs",
+        outcome: "NOT_PERFORMED" as const,
+        reason: "TOOL_ERROR" as const,
+        summary: "recorder failed",
+      },
+      {
+        actionId: "write_report",
+        outcome: "PERFORMED" as const,
+        summary: "saved",
+      },
+    ],
+    evidence: [],
+    output: {},
+  });
+  const executors: Record<string, StageExecutor> = {
+    ...createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      scripted(),
+      scenarioBackend(byId("normal")),
+    ),
+    post_incident: failingDocs,
+  };
+  const result = await runInvestigationInMemory(
+    scenarioContext(byId("normal")),
+    executors,
+  );
+  assert.equal(result.verdict, "BENIGN");
+  assert.equal(result.coverage.documentationGaps.length, 1);
+  assert.equal(result.coverage.securityGaps.length, 0);
+  assert.equal(
+    result.stages[6].status,
+    "COMPLETED_WITH_GAPS",
+    "the documentation gap is still reported",
+  );
+
+  // A verdict-stage gap is a security gap and still blocks BENIGN.
+  const brokenSearch: Record<string, StageExecutor> = {
+    ...executors,
+    post_incident: createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      scripted(),
+      scenarioBackend(byId("normal")),
+    ).post_incident,
+  };
+  const verdictWithGap = await runInvestigationInMemory(
+    scenarioContext(byId("normal")),
+    {
+      ...brokenSearch,
+      verdict: async (context) => {
+        const real = await brokenSearch.verdict(context);
+        return {
+          ...real,
+          actions: real.actions.map((action) =>
+            action.actionId === "similar_message_search"
+              ? {
+                  ...action,
+                  outcome: "NOT_PERFORMED" as const,
+                  reason: "TOOL_ERROR" as const,
+                }
+              : action,
+          ),
+        };
+      },
+    },
+  );
+  assert.equal(verdictWithGap.proposedVerdict, "BENIGN");
+  assert.equal(verdictWithGap.verdict, "INCONCLUSIVE");
+});
+
+test("an UNKNOWN reputation result blocks BENIGN at submission and in the final guard", async () => {
+  const scenario = { ...byId("normal"), id: "unknown_ip", originIp: "9.9.9.9" }; // mock has no verdict for this IP
+  const prior = await runInvestigationInMemory(
+    scenarioContext(scenario),
+    createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      scripted(),
+      scenarioBackend(scenario),
+    ),
+  );
+  assert.equal(prior.verdict, "INCONCLUSIVE");
+  assert(prior.coverage.unknownEvidence.includes("iprep:9.9.9.9"));
+  const adversary = new ReplayProvider([
+    [
+      c("submit_verdict", {
+        classification: "BENIGN",
+        confidence: "HIGH",
+        rationale: "Looks fine.",
+        evidenceRefs: ["iprep:9.9.9.9"],
+      }),
+    ],
+  ]);
+  await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 6),
+    adversary,
+    scenarioBackend(scenario),
+  )({
+    ...scenarioContext(scenario),
+    priorStages: prior.stages.slice(0, 5),
+  });
+  assert.equal(
+    errorOf(adversary.results[0][0]),
+    "BENIGN_NOT_ALLOWED_WITH_UNKNOWN_EVIDENCE",
+  );
+});
+
+test("within a turn, tools run before the records that depend on them; restrictions still apply and order is preserved", async () => {
+  const { executionRank } = await import("../lib/playbook/agent/executor");
+  assert.deepEqual(
+    [
+      "record_action",
+      "complete_stage",
+      "lookup_ip_reputation",
+      "submit_verdict",
+    ].map(executionRank),
+    [2, 3, 0, 1],
+  );
+  const scenario = byId("phishing");
+  // URL stage: the record comes first in the model's list, the tool second.
+  const urlModel = new ReplayProvider([
+    [
+      c(
+        "record_action",
+        {
+          actionId: "url_reputation",
+          outcome: "PERFORMED",
+          reason: "NONE",
+          assessment: "MALICIOUS",
+          summary: "VT malicious",
+          evidenceRefs: ["urlrep:https://xn--paypl-3ve.example/login"],
+        },
+        "r1",
+      ),
+      c("check_url_reputation", { urlId: "U1" }, "t1"),
+    ],
+  ]);
+  await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 4),
+    urlModel,
+    scenarioBackend(scenario),
+  )({ ...scenarioContext(scenario), priorStages: [] });
+  assert.deepEqual(
+    urlModel.results[0].map((item) => item.callId),
+    ["r1", "t1"],
+    "results keep the model's order",
+  );
+  assert.deepEqual(
+    urlModel.results[0].map(
+      (item) => (JSON.parse(item.content) as { status: string }).status,
+    ),
+    ["OK", "OK"],
+  );
+
+  // Header stage: a forbidden tool in the same turn cannot support a record.
+  const headerModel = new ReplayProvider([
+    [
+      c("record_action", {
+        actionId: "ip_reputation",
+        outcome: "PERFORMED",
+        reason: "NONE",
+        assessment: "CLEAN",
+        summary: "clean",
+        evidenceRefs: [],
+      }),
+      c("lookup_file_hash", { attachmentId: "A1" }),
+      c("lookup_ip_reputation", { ip: "1.1.1.1" }),
+    ],
+  ]);
+  await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 3),
+    headerModel,
+    scenarioBackend(scenario),
+  )({ ...scenarioContext(scenario), priorStages: [] });
+  assert.deepEqual(headerModel.results[0].map(errorOf), [
+    "NO_SUPPORTING_TOOL_CALL",
+    "TOOL_NOT_PERMITTED",
+    "ARGUMENT_REJECTED",
+  ]);
+
+  // Verdict stage: classify recorded in the same turn as a valid submit_verdict is accepted.
+  const prior = await runInvestigationInMemory(
+    scenarioContext(scenario),
+    createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      scripted(),
+      scenarioBackend(scenario),
+    ),
+  );
+  const verdictModel = new ReplayProvider([
+    [
+      c("record_action", {
+        actionId: "classify",
+        outcome: "PERFORMED",
+        reason: "NONE",
+        assessment: "MALICIOUS",
+        summary: "phish",
+        evidenceRefs: ["iprep:45.155.205.233"],
+      }),
+      c("submit_verdict", {
+        classification: "MALICIOUS_PHISHING",
+        confidence: "HIGH",
+        rationale: "x",
+        evidenceRefs: ["iprep:45.155.205.233"],
+      }),
+    ],
+  ]);
+  const verdict = await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 6),
+    verdictModel,
+    scenarioBackend(scenario),
+  )({ ...scenarioContext(scenario), priorStages: prior.stages.slice(0, 5) });
+  assert.deepEqual(verdictModel.results[0].map(errorOf), [
+    undefined,
+    undefined,
+  ]);
+  assert.equal(
+    verdict.actions.find((action) => action.actionId === "classify")?.outcome,
+    "PERFORMED",
+  );
+});
+
+test("the definition requires every stage up to the verdict to be verdict-relevant", async () => {
+  const { playbookSchema } = await import("../lib/playbook/definition");
+  const clone = structuredClone(PHISHING_PLAYBOOK);
+  clone.stages[2].verdictRelevant = false;
+  assert.equal(playbookSchema.safeParse(clone).success, false);
+  assert.deepEqual(
+    PHISHING_PLAYBOOK.stages
+      .filter((stage) => !stage.verdictRelevant)
+      .map((stage) => stage.id),
+    ["post_incident"],
   );
 });

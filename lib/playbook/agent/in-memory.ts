@@ -1,7 +1,8 @@
-import { PHISHING_PLAYBOOK } from "../definition";
+import { PHISHING_PLAYBOOK, verdictRelevantStageIds } from "../definition";
 import {
   evaluateStage,
-  guardVerdict,
+  guardSecurityVerdict,
+  securityCoverage,
   type StageEvaluation,
   type Verdict,
 } from "../state";
@@ -64,11 +65,16 @@ export async function runInvestigationInMemory(
   const mandatoryGaps = stages
     .flatMap((item) => item.gaps)
     .filter((gap) => gap.mandatory);
+  const coverage = securityCoverage(
+    stages,
+    verdictRelevantStageIds(PHISHING_PLAYBOOK),
+  );
   return {
     stages,
     events,
     proposedVerdict: proposed,
-    verdict: guardVerdict(proposed, mandatoryGaps.length),
+    verdict: guardSecurityVerdict(proposed, coverage),
+    coverage,
     mandatoryGaps,
     durationMs: Date.now() - started,
   };
