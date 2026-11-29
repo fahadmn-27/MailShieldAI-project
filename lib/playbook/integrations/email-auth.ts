@@ -142,6 +142,10 @@ export async function verifyEmailAuthentication(
         dmarcStatus.alignment.spf?.result || dmarcStatus.alignment.dkim?.result,
       )
     : null;
+  const signingDomains = dkimResults.flatMap((item) => {
+    const domain = (item as { signingDomain?: string }).signingDomain;
+    return domain ? [domain] : [];
+  });
   return {
     spf,
     dkim,
@@ -150,12 +154,10 @@ export async function verifyEmailAuthentication(
     details: {
       clientIp: input.clientIp,
       mailFrom: input.mailFrom,
-      dkimSignatures: dkimResults.length,
-      dkimDomains: dkimResults
-        .map(
-          (item) => (item as { signingDomain?: string }).signingDomain ?? null,
-        )
-        .slice(0, 5),
+      // An unsigned message yields one placeholder result with no signing
+      // domain; count only real signatures.
+      dkimSignatures: signingDomains.length,
+      dkimDomains: signingDomains.slice(0, 5),
       arc:
         (result.arc as { status?: { result?: string } } | undefined)?.status
           ?.result ?? null,
