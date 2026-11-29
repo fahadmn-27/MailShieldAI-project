@@ -39,6 +39,7 @@ import {
 } from "./tools/external";
 import type { ActionResult } from "./state";
 import { integrationConfig } from "./integrations/config";
+import { computeRiskAssessment } from "../risk/service";
 import { createLiveBackend } from "./integrations/live-backend";
 import { dbCache, dbRateLimiter } from "./integrations/infra-db";
 import {
@@ -872,6 +873,17 @@ async function finishRun(
       ...coverageDetail,
     });
   });
+  // Correlate the finished investigation with the other engines. A failure
+  // here never affects the investigation result.
+  try {
+    const owner = await prisma.playbookRun.findUnique({
+      where: { id: runId },
+      select: { userId: true, storedEmailId: true },
+    });
+    if (owner) await computeRiskAssessment(owner.userId, owner.storedEmailId);
+  } catch {
+    console.error("Risk assessment could not be computed", { runId });
+  }
   return { state: "RUN_FINISHED", status };
 }
 

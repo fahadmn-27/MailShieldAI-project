@@ -85,6 +85,7 @@ model User {
   evaluationRuns     EvaluationRun[]
   rawMessages        RawMessage[]
   playbookRuns       PlaybookRun[]
+  riskAssessments    RiskAssessment[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 }
@@ -236,6 +237,7 @@ model StoredEmail {
   notifications     Notification[]
   rawMessage        RawMessage?
   playbookRuns      PlaybookRun[]
+  riskAssessments   RiskAssessment[]
 
   @@unique([gmailConnectionId, gmailMessageId])
   @@unique([userId, contentHash])
@@ -630,4 +632,32 @@ model ExternalServiceState {
   service       String   @id
   cooldownUntil DateTime
   updatedAt     DateTime @updatedAt
+}
+
+/// Correlated risk assessment of the three engines (Behavioral AI, Indicator,
+/// Playbook). Stored separately; it never edits the engines' own results.
+/// One row per distinct set of inputs, so recomputing is idempotent.
+model RiskAssessment {
+  id                String      @id @default(cuid())
+  userId            String
+  storedEmailId     String
+  version           String
+  inputsHash        String
+  score             Int
+  level             String
+  verdict           String
+  confidence        Float
+  confidenceLevel   String
+  completeness      Int
+  completenessLevel String
+  analysisReportId  String?
+  playbookRunId     String?
+  result            Json
+  createdAt         DateTime    @default(now())
+  user              User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storedEmail       StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+
+  @@unique([storedEmailId, inputsHash])
+  @@index([userId, createdAt])
+  @@index([storedEmailId, createdAt])
 }

@@ -1,0 +1,114 @@
+# Risk Engine (`risk-1.0.0`)
+
+The Risk Engine correlates MailShield's three independent analysis engines into one explainable risk assessment. It is deterministic: the same inputs always give the same score, verdict, and explanation. It uses no model calls.
+
+## Existing scoring (unchanged)
+
+`lib/analysis/scoring.ts` (`hybrid-1.0.0`) computes `round(AI score × 0.75 + deterministic points)`, where findings add 4/9/16 points (LOW/MEDIUM/HIGH, capped at 40). Bands are LOW 0–39, MEDIUM 40–69, HIGH 70–100. It stays as is: stored reports, Gmail labels, and notifications keep using it. The Risk Engine stores its result separately (`RiskAssessment`) and never edits engine results.
+
+Known limits of that formula, which the Risk Engine avoids:
+
+- The AI analyst sees the deterministic findings, so adding both counts the same evidence twice.
+- It has no notion of confirmed evidence: a confident "legitimate" AI score can outweigh a malicious file.
+- It cannot tell missing checks from clean results.
+
+## Inputs
+
+Each engine is normalized into a **stance**, a **confidence**, and **evidence**. Nothing is altered at the source.
+
+| Engine            | Source                                                                                                | Stance mapping                                                                                                                                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Behavioral AI     | latest `AnalysisReport` (classification, AI score, confidence, observed evidence, user corrections)   | PHISHING, IMPERSONATION, SCAM, MALWARE_RELATED → MALICIOUS; SUSPICIOUS → SUSPICIOUS; SPAM → SPAM; LEGITIMATE → BENIGN; UNCERTAIN → UNCERTAIN; no report → NOT_RUN |
+| Indicator-based   | the report's `DeterministicFinding` rows, or the same checks recomputed locally when no report exists | HIGH/MEDIUM findings → SUSPICIOUS; LOW only or none → NO_FINDINGS. Rules alone never assert BENIGN                                                                |
+| AI Playbook Agent | latest finished `PlaybookRun` (verdict, evidence, coverage)                                           | MALICIOUS_PHISHING → MALICIOUS; SPAM_BULK → SPAM; BENIGN → BENIGN; INCONCLUSIVE/UNDETERMINED → UNCERTAIN; failed, cancelled, or none → NOT_RUN                    |
+
+## Evidence classes
+
+Every piece of evidence is put into exactly one class:
+
+| Class               | Meaning                                                                   | Examples                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| CONFIRMED_MALICIOUS | An external service flagged a real (not simulated) indicator as malicious | VirusTotal malicious file or URL, urlscan malicious, sandbox malicious                                                               |
+| SUSPICIOUS          | A risk indicator, not a confirmation                                      | rule flags, verified or reported auth FAIL, look-alike URL, static HIGH finding, prompt injection, AbuseIPDB MALICIOUS or SUSPICIOUS |
+| BENIGN_SIGNAL       | A positive verified result                                                | verified SPF/DKIM/DMARC PASS, CLEAN reputation                                                                                       |
+| NEUTRAL             | A recorded observation with no risk weight                                | IP observed, NO_REPORTED_ABUSE, LOW_RISK, VERIFIED_ABSENCE, hashes                                                                   |
+| UNKNOWN             | A check ran but produced no usable answer                                 | unseen hash, low-confidence abuse score, pending scan                                                                                |
+| MISSING_CHECK       | A required check did not run                                              | playbook security gaps, an engine that did not run                                                                                   |
+
+Simulated (mock) evidence is never CONFIRMED_MALICIOUS. It is scored at most as SUSPICIOUS and flagged as simulated.
+
+## De-duplication
+
+Each item maps to a **canonical key** (for example `identity:reply_to_mismatch`, `auth:dmarc`, `url:<host>:lookalike`, `file:<sha256>:reputation`). The same fact reported by several engines is **one** item. It keeps the strongest tier and lists every engine that corroborated it. Corroboration raises confidence, not score.
+
+Tier precedence for the same key: an external service beats a verified local check, which beats a reported header or rule. A verified SPF/DKIM/DMARC PASS therefore overrides a header that claims FAIL, and that override is reported as a resolved conflict.
+
+Behavioral evidence is free text. It is listed as context but not scored item by item, because that engine saw the deterministic findings.
+
+## Score (0–100)
+
+The score is a noisy-OR combination ("how likely is it that at least one indicator is real"), not an average and not a vote:
+
+1. Each SUSPICIOUS or CONFIRMED item has a weight between 0 and 1 (see the table in `lib/risk/rules.ts`; for example a look-alike URL is 0.55 and a reply-to mismatch is 0.25).
+2. Items are grouped into **families**: identity, content, authentication, URL, IP, attachment. Within a family, weights combine as `1 − Π(1 − w)`, then the result is **capped** (for example authentication at 0.6), so correlated signals such as SPF, DKIM, and DMARC failing together cannot inflate the score.
+3. The Behavioral AI adds one term, `aiScore/100 × confidence factor` (HIGH 0.9, MEDIUM 0.7, LOW 0.5), capped at 0.6. A LEGITIMATE classification adds nothing; it never subtracts.
+4. `score = 100 × (1 − Π over families (1 − family) × (1 − behavioral term))`.
+5. **Precedence floor:** any CONFIRMED_MALICIOUS item raises the score to at least 90, or 95 when two different families are confirmed. Benign signals never lower the score and never offset confirmed evidence.
+
+## Risk level, verdict, confidence, completeness
+
+These are four separate outputs.
+
+**Risk level** comes from the score: LOW below 40, MEDIUM 40–69, HIGH 70–89, CRITICAL when confirmed malicious evidence exists.
+
+**Verdict** (first rule that applies):
+
+1. CONFIRMED_MALICIOUS present → **MALICIOUS**
+2. score ≥ 70 → **MALICIOUS**
+3. score ≥ 40 → **SUSPICIOUS**
+4. an engine says SPAM, there are no suspicious items, and score < 40 → **SPAM_BULK**
+5. **BENIGN** only if all of these hold:
+   - the score is below 20
+   - there are no suspicious items
+   - completeness is COMPLETE (all three engines ran, no missing checks, no UNKNOWN results)
+   - at least one verified benign signal exists
+   - there is no unresolved conflict
+   - no engine says MALICIOUS or SUSPICIOUS
+6. otherwise → **INCONCLUSIVE** (no threat found, but safety is not established)
+
+**Confidence** (0–1, level HIGH ≥ 0.75, MEDIUM ≥ 0.5, LOW below): it starts at 0.4, then
+
+- adds 0.3 × the share of the three engines that agree with the verdict's direction (an engine that did not run cannot agree)
+- adds 0.3 × completeness
+- adds 0.15 when confirmed evidence exists
+- subtracts 0.15 per unresolved conflict
+
+It is capped at 0.60 for an INCONCLUSIVE verdict and at 0.45 when completeness is MINIMAL.
+
+Every factor is listed in the result.
+
+**Completeness** (0–100): it starts at 100, then
+
+- subtracts 20 if the Behavioral AI did not run
+- subtracts 10 if the Indicator engine did not run
+- subtracts 30 if the Playbook did not finish
+- subtracts 8 per missing security check (at most 40)
+- subtracts 5 per UNKNOWN result (at most 20)
+
+The level is COMPLETE when nothing is missing, PARTIAL at 50 or more, and MINIMAL below 50.
+
+## Conflicts
+
+A conflict is any of:
+
+- one engine on the risky side (MALICIOUS, SUSPICIOUS) and another BENIGN
+- a verified result contradicting a reported one
+- a CLEAN reputation for something a local rule flagged
+
+Each conflict is listed with the engines involved and how it was resolved:
+
+- **Resolved by evidence precedence**, for example a confirmed malicious file beats a LEGITIMATE AI classification, or a verified PASS beats a reported FAIL.
+- **Resolved toward the higher risk**, for example a CLEAN URL reputation does not cancel a look-alike domain.
+- **Unresolved**: an engine says BENIGN, another raises suspicion, and no confirmed or verified evidence settles it. This lowers confidence, blocks a BENIGN verdict, and recommends human review.
+
+A user's "not a threat" correction is shown but does not change the score.

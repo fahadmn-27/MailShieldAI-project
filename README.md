@@ -1,5 +1,19 @@
 # MailShield AI — Phase 4
 
+## Phase 5: Risk Engine
+
+The Risk Engine (`lib/risk`, version `risk-1.0.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+
+- **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
+- **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.
+- **No double counting.** Every item maps to a canonical key, so the same fact reported by several engines is one item with all its sources. The strongest source wins: external over verified, verified over reported. Correlated signals share a capped family.
+- **Scoring is not averaging or voting.** The score is a noisy-OR within capped families plus one bounded Behavioral AI term. Confirmed malicious evidence sets a floor of 90 (95 for two families). Benign signals never lower the score.
+- **Four separate outputs.** Score/level (LOW, MEDIUM, HIGH, CRITICAL), verdict (MALICIOUS, SUSPICIOUS, SPAM_BULK, BENIGN, INCONCLUSIVE), confidence, and completeness are reported separately. BENIGN requires complete coverage, a verified benign signal, no suspicious evidence, and no unresolved conflict. Missing data never counts as safe.
+- **Conflicts are explained.** Disagreements between engines, verified-versus-reported authentication, and clean reputation versus a deceptive link are each listed with how they were resolved. Unresolved conflicts lower confidence, block BENIGN, and recommend human review.
+- **API.** `GET /api/risk/{emailId}` (owner only; behind `PLAYBOOK_ENABLED`) computes and stores the assessment. It calls no model or external service. An assessment is also recomputed whenever a Playbook investigation finishes.
+
+Apply the migration `20261202000000_risk_engine` before deploying.
+
 ## Playbook Phase 4: external security integrations
 
 Each integration is wired to its playbook stage and called only through the agent's permitted tools. All keys are server-side environment variables; none is required for the app to run.
