@@ -1106,6 +1106,11 @@ export const completeStageSchema = z
   .strict();
 
 const str = { type: "string" };
+/** Limits are stated in the description (portable across providers) and enforced by the schemas above. */
+const text = (max: number) => ({
+  type: "string",
+  description: `At most ${max} characters.`,
+});
 const refs = { type: "array", items: str };
 export const CONTROL_TOOLS = {
   record_action: {
@@ -1143,7 +1148,7 @@ export const CONTROL_TOOLS = {
             "INCONCLUSIVE",
           ],
         },
-        summary: str,
+        summary: text(800),
         evidenceRefs: refs,
       },
       required: [
@@ -1164,12 +1169,12 @@ export const CONTROL_TOOLS = {
     jsonSchema: {
       type: "object",
       properties: {
-        summary: str,
+        summary: text(1000),
         decision: {
           type: "string",
           enum: ["YES", "NO", "UNKNOWN", "NOT_APPLICABLE"],
         },
-        nextStepRationale: str,
+        nextStepRationale: text(600),
       },
       required: ["summary", "decision", "nextStepRationale"],
       additionalProperties: false,
@@ -1185,7 +1190,7 @@ export const CONTROL_TOOLS = {
       properties: {
         classification: { type: "string", enum: [...VERDICT_CLASSES] },
         confidence: { type: "string", enum: ["LOW", "MEDIUM", "HIGH"] },
-        rationale: str,
+        rationale: text(1500),
         evidenceRefs: refs,
       },
       required: ["classification", "confidence", "rationale", "evidenceRefs"],
@@ -1207,7 +1212,7 @@ export const CONTROL_TOOLS = {
             properties: {
               type: { type: "string", enum: [...ACTION_TYPES] },
               target: str,
-              reason: str,
+              reason: text(500),
               evidenceRefs: refs,
             },
             required: ["type", "target", "reason", "evidenceRefs"],
@@ -1226,7 +1231,7 @@ export const CONTROL_TOOLS = {
     schema: writeReportSchema,
     jsonSchema: {
       type: "object",
-      properties: { summary: str, lessonsLearned: str },
+      properties: { summary: text(2000), lessonsLearned: text(1000) },
       required: ["summary", "lessonsLearned"],
       additionalProperties: false,
     } satisfies JsonSchema,

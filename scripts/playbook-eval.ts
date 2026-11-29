@@ -84,6 +84,14 @@ async function transcript(id: string) {
       scenarioBackend(scenario),
     ),
   );
+  return renderTranscript(scenario, model, result);
+}
+
+function renderTranscript(
+  scenario: (typeof SCENARIOS)[number],
+  model: AgentModelProvider,
+  result: Awaited<ReturnType<typeof runInvestigationInMemory>>,
+) {
   const lines = [
     `# Investigation: ${scenario.id}`,
     "",
@@ -181,6 +189,12 @@ async function evaluate() {
           scenarioBackend(scenario),
         ),
       );
+      const transcripts = flag("transcripts-dir");
+      if (transcripts)
+        writeFileSync(
+          `${transcripts}/${scenario.id}.md`,
+          renderTranscript(scenario, model, result),
+        );
       const outputs = result.stages.map(
         (stage) =>
           stage.output as {
