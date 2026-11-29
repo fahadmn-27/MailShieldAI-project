@@ -76,6 +76,8 @@ model User {
   gmailConnection    GmailConnection?
   emails             StoredEmail[]
   analysisEnabled    Boolean          @default(false)
+  /// Consent to send indicators (hashes, IPs, URL hashes) to threat-intelligence services.
+  threatIntelLookupsEnabled Boolean     @default(false)
   dailyAnalysisLimit Int              @default(50)
   reports            AnalysisReport[]
   notifications      Notification[]
@@ -519,6 +521,10 @@ model PlaybookRun {
   inputTokens         Int                @default(0)
   outputTokens        Int                @default(0)
   estimatedCostMicros Int                @default(0)
+  /// Consent snapshot taken when the run started; the agent cannot change it.
+  allowThreatIntelLookups Boolean        @default(false)
+  allowUrlSubmission  Boolean            @default(false)
+  allowFileUpload     Boolean            @default(false)
   createdAt         DateTime           @default(now())
   startedAt         DateTime?
   completedAt       DateTime?
@@ -593,4 +599,35 @@ model PlaybookEvidence {
   @@index([runId])
   @@index([stageRunId])
   @@index([dedupKey])
+}
+
+/// Cached external lookup results, keyed by a hash of the indicator. Values
+/// hold public reputation data (private-scan entries are keyed per user).
+model ExternalLookupCache {
+  id        String   @id @default(cuid())
+  service   String
+  keyHash   String
+  value     Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([service, keyHash])
+  @@index([expiresAt])
+}
+
+/// Global request counters per service and time window (API keys are shared).
+model ExternalRateLimit {
+  service     String
+  window      String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([service, window, windowStart])
+  @@index([windowStart])
+}
+
+model ExternalServiceState {
+  service       String   @id
+  cooldownUntil DateTime
+  updatedAt     DateTime @updatedAt
 }
