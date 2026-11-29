@@ -44,8 +44,10 @@ const DONE_STAGE_STATUSES: readonly StageStatus[] = [
 ];
 
 export const MAX_STAGE_ATTEMPTS = 3;
-export const STAGE_TIMEOUT_MS = 60_000;
-export const LEASE_MS = 120_000;
+/** An AI-driven stage makes several model and tool calls; it must still fit one function invocation. */
+export const STAGE_TIMEOUT_MS = 120_000;
+/** Longer than a stage can take, so a live worker never loses its lease mid-stage. */
+export const LEASE_MS = 180_000;
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 15 * 60_000];
 
 export type ActionOutcome = "PERFORMED" | "NOT_APPLICABLE" | "NOT_PERFORMED";
@@ -268,6 +270,62 @@ export function guardVerdict(
 ): Verdict {
   if (verdict === "BENIGN" && mandatoryGapCount > 0) return "INCONCLUSIVE";
   return verdict;
+}
+
+export type SecurityCoverage = {
+  /** Mandatory gaps in verdict-relevant stages (evidence gathering and the verdict). */
+  securityGaps: CoverageGap[];
+  /** Evidence keys whose result is UNKNOWN (e.g. a reputation lookup with no verdict). */
+  unknownEvidence: string[];
+  /** Mandatory gaps in documentation stages after the verdict. Reported, never used for the verdict. */
+  documentationGaps: CoverageGap[];
+};
+
+export function securityCoverage(
+  stages: {
+    stageId: string;
+    gaps: CoverageGap[];
+    evidence: { dedupKey: string; observation: string }[];
+  }[],
+  verdictRelevant: Set<string>,
+): SecurityCoverage {
+  const relevant = stages.filter((stage) => verdictRelevant.has(stage.stageId));
+  const documentation = stages.filter(
+    (stage) => !verdictRelevant.has(stage.stageId),
+  );
+  return {
+    securityGaps: relevant.flatMap((stage) =>
+      stage.gaps.filter((gap) => gap.mandatory),
+    ),
+    unknownEvidence: [
+      ...new Set(
+        relevant.flatMap((stage) =>
+          stage.evidence
+            .filter((item) => item.observation === "UNKNOWN")
+            .map((item) => item.dedupKey),
+        ),
+      ),
+    ],
+    documentationGaps: documentation.flatMap((stage) =>
+      stage.gaps.filter((gap) => gap.mandatory),
+    ),
+  };
+}
+
+/**
+ * The security-verdict guard. BENIGN requires complete, verified security
+ * coverage: any mandatory gap in an evidence or verdict stage, or any
+ * UNKNOWN security result, turns it into INCONCLUSIVE. Documentation gaps
+ * after the verdict are deliberately not part of this decision.
+ */
+export function guardSecurityVerdict(
+  verdict: Verdict,
+  coverage: SecurityCoverage,
+): Verdict {
+  if (verdict !== "BENIGN") return verdict;
+  return coverage.securityGaps.length || coverage.unknownEvidence.length
+    ? "INCONCLUSIVE"
+    : "BENIGN";
 }
 
 /** Error codes are stored and shown; free text could contain email content, so it is replaced. */

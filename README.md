@@ -1,5 +1,50 @@
 # MailShield AI — Phase 4
 
+## Playbook Phase 3: AI Playbook Agent
+
+The AI agent conducts the investigation inside the enforced playbook stages. In each stage the model decides which permitted tool to call, reads the results, decides on follow-up calls (e.g. the reputation of every IP or URL a listing tool returned), records every action with its own assessment and the evidence keys it relies on, and answers the stage's decision question. It does not receive precomputed conclusions: email data and tool results reach it only through its own tool calls.
+
+**The backend enforces, the model decides:**
+- **Tool permissions.** Only the tools that implement the current stage's playbook tools are offered and accepted (`TOOL_NOT_PERMITTED` otherwise).
+- **Argument validation.** Every argument is validated against a strict schema. Indicators are references from listing tools (U1, A1) or public IPs from this email's Received chain, so injected text cannot make the agent look up or contact arbitrary addresses.
+- **Evidence.** Evidence is created only by tool executions. The model cites evidence by key; unknown keys are rejected.
+- **No fabricated results.**
+  - PERFORMED requires a successful call of a matching tool in this stage. If that tool was unavailable, the action is recorded as NOT_PERFORMED with the tool's reason.
+  - NOT_APPLICABLE requires a tool result proving it.
+  - CLEAN requires cited clean reputation or verification evidence.
+  - BENIGN is rejected while mandatory gaps exist, and MALICIOUS requires suspicious or malicious evidence.
+- **Prompt injection.** Email-derived data is wrapped as untrusted, control characters are stripped, and instruction-like text is recorded as suspicious evidence. The model's ability to act is limited to read-only tools.
+- **Budgets and failures.** Each stage allows at most 14 turns and 40 tool calls. Anything unrecorded becomes a coverage gap. Provider errors and refusals fail the attempt and retry; they never produce a verdict.
+- **Security verdict vs. documentation.** Each stage declares `verdictRelevant`. BENIGN is blocked by any mandatory gap in an evidence or verdict stage and by any UNKNOWN security result (for example a reputation lookup with no verdict). Gaps in the post-verdict documentation stage are reported (`documentationGapCount`) but never change the security verdict. Stage 7 records IOCs with a dedicated `record_iocs` tool that builds them only from tool evidence.
+- **Turn ordering.** Within one model turn, evidence tools run first, then verdict, proposal, and report tools, then `record_action`, then `complete_stage`. Every record is still validated against the calls that succeeded, and results return in the model's order.
+- **Approval-gated actions.** Response actions (quarantine, block, reset credentials...) are stored as `PROPOSED` with `requiresApproval: true`. Nothing is executed.
+
+**Providers (provider-independent):** `PLAYBOOK_AGENT_PROVIDER` selects `deepseek` (default; reuses `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL`), `openai`, or `anthropic`. Claude is prepared but inactive: it needs `ANTHROPIC_API_KEY` and `PLAYBOOK_AGENT_MODEL` (for example `claude-haiku-5-5` or `claude-sonnet-5-5`) and uses strict tools and `PLAYBOOK_AGENT_EFFORT` (default `medium`). A Claude subscription does not include API usage; the API is billed separately. The agent's provider is independent of the Behavioral engine's `AI_PROVIDER`.
+
+**When the agent runs:**
+- The agent runs only if a provider key is configured **and** the user enabled AI analysis (the existing consent, since email content is sent to the model provider). Otherwise the run uses local collectors and records why.
+- Each user is limited to `PLAYBOOK_AGENT_DAILY_LIMIT` (default 20) agent runs per day.
+- Every run stores its engine, provider, model, tool mode, token usage, and estimated cost.
+
+**External tools in Phase 3:**
+- Real integrations arrive in Phase 4. Until then, external tools report `UNAVAILABLE` (`TOOL_NOT_INTEGRATED`), which is a coverage gap.
+- For development and tests, `PLAYBOOK_TOOL_MODE="mock"` enables labelled simulated results. Mock mode is refused when `NODE_ENV=production`.
+- Runs that used mock data are flagged `simulated`.
+
+**Evaluation:**
+- `npm run evaluate:playbook` runs 11 synthetic scenarios (`evaluation/playbook-scenarios.ts`):
+  - normal and phishing emails
+  - a suspicious URL and a malicious attachment
+  - SPF, DKIM, and DMARC failures
+  - multiple indicators
+  - an unavailable API and rate limiting
+  - prompt injection
+- It reports accuracy, recorded actions, completed stages, tool calls, rejected calls, hallucination flags, latency, tokens, and cost.
+- The default provider is the scripted reference policy (free, deterministic, not an LLM). `LIVE_PLAYBOOK_EVAL=true npm run evaluate:playbook -- --provider live` evaluates the configured model and spends API credits.
+- `--transcript <scenario>` prints a full investigation; see `docs/playbook-example-investigation.md`.
+
+Apply the migration `20261130000000_playbook_phase3_agent` before deploying.
+
 ## Playbook Phase 2: workflow and job orchestration
 
 The Playbook converts the SOC phishing playbook into a persistent, resumable investigation. It is **off by default** (`PLAYBOOK_ENABLED="true"` turns it on) and does not change existing analysis, reports, labels, notifications, or the dashboard.

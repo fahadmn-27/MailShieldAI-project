@@ -5,7 +5,11 @@ import { prisma } from "../db";
 import { normalizeStoredLinks } from "../analysis/types";
 import { loadRawMessage } from "../raw-message";
 import { captureHeaders, type CapturedHeaders } from "../headers-core";
-import { PHISHING_PLAYBOOK, stageByOrdinal } from "./definition";
+import {
+  PHISHING_PLAYBOOK,
+  stageByOrdinal,
+  verdictRelevantStageIds,
+} from "./definition";
 import {
   LEASE_MS,
   MAX_STAGE_ATTEMPTS,
@@ -14,7 +18,8 @@ import {
   boundJson,
   evaluateStage,
   finalRunStatus,
-  guardVerdict,
+  guardSecurityVerdict,
+  securityCoverage,
   nextRunnableStage,
   safeErrorCode,
   withTimeout,
@@ -22,6 +27,17 @@ import {
   type StageStatus,
   type Verdict,
 } from "./state";
+import { createAgentExecutors } from "./agent/executor";
+import {
+  agentProviderConfigured,
+  createAgentProvider,
+} from "./agent/providers/config";
+import {
+  configuredBackend,
+  mockBackend,
+  unavailableBackend,
+} from "./tools/external";
+import type { ActionResult } from "./state";
 import {
   STAGE_EXECUTORS,
   type InvestigationContext,
@@ -82,16 +98,78 @@ async function assertLease(tx: Tx, runId: string, workerId: string, now: Date) {
   if (!owned) throw new LeaseLostError();
 }
 
+export type EngineChoice = {
+  engine: "AI_AGENT" | "LOCAL_COLLECTORS";
+  agentProvider: string | null;
+  agentModel: string | null;
+  toolMode: "unavailable" | "mock" | "live";
+  reason: string;
+};
+
+function startOfUtcDay(now = new Date()) {
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+}
+
+/**
+ * The AI agent sends email content to the configured model provider, so it
+ * runs only when a provider is configured AND the user enabled AI analysis
+ * (the existing consent). Otherwise the run uses local collectors only.
+ */
+async function chooseEngine(userId: string): Promise<EngineChoice> {
+  const toolMode = configuredBackend().mode;
+  if (!agentProviderConfigured())
+    return {
+      engine: "LOCAL_COLLECTORS",
+      agentProvider: null,
+      agentModel: null,
+      toolMode,
+      reason: "AGENT_NOT_CONFIGURED",
+    };
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { analysisEnabled: true },
+  });
+  if (!user?.analysisEnabled)
+    return {
+      engine: "LOCAL_COLLECTORS",
+      agentProvider: null,
+      agentModel: null,
+      toolMode,
+      reason: "ANALYSIS_CONSENT_REQUIRED",
+    };
+  const limit = Math.max(
+    1,
+    Math.min(200, Number(process.env.PLAYBOOK_AGENT_DAILY_LIMIT || 20) || 20),
+  );
+  const today = await prisma.playbookRun.count({
+    where: { userId, engine: "AI_AGENT", createdAt: { gte: startOfUtcDay() } },
+  });
+  if (today >= limit) throw new Error("PLAYBOOK_DAILY_LIMIT_REACHED");
+  const provider = createAgentProvider();
+  return {
+    engine: "AI_AGENT",
+    agentProvider: provider.provider,
+    agentModel: provider.model,
+    toolMode,
+    reason: "AGENT_ENABLED",
+  };
+}
+
 export async function startPlaybookRun(
   userId: string,
   storedEmailId: string,
   trigger: "USER" | "AUTOMATIC" = "USER",
+  /** Tests only: fix the engine instead of reading configuration. */
+  engineOverride?: EngineChoice,
 ) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
     select: { id: true },
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
+  const choice = engineOverride ?? (await chooseEngine(userId));
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.playbookRun.findUnique({
@@ -114,6 +192,10 @@ export async function startPlaybookRun(
           playbookVersion: PLAYBOOK.version,
           activeKey: storedEmailId,
           trigger,
+          engine: choice.engine,
+          agentProvider: choice.agentProvider,
+          agentModel: choice.agentModel,
+          toolMode: choice.toolMode,
           stages: {
             create: PLAYBOOK.stages.map((stage) => ({
               stageId: stage.id,
@@ -132,6 +214,11 @@ export async function startPlaybookRun(
           playbookId: PLAYBOOK.id,
           playbookVersion: PLAYBOOK.version,
           stages: PLAYBOOK.stages.map((stage) => stage.id),
+          engine: choice.engine,
+          engineReason: choice.reason,
+          agentProvider: choice.agentProvider,
+          agentModel: choice.agentModel,
+          toolMode: choice.toolMode,
         },
       );
       return { run, created: true };
@@ -196,7 +283,14 @@ async function buildContext(run: {
     orderBy: { ordinal: "asc" },
     include: {
       evidence: {
-        select: { kind: true, dedupKey: true, value: true, observation: true },
+        select: {
+          kind: true,
+          dedupKey: true,
+          value: true,
+          observation: true,
+          source: true,
+          detail: true,
+        },
       },
     },
   });
@@ -259,7 +353,13 @@ async function buildContext(run: {
       status: stage.status,
       output: stage.output,
       gaps: stage.gaps as CoverageGap[],
-      evidence: stage.evidence,
+      actions: stage.actions as unknown as ActionResult[],
+      evidence: stage.evidence.map(({ detail, ...item }) => ({
+        ...item,
+        simulated: Boolean(
+          (detail as { simulated?: boolean } | null)?.simulated,
+        ),
+      })),
     })),
     findSimilarMessages: (keys) =>
       findSimilarMessages(run.userId, run.storedEmailId, keys),
@@ -344,7 +444,6 @@ export async function advancePlaybookRun(
   runId: string,
   options: { executors?: Record<string, StageExecutor>; now?: () => Date } = {},
 ): Promise<AdvanceResult> {
-  const executors = options.executors ?? STAGE_EXECUTORS;
   const clock = options.now ?? (() => new Date());
   const workerId = randomUUID();
   if (!(await acquireLease(runId, workerId, clock())))
@@ -364,6 +463,7 @@ export async function advancePlaybookRun(
     if (!next) return await finishRun(run.id, workerId, clock());
 
     const definition = stageByOrdinal(PLAYBOOK, next.ordinal);
+    const executors = options.executors ?? executorsFor(run);
     const executor = executors[definition.id];
     if (!executor)
       return await failRun(
@@ -440,10 +540,33 @@ export async function advancePlaybookRun(
     });
 
     let result;
+    const liveEvents: Promise<unknown>[] = [];
     try {
       const context = await buildContext(run);
+      // Agent reasoning and tool calls are appended to the audit trail as
+      // they happen, so progress is visible while a stage runs.
+      context.recordEvent = (type, actor, detail) => {
+        liveEvents.push(
+          prisma.playbookEvent
+            .create({
+              data: {
+                runId: run.id,
+                stageRunId: next.id,
+                type,
+                actor,
+                detail: boundJson(
+                  { ...detail, attempt },
+                  16 * 1024,
+                ) as Prisma.InputJsonValue,
+              },
+            })
+            .catch(() => null),
+        );
+      };
       result = await withTimeout(executor(context), STAGE_TIMEOUT_MS);
+      await Promise.all(liveEvents);
     } catch (error) {
+      await Promise.all(liveEvents);
       return await failStage(
         run.id,
         next.id,
@@ -540,6 +663,7 @@ export async function advancePlaybookRun(
           optionalGapCount: {
             increment: evaluation.gaps.filter((gap) => !gap.mandatory).length,
           },
+          ...usageUpdate(result.output),
         },
       });
     });
@@ -641,6 +765,7 @@ async function finishRun(
   const stages = await prisma.playbookStageRun.findMany({
     where: { runId },
     orderBy: { ordinal: "asc" },
+    include: { evidence: { select: { dedupKey: true, observation: true } } },
   });
   const status = finalRunStatus(stages);
   const verdictStage = stages.find((stage) => stage.stageId === "verdict");
@@ -649,7 +774,23 @@ async function finishRun(
   )?.classification ?? "UNDETERMINED") as Verdict;
   const gaps = stages.flatMap((stage) => stage.gaps as CoverageGap[]);
   const mandatoryGapCount = gaps.filter((gap) => gap.mandatory).length;
-  const verdict = guardVerdict(proposed, mandatoryGapCount);
+  // Only evidence and verdict stages decide whether BENIGN is justified;
+  // post-verdict documentation gaps are reported separately.
+  const coverage = securityCoverage(
+    stages.map((stage) => ({
+      stageId: stage.stageId,
+      gaps: stage.gaps as CoverageGap[],
+      evidence: stage.evidence,
+    })),
+    verdictRelevantStageIds(PLAYBOOK),
+  );
+  const verdict = guardSecurityVerdict(proposed, coverage);
+  const coverageDetail = {
+    mandatoryGapCount,
+    securityGapCount: coverage.securityGaps.length,
+    unknownSecurityEvidence: coverage.unknownEvidence.slice(0, 50),
+    documentationGapCount: coverage.documentationGaps.length,
+  };
   await prisma.$transaction(async (tx) => {
     await assertLease(tx, runId, workerId, now);
     await tx.playbookRun.update({
@@ -667,12 +808,12 @@ async function finishRun(
       await event(tx, runId, "VERDICT_GUARDED", "SYSTEM", {
         proposed,
         verdict,
-        mandatoryGapCount,
+        ...coverageDetail,
       });
     await event(tx, runId, "RUN_COMPLETED", "SYSTEM", {
       status,
       verdict,
-      mandatoryGapCount,
+      ...coverageDetail,
     });
   });
   return { state: "RUN_FINISHED", status };
@@ -685,7 +826,9 @@ export async function drivePlaybookRun(
   options?: Parameters<typeof advancePlaybookRun>[1],
 ) {
   let last: AdvanceResult = { state: "NOT_DUE" };
-  while (Date.now() < deadline) {
+  // Start a stage only if it can finish before the deadline; otherwise the
+  // maintenance worker picks the run up later.
+  while (Date.now() + STAGE_TIMEOUT_MS + 10_000 < deadline) {
     last = await advancePlaybookRun(runId, options);
     if (last.state !== "STAGE_DONE") break;
   }
@@ -803,6 +946,59 @@ export async function cancelPlaybookRun(userId: string, runId: string) {
 }
 
 /** Owner-only view of a run with its stages, evidence, and audit trail. */
+type StageUsage = {
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    estimatedCostMicros?: number | null;
+  };
+  simulatedToolResults?: boolean;
+};
+
+function usageUpdate(output: Record<string, unknown>) {
+  const { usage, simulatedToolResults } = output as StageUsage;
+  return {
+    inputTokens: {
+      increment: Math.max(0, Math.round(usage?.inputTokens ?? 0)),
+    },
+    outputTokens: {
+      increment: Math.max(0, Math.round(usage?.outputTokens ?? 0)),
+    },
+    estimatedCostMicros: {
+      increment: Math.max(0, Math.round(usage?.estimatedCostMicros ?? 0)),
+    },
+    ...(simulatedToolResults ? { simulated: true } : {}),
+  };
+}
+
+/** Executors for a run: the AI agent for AI_AGENT runs, local collectors otherwise. */
+function executorsFor(run: {
+  engine: string;
+  toolMode: string;
+}): Record<string, StageExecutor> {
+  if (run.engine !== "AI_AGENT") return STAGE_EXECUTORS;
+  const backend =
+    run.toolMode === "mock" && process.env.NODE_ENV !== "production"
+      ? mockBackend()
+      : unavailableBackend;
+  try {
+    return createAgentExecutors(
+      PLAYBOOK.stages,
+      createAgentProvider(),
+      backend,
+    );
+  } catch {
+    // Provider configuration was removed after the run started: the stage
+    // fails and retries, and the run ends INCOMPLETE rather than guessing.
+    const missing: StageExecutor = async () => {
+      throw new Error("AGENT_NOT_CONFIGURED");
+    };
+    return Object.fromEntries(
+      PLAYBOOK.stages.map((stage) => [stage.id, missing]),
+    );
+  }
+}
+
 export async function getPlaybookRunForUser(userId: string, runId: string) {
   return prisma.playbookRun.findFirst({
     where: {
@@ -822,6 +1018,14 @@ export async function getPlaybookRunForUser(userId: string, runId: string) {
       optionalGapCount: true,
       errorCode: true,
       trigger: true,
+      engine: true,
+      agentProvider: true,
+      agentModel: true,
+      toolMode: true,
+      simulated: true,
+      inputTokens: true,
+      outputTokens: true,
+      estimatedCostMicros: true,
       createdAt: true,
       startedAt: true,
       completedAt: true,

@@ -19,7 +19,7 @@ export async function POST(
     const runId = await retryPlaybookRun(userId, id);
     after(async () => {
       try {
-        await drivePlaybookRun(runId, Date.now() + 240_000);
+        await drivePlaybookRun(runId, Date.now() + 285_000);
       } catch {
         console.error("Playbook run could not be advanced", { runId });
       }

@@ -50,11 +50,14 @@ export type PriorStage = {
   status: string;
   output: unknown;
   gaps: CoverageGap[];
+  actions?: ActionResult[];
   evidence: {
     kind: string;
     dedupKey: string;
     value: string;
     observation: string;
+    source?: string;
+    simulated?: boolean;
   }[];
 };
 
@@ -83,6 +86,12 @@ export type InvestigationContext = {
   /** Loads the original message server-side (memoized per invocation). */
   loadRaw: () => Promise<RawLoad>;
   priorStages: PriorStage[];
+  /** Live audit events from inside a stage (agent reasoning, tool calls); optional. */
+  recordEvent?: (
+    type: string,
+    actor: "AGENT" | "TOOL" | "SYSTEM",
+    detail: Record<string, unknown>,
+  ) => void;
   findSimilarMessages: (keys: {
     senderDomain: string | null;
     urlHosts: string[];

@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     try {
       playbookRuns = await processDuePlaybookRuns({
         limit: 10,
-        deadline: startedAt + 240_000,
+        deadline: startedAt + 285_000,
       });
     } catch {
       console.error("Playbook worker failed during maintenance");

@@ -508,6 +508,17 @@ model PlaybookRun {
   mandatoryGapCount Int                @default(0)
   optionalGapCount  Int                @default(0)
   errorCode         String?
+  /// LOCAL_COLLECTORS (no AI) or AI_AGENT; fixed when the run starts.
+  engine              String             @default("LOCAL_COLLECTORS")
+  agentProvider       String?
+  agentModel          String?
+  /// unavailable | mock | live: which external tool backend answered.
+  toolMode            String             @default("unavailable")
+  /// True when any tool result came from simulated (mock) data.
+  simulated           Boolean            @default(false)
+  inputTokens         Int                @default(0)
+  outputTokens        Int                @default(0)
+  estimatedCostMicros Int                @default(0)
   createdAt         DateTime           @default(now())
   startedAt         DateTime?
   completedAt       DateTime?
