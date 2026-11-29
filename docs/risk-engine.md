@@ -1,4 +1,4 @@
-# Risk Engine (`risk-1.0.0`)
+# Risk Engine (`risk-1.1.0`)
 
 The Risk Engine correlates MailShield's three independent analysis engines into one explainable risk assessment. It is deterministic: the same inputs always give the same score, verdict, and explanation. It uses no model calls.
 
@@ -47,7 +47,7 @@ Behavioral evidence is free text. It is listed as context but not scored item by
 
 ## Score (0–100)
 
-The score is a noisy-OR combination ("how likely is it that at least one indicator is real"), not an average and not a vote:
+The score is a **risk severity index**: it ranks how serious the evidence is. It is not a probability that the email is phishing and is not calibrated as one (every result carries this statement in `scoreMeaning`). The weights below are severity weights chosen by hand, not measured likelihoods. Items are combined with a saturating product (the noisy-OR form), not an average and not a vote, so that more independent evidence raises severity while it can never pass 100:
 
 1. Each SUSPICIOUS or CONFIRMED item has a weight between 0 and 1 (see the table in `lib/risk/rules.ts`; for example a look-alike URL is 0.55 and a reply-to mismatch is 0.25).
 2. Items are grouped into **families**: identity, content, authentication, URL, IP, attachment. Within a family, weights combine as `1 − Π(1 − w)`, then the result is **capped** (for example authentication at 0.6), so correlated signals such as SPF, DKIM, and DMARC failing together cannot inflate the score.
@@ -63,7 +63,7 @@ These are four separate outputs.
 
 **Verdict** (first rule that applies):
 
-1. CONFIRMED_MALICIOUS present → **MALICIOUS**
+1. CONFIRMED_MALICIOUS present → **MALICIOUS**. This holds even when only one engine ran: engines that did not run lower completeness and confidence, but never override confirmed evidence.
 2. score ≥ 70 → **MALICIOUS**
 3. score ≥ 40 → **SUSPICIOUS**
 4. an engine says SPAM, there are no suspicious items, and score < 40 → **SPAM_BULK**
@@ -76,14 +76,14 @@ These are four separate outputs.
    - no engine says MALICIOUS or SUSPICIOUS
 6. otherwise → **INCONCLUSIVE** (no threat found, but safety is not established)
 
-**Confidence** (0–1, level HIGH ≥ 0.75, MEDIUM ≥ 0.5, LOW below): it starts at 0.4, then
+**Confidence** is a heuristic **evidence-strength rating** (0–0.95, level HIGH ≥ 0.75, MEDIUM ≥ 0.5, LOW below). It says how well the evidence supports the verdict. It is not a calibrated probability that the verdict is correct, and it never reaches 1 (100%). Each result labels it `kind: HEURISTIC_EVIDENCE_STRENGTH`. It starts at 0.4, then
 
-- adds 0.3 × the share of the three engines that agree with the verdict's direction (an engine that did not run cannot agree)
+- adds 0.3 × the agreement credit of the three engines, divided by three (an engine that did not run cannot agree). The engines are not fully independent: the Behavioral AI is shown the Indicator findings, and the Playbook re-runs the same rules. So when the Indicator engine agrees, the Behavioral AI earns half credit, and the Playbook earns half credit unless it contributed evidence of its own (for example a DNS or reputation result)
 - adds 0.3 × completeness
 - adds 0.15 when confirmed evidence exists
 - subtracts 0.15 per unresolved conflict
 
-It is capped at 0.60 for an INCONCLUSIVE verdict and at 0.45 when completeness is MINIMAL.
+It is capped at 0.60 for an INCONCLUSIVE verdict, at 0.45 when completeness is MINIMAL, and at 0.95 always.
 
 Every factor is listed in the result.
 

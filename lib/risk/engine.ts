@@ -2,7 +2,11 @@ import {
   BEHAVIORAL_CAP,
   BEHAVIORAL_CONFIDENCE_FACTOR,
   COMPLETENESS_PENALTIES,
+  CONFIDENCE_MAX,
+  CONFIDENCE_MEANING,
   CONFIRMED_FLOOR,
+  SCORE_MEANING,
+  SHARED_EVIDENCE_CREDIT,
   CONFIRMED_FLOOR_MULTI,
   FAMILY_CAPS,
   RISK_ENGINE_VERSION,
@@ -111,9 +115,14 @@ export type RiskAssessment = {
   score: number;
   level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   verdict: "MALICIOUS" | "SUSPICIOUS" | "SPAM_BULK" | "BENIGN" | "INCONCLUSIVE";
+  /** The score is a severity index, not a probability of phishing. */
+  scoreMeaning: string;
   confidence: {
+    /** 0 to CONFIDENCE_MAX; a heuristic rating, never a calibrated probability. */
     score: number;
     level: "LOW" | "MEDIUM" | "HIGH";
+    kind: "HEURISTIC_EVIDENCE_STRENGTH";
+    meaning: string;
     factors: string[];
   };
   completeness: {
@@ -516,7 +525,8 @@ export function assessRisk(input: RiskInput): RiskAssessment {
       sources: [],
     });
 
-  // Score: noisy-OR within capped families, plus one bounded Behavioral term.
+  // Severity score (not a probability): saturating product within capped
+  // families, plus one bounded Behavioral term.
   const families = (Object.keys(FAMILY_CAPS) as Family[]).map((family) => {
     const items = evidence.filter(
       (item) =>
@@ -733,12 +743,37 @@ export function assessRisk(input: RiskInput): RiskAssessment {
         ? ["BENIGN", "SPAM", "NO_FINDINGS"].includes(stance)
         : ["UNCERTAIN", "NO_FINDINGS"].includes(stance);
   const agreeing = ran.filter((engine) => agrees(stances[engine]));
+  // Engines are not fully independent: the Behavioral AI is shown the
+  // Indicator findings, and the Playbook re-runs the same rules. An agreeing
+  // engine earns full credit only when it brings evidence of its own;
+  // otherwise it earns half, so shared evidence is not counted as
+  // corroboration three times.
+  const ownEvidence = (engine: EngineName) =>
+    evidence.some(
+      (item) =>
+        (direction === "risky"
+          ? item.class === "CONFIRMED_MALICIOUS" || item.class === "SUSPICIOUS"
+          : direction === "calm"
+            ? item.class === "BENIGN_SIGNAL" || item.class === "NEUTRAL"
+            : item.class !== "MISSING_CHECK") &&
+        item.sources.some((source) => source.engine === engine) &&
+        !item.sources.some((source) => source.engine === "indicator"),
+    );
+  const credit = (engine: EngineName) => {
+    if (engine === "indicator") return 1;
+    const sharesWithIndicator = agreeing.includes("indicator");
+    if (!sharesWithIndicator) return 1;
+    if (engine === "behavioral") return SHARED_EVIDENCE_CREDIT;
+    return ownEvidence(engine) ? 1 : SHARED_EVIDENCE_CREDIT;
+  };
+  const sharedEngines = agreeing.filter((engine) => credit(engine) < 1);
   // Agreement is measured over all three engines: one that did not run
   // cannot corroborate anything, so it lowers confidence.
-  const agreement = agreeing.length / engines.length;
+  const agreement =
+    agreeing.reduce((sum, engine) => sum + credit(engine), 0) / engines.length;
   const factors = [
     `base 0.40`,
-    `+${round(0.3 * agreement, 2)} engine agreement (${agreeing.length} of 3 engines agree: ${agreeing.join(", ") || "none"}; ${ran.length} ran)`,
+    `+${round(0.3 * agreement, 2)} engine agreement (${agreeing.length} of 3 engines agree: ${agreeing.join(", ") || "none"}; ${ran.length} ran${sharedEngines.length ? `; half credit for ${sharedEngines.join(", ")} because it relies on evidence shared with the Indicator engine` : ""})`,
     `+${round((0.3 * completenessScore) / 100, 2)} completeness ${completenessScore}/100`,
     ...(confirmed.length ? ["+0.15 confirmed malicious evidence"] : []),
     ...(unresolved
@@ -750,6 +785,7 @@ export function assessRisk(input: RiskInput): RiskAssessment {
     ...(completenessLevel === "MINIMAL"
       ? ["capped at 0.45 because completeness is MINIMAL"]
       : []),
+    `never above ${CONFIDENCE_MAX}: this is a heuristic evidence-strength rating, not a probability of being correct`,
   ];
   let confidenceScore =
     0.4 +
@@ -762,7 +798,10 @@ export function assessRisk(input: RiskInput): RiskAssessment {
   // An assessment built on minimal coverage cannot claim more than LOW confidence.
   if (completenessLevel === "MINIMAL")
     confidenceScore = Math.min(0.45, confidenceScore);
-  confidenceScore = round(Math.max(0, Math.min(1, confidenceScore)), 2);
+  confidenceScore = round(
+    Math.max(0, Math.min(CONFIDENCE_MAX, confidenceScore)),
+    2,
+  );
   const confidenceLevel =
     confidenceScore >= 0.75
       ? "HIGH"
@@ -776,7 +815,7 @@ export function assessRisk(input: RiskInput): RiskAssessment {
     ...suspicious.sort((a, b) => b.weight - a.weight),
   ].slice(0, 6);
   const explanation = [
-    `Verdict ${verdict} with risk ${score}/100 (${level}); confidence ${confidenceLevel} (${confidenceScore}); completeness ${completenessLevel} (${completenessScore}/100).`,
+    `Verdict ${verdict} with risk severity ${score}/100 (${level}); evidence-strength confidence ${confidenceLevel} (${confidenceScore}, heuristic, not a probability); completeness ${completenessLevel} (${completenessScore}/100).`,
     ...(confirmed.length
       ? [
           `Confirmed malicious evidence sets a floor of ${confirmedFamilies.size >= 2 ? CONFIRMED_FLOOR_MULTI : CONFIRMED_FLOOR}: ${confirmed.map((item) => item.label).join("; ")}.`,
@@ -825,7 +864,14 @@ export function assessRisk(input: RiskInput): RiskAssessment {
     score,
     level,
     verdict,
-    confidence: { score: confidenceScore, level: confidenceLevel, factors },
+    scoreMeaning: SCORE_MEANING,
+    confidence: {
+      score: confidenceScore,
+      level: confidenceLevel,
+      kind: "HEURISTIC_EVIDENCE_STRENGTH",
+      meaning: CONFIDENCE_MEANING,
+      factors,
+    },
     completeness: {
       score: completenessScore,
       level: completenessLevel,

@@ -2,13 +2,13 @@
 
 ## Phase 5: Risk Engine
 
-The Risk Engine (`lib/risk`, version `risk-1.0.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+The Risk Engine (`lib/risk`, version `risk-1.1.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
 
 - **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
 - **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.
 - **No double counting.** Every item maps to a canonical key, so the same fact reported by several engines is one item with all its sources. The strongest source wins: external over verified, verified over reported. Correlated signals share a capped family.
-- **Scoring is not averaging or voting.** The score is a noisy-OR within capped families plus one bounded Behavioral AI term. Confirmed malicious evidence sets a floor of 90 (95 for two families). Benign signals never lower the score.
-- **Four separate outputs.** Score/level (LOW, MEDIUM, HIGH, CRITICAL), verdict (MALICIOUS, SUSPICIOUS, SPAM_BULK, BENIGN, INCONCLUSIVE), confidence, and completeness are reported separately. BENIGN requires complete coverage, a verified benign signal, no suspicious evidence, and no unresolved conflict. Missing data never counts as safe.
+- **Scoring is not averaging or voting.** The score is a risk severity index (not a probability of phishing), combined within capped families plus one bounded Behavioral AI term. Confirmed malicious evidence sets a floor of 90 (95 for two families). Benign signals never lower the score.
+- **Four separate outputs.** Score/level (LOW, MEDIUM, HIGH, CRITICAL), verdict (MALICIOUS, SUSPICIOUS, SPAM_BULK, BENIGN, INCONCLUSIVE), confidence, and completeness are reported separately. Confidence is a heuristic evidence-strength rating capped at 0.95, not a calibrated probability of being correct; engines that share the same evidence earn less agreement credit. One engine with confirmed malicious evidence is enough for MALICIOUS; engines that did not run lower completeness and confidence only. Provenance of the recorded evaluation data is in [`evaluation/PROVENANCE.md`](evaluation/PROVENANCE.md). BENIGN requires complete coverage, a verified benign signal, no suspicious evidence, and no unresolved conflict. Missing data never counts as safe.
 - **Conflicts are explained.** Disagreements between engines, verified-versus-reported authentication, and clean reputation versus a deceptive link are each listed with how they were resolved. Unresolved conflicts lower confidence, block BENIGN, and recommend human review.
 - **API.** `GET /api/risk/{emailId}` (owner only; behind `PLAYBOOK_ENABLED`) computes and stores the assessment. It calls no model or external service. An assessment is also recomputed whenever a Playbook investigation finishes.
 
@@ -18,17 +18,18 @@ Apply the migration `20261202000000_risk_engine` before deploying.
 
 Each integration is wired to its playbook stage and called only through the agent's permitted tools. All keys are server-side environment variables; none is required for the app to run.
 
-| Stage | Tool (agent) | Service | Sends | Consent needed |
-|---|---|---|---|---|
-| 3 Headers | `verify_email_authentication` | Independent SPF, DKIM, DMARC (mailauth, MIT) against DNS | Sender domains as DNS queries only | none |
-| 3 Headers | `lookup_ip_reputation` | AbuseIPDB (reputation) + IPinfo Lite (ASN, country) | The IP address | user setting `threatIntelLookupsEnabled` |
-| 4 URLs | `check_url_reputation` | VirusTotal URL report | SHA-256 of the URL (not the URL) | user setting |
-| 4 URLs | `check_url_reputation` | urlscan.io **private** scan | The full URL | per-run `allowUrlSubmission`; never for URLs that look personal |
-| 5 Attachments | `get_attachment_hashes`, `static_scan_attachment` | Local in-memory hashing and static analysis | Nothing | none |
-| 5 Attachments | `lookup_file_hash` | VirusTotal file report | SHA-256 | user setting |
-| 5 Attachments | `submit_to_sandbox` (optional) | ANY.RUN sandbox | The file | per-run `allowFileUpload` and a paid ANY.RUN API key |
+| Stage         | Tool (agent)                                      | Service                                                  | Sends                              | Consent needed                                                  |
+| ------------- | ------------------------------------------------- | -------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| 3 Headers     | `verify_email_authentication`                     | Independent SPF, DKIM, DMARC (mailauth, MIT) against DNS | Sender domains as DNS queries only | none                                                            |
+| 3 Headers     | `lookup_ip_reputation`                            | AbuseIPDB (reputation) + IPinfo Lite (ASN, country)      | The IP address                     | user setting `threatIntelLookupsEnabled`                        |
+| 4 URLs        | `check_url_reputation`                            | VirusTotal URL report                                    | SHA-256 of the URL (not the URL)   | user setting                                                    |
+| 4 URLs        | `check_url_reputation`                            | urlscan.io **private** scan                              | The full URL                       | per-run `allowUrlSubmission`; never for URLs that look personal |
+| 5 Attachments | `get_attachment_hashes`, `static_scan_attachment` | Local in-memory hashing and static analysis              | Nothing                            | none                                                            |
+| 5 Attachments | `lookup_file_hash`                                | VirusTotal file report                                   | SHA-256                            | user setting                                                    |
+| 5 Attachments | `submit_to_sandbox` (optional)                    | ANY.RUN sandbox                                          | The file                           | per-run `allowFileUpload` and a paid ANY.RUN API key            |
 
 **Safety rules:**
+
 - A missing key is `NOT_CONFIGURED`, and missing consent is `CONSENT_REQUIRED`. A failed call is `SERVICE_UNAVAILABLE` or `TOOL_ERROR`, and a full quota or HTTP 429 is `RATE_LIMITED`. Each of these is a coverage gap and blocks BENIGN.
 - An indicator a service has never seen, a low-confidence AbuseIPDB score (1-24), a pending scan, and an unevaluable SPF check are all UNKNOWN. UNKNOWN also blocks BENIGN.
 - "No static findings" is recorded as an observation, never as CLEAN.
@@ -37,12 +38,14 @@ Each integration is wired to its playbook stage and called only through the agen
 - Attachments are never executed. They are uploaded only to ANY.RUN, and only with explicit per-run consent and a configured key; the bytes are not even loaded otherwise.
 
 **Reliability:**
+
 - **Timeouts and retries.** Every call has a timeout (`TI_TIMEOUT_MS`, default 15 s). It retries once on network errors or 5xx only, never on 4xx or 429.
 - **Rate limits.** Limits are global per service and are enforced atomically in PostgreSQL before calling. The defaults match the free tiers.
 - **Cooldown.** An HTTP 429 pauses the service for its `Retry-After`.
 - **Cache.** Results are cached in `ExternalLookupCache` with per-type TTLs. Private scans are cached per user. Expired entries are removed by the scheduled cleanup.
 
 **Consent API:**
+
 - `GET /api/playbook/settings` returns the user's lookup setting and which integrations are configured, by name only.
 - `POST /api/playbook/settings` with `{"threatIntelLookupsEnabled": true}` turns indicator lookups on.
 - `POST /api/playbook/runs` accepts `"allowUrlSubmission": true` and `"allowFileUpload": true` for one run.
@@ -59,6 +62,7 @@ Apply the migration `20261201000000_playbook_phase4_integrations` before deployi
 The AI agent conducts the investigation inside the enforced playbook stages. In each stage the model decides which permitted tool to call, reads the results, decides on follow-up calls (e.g. the reputation of every IP or URL a listing tool returned), records every action with its own assessment and the evidence keys it relies on, and answers the stage's decision question. It does not receive precomputed conclusions: email data and tool results reach it only through its own tool calls.
 
 **The backend enforces, the model decides:**
+
 - **Tool permissions.** Only the tools that implement the current stage's playbook tools are offered and accepted (`TOOL_NOT_PERMITTED` otherwise).
 - **Argument validation.** Every argument is validated against a strict schema. Indicators are references from listing tools (U1, A1) or public IPs from this email's Received chain, so injected text cannot make the agent look up or contact arbitrary addresses.
 - **Evidence.** Evidence is created only by tool executions. The model cites evidence by key; unknown keys are rejected.
@@ -76,16 +80,19 @@ The AI agent conducts the investigation inside the enforced playbook stages. In 
 **Providers (provider-independent):** `PLAYBOOK_AGENT_PROVIDER` selects `deepseek` (default; reuses `DEEPSEEK_API_KEY` and `DEEPSEEK_MODEL`), `openai`, or `anthropic`. Claude is prepared but inactive: it needs `ANTHROPIC_API_KEY` and `PLAYBOOK_AGENT_MODEL` (for example `claude-haiku-5-5` or `claude-sonnet-5-5`) and uses strict tools and `PLAYBOOK_AGENT_EFFORT` (default `medium`). A Claude subscription does not include API usage; the API is billed separately. The agent's provider is independent of the Behavioral engine's `AI_PROVIDER`.
 
 **When the agent runs:**
+
 - The agent runs only if a provider key is configured **and** the user enabled AI analysis (the existing consent, since email content is sent to the model provider). Otherwise the run uses local collectors and records why.
 - Each user is limited to `PLAYBOOK_AGENT_DAILY_LIMIT` (default 20) agent runs per day.
 - Every run stores its engine, provider, model, tool mode, token usage, and estimated cost.
 
 **External tools in Phase 3:**
+
 - Real integrations were added in Phase 4 (see above). Until a key is configured, a tool reports `NOT_CONFIGURED`, which is a coverage gap.
 - For development and tests, `PLAYBOOK_TOOL_MODE="mock"` enables labelled simulated results. Mock mode is refused when `NODE_ENV=production`.
 - Runs that used mock data are flagged `simulated`.
 
 **Evaluation:**
+
 - `npm run evaluate:playbook` runs 11 synthetic scenarios (`evaluation/playbook-scenarios.ts`):
   - normal and phishing emails
   - a suspicious URL and a malicious attachment

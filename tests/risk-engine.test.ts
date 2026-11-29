@@ -8,7 +8,11 @@ import {
   type PlaybookInput,
   type RiskInput,
 } from "../lib/risk/engine";
-import { RISK_ENGINE_VERSION } from "../lib/risk/rules";
+import {
+  CONFIDENCE_MAX,
+  RISK_ENGINE_VERSION,
+  SCORE_MEANING,
+} from "../lib/risk/rules";
 import { finalRiskScore, severityForScore } from "../lib/analysis/scoring";
 
 /* ---------- Mocked engine results ---------- */
@@ -557,6 +561,10 @@ test("recorded evidence from the live DeepSeek investigation correlates to MALIC
     verdict: string;
     stages: { evidence: string[] }[];
   };
+  // Provenance (evaluation/PROVENANCE.md):
+  // - Playbook: RECORDED LIVE result, parsed unchanged from the run summary.
+  // - Indicator: RECONSTRUCTED from the rule evidence the Playbook recorded.
+  // - Behavioral AI: NOT RUN in that investigation, so no input is passed.
   const evidence = recorded.stages
     .flatMap((stage) => stage.evidence)
     .map((line) => /^(\S+) = (.*) \[(\w+)\] via (\S+)$/.exec(line)!)
@@ -583,6 +591,11 @@ test("recorded evidence from the live DeepSeek investigation correlates to MALIC
     }),
   );
   assert.deepEqual([result.verdict, result.level], ["MALICIOUS", "CRITICAL"]);
+  assert.equal(result.engines.behavioral.stance, "NOT_RUN");
+  assert(
+    !result.evidence.some((item) => item.simulated),
+    "recorded live evidence contains no simulated results",
+  );
   assert.deepEqual(classes(result, "CONFIRMED_MALICIOUS"), [
     `file:${SHA}:reputation`,
   ]);
@@ -602,6 +615,166 @@ test("recorded evidence from the live DeepSeek investigation correlates to MALIC
     "NEUTRAL",
     "verified absence is neutral, not a pass",
   );
+});
+
+/* ---------- Phase 5 review regressions ---------- */
+const CONFIRMED_FILE = ev(
+  `filerep:${SHA}`,
+  "MALICIOUS",
+  "MALICIOUS",
+  "virustotal",
+);
+
+test("a single engine with verified malicious evidence is enough for MALICIOUS when the others did not run", () => {
+  const result = assessRisk(
+    input({
+      behavioral: null,
+      indicator: null,
+      playbook: pb("MALICIOUS_PHISHING", [CONFIRMED_FILE]),
+      attachments: [{ fileName: "invoice.pdf", sha256: SHA }],
+    }),
+  );
+  assert.deepEqual([result.verdict, result.level], ["MALICIOUS", "CRITICAL"]);
+  assert(result.score >= 90);
+  assert.equal(result.engines.behavioral.stance, "NOT_RUN");
+  assert.equal(result.engines.indicator.stance, "NOT_RUN");
+  // Missing engines reduce completeness and confidence only.
+  assert.notEqual(result.completeness.level, "COMPLETE");
+  assert(result.completeness.score < 100);
+  const full = assessRisk(
+    input({
+      behavioral: beh("PHISHING", 90),
+      playbook: pb("MALICIOUS_PHISHING", [CONFIRMED_FILE]),
+      attachments: [{ fileName: "invoice.pdf", sha256: SHA }],
+    }),
+  );
+  assert(result.confidence.score < full.confidence.score);
+  assert.equal(full.verdict, "MALICIOUS");
+  const withNoFindings = assessRisk(
+    input({
+      indicator: ind(),
+      playbook: pb("MALICIOUS_PHISHING", [CONFIRMED_FILE]),
+      attachments: [{ fileName: "invoice.pdf", sha256: SHA }],
+    }),
+  );
+  assert.equal(
+    result.score,
+    withNoFindings.score,
+    "a missing engine changes completeness, not severity",
+  );
+});
+
+test("confirmed evidence keeps MALICIOUS even when the only other engine says LEGITIMATE", () => {
+  const result = assessRisk(
+    input({
+      behavioral: beh("LEGITIMATE", 3),
+      indicator: null,
+      playbook: pb("MALICIOUS_PHISHING", [CONFIRMED_FILE]),
+      attachments: [{ fileName: "invoice.pdf", sha256: SHA }],
+    }),
+  );
+  assert.deepEqual([result.verdict, result.level], ["MALICIOUS", "CRITICAL"]);
+});
+
+test("confidence is a heuristic rating that never reaches 100%", () => {
+  const strongest = assessRisk(
+    input({
+      behavioral: beh("PHISHING", 100),
+      indicator: ind(
+        ["url.lookalike_or_punycode", "HIGH", "https://paypa1.example/login"],
+        ["sender.reply_to_domain_mismatch", "MEDIUM", "a.example -> b.example"],
+      ),
+      playbook: pb("MALICIOUS_PHISHING", [
+        CONFIRMED_FILE,
+        ev(
+          "urlrep:https://paypa1.example/login",
+          "MALICIOUS",
+          "MALICIOUS",
+          "virustotal",
+        ),
+      ]),
+      attachments: [{ fileName: "invoice.pdf", sha256: SHA }],
+    }),
+  );
+  assert.equal(strongest.verdict, "MALICIOUS");
+  assert(strongest.confidence.score <= CONFIDENCE_MAX);
+  assert(strongest.confidence.score < 1);
+  assert.equal(strongest.confidence.kind, "HEURISTIC_EVIDENCE_STRENGTH");
+  assert.match(strongest.confidence.meaning, /not a calibrated probability/);
+  assert(
+    strongest.confidence.factors.some((factor) =>
+      /not a probability/.test(factor),
+    ),
+  );
+  assert.match(strongest.explanation[0], /heuristic, not a probability/);
+});
+
+test("engines that share the Indicator evidence earn less agreement credit than independent evidence", () => {
+  const rules = ind(
+    ["url.lookalike_or_punycode", "HIGH", "https://paypa1.example/login"],
+    ["sender.display_address_mismatch", "HIGH", "PayPal <x@other.example>"],
+  );
+  // The Playbook only repeats the same rule findings.
+  const shared = assessRisk(
+    input({
+      behavioral: beh("PHISHING", 85),
+      indicator: rules,
+      playbook: pb("MALICIOUS_PHISHING", [
+        ev(
+          "rule:url.lookalike_or_punycode:paypa1.example",
+          "https://paypa1.example/login",
+          "SUSPICIOUS",
+          "local.indicator_engine",
+        ),
+      ]),
+    }),
+  );
+  // The Playbook brings its own verified evidence (a DMARC failure from DNS).
+  const independent = assessRisk(
+    input({
+      behavioral: beh("PHISHING", 85),
+      indicator: rules,
+      playbook: pb("MALICIOUS_PHISHING", [
+        ev(
+          "rule:url.lookalike_or_punycode:paypa1.example",
+          "https://paypa1.example/login",
+          "SUSPICIOUS",
+          "local.indicator_engine",
+        ),
+        ev("authverify:dmarc", "FAIL", "SUSPICIOUS", "dns"),
+      ]),
+    }),
+  );
+  assert.equal(shared.verdict, independent.verdict);
+  assert(shared.confidence.score < independent.confidence.score);
+  assert(
+    shared.confidence.factors.some((factor) =>
+      /half credit for behavioral, playbook/.test(factor),
+    ),
+    shared.confidence.factors.join(" | "),
+  );
+  assert(
+    independent.confidence.factors.some((factor) =>
+      /half credit for behavioral\b/.test(factor),
+    ),
+    "the Behavioral AI always saw the Indicator findings",
+  );
+});
+
+test("the score is a severity index, not a probability of phishing", () => {
+  const result = assessRisk(input({ behavioral: beh("PHISHING", 80) }));
+  assert.equal(result.scoreMeaning, SCORE_MEANING);
+  assert.match(result.scoreMeaning, /severity/i);
+  assert.match(result.scoreMeaning, /not a probability/i);
+  assert.match(result.explanation[0], /risk severity \d+\/100/);
+  // Severity follows the evidence, not a likelihood: adding a correlated
+  // signal in a capped family does not move the score past the family cap.
+  const one = assessRisk(
+    input({
+      indicator: ind(["content.urgency_or_credentials", "MEDIUM", "URGENT"]),
+    }),
+  );
+  assert(one.score > 0 && one.score < 40);
 });
 
 test("the existing hybrid scoring is unchanged (backward compatibility)", () => {

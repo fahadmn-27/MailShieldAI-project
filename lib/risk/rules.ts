@@ -5,7 +5,25 @@
  * any of them change.
  */
 
-export const RISK_ENGINE_VERSION = "risk-1.0.0";
+export const RISK_ENGINE_VERSION = "risk-1.1.0";
+
+/**
+ * The score ranks how severe the risk is from the evidence found. It is not a
+ * probability that the email is phishing and is not calibrated as one.
+ */
+export const SCORE_MEANING =
+  "Risk severity index (0-100) built from weighted evidence; not a probability that the email is phishing.";
+
+/**
+ * Confidence rates how well the evidence supports the verdict (agreement,
+ * coverage, confirmation). It is a heuristic, not a calibrated probability of
+ * being correct, so it never reaches 1.
+ */
+export const CONFIDENCE_MEANING =
+  "Heuristic evidence-strength rating (0-0.95); not a calibrated probability that the verdict is correct.";
+export const CONFIDENCE_MAX = 0.95;
+/** Agreement credit for an engine whose evidence is shared with the Indicator engine. */
+export const SHARED_EVIDENCE_CREDIT = 0.5;
 
 export type Family =
   "identity" | "content" | "authentication" | "url" | "ip" | "attachment";

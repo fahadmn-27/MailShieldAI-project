@@ -1,4 +1,4 @@
- import NextAuth from "next-auth";
+import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { customFetch } from "@auth/core";
 import { PrismaAdapter } from "@auth/prisma-adapter";

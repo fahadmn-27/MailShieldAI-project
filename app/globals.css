@@ -29,7 +29,8 @@
   --ct-gradient: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   --ct-sidebar: linear-gradient(180deg, #111827 0%, #1e1b4b 100%);
   --ct-shadow: 0 4px 20px -2px rgba(79, 70, 229, 0.1);
-  --ct-shadow-hover: 0 18px 35px -12px rgba(79, 70, 229, 0.24),
+  --ct-shadow-hover:
+    0 18px 35px -12px rgba(79, 70, 229, 0.24),
     0 8px 14px -8px rgba(79, 70, 229, 0.14);
   --ct-radius-card: 16px;
   --ct-radius-control: 10px;
@@ -50,8 +51,15 @@ html {
 body {
   color: var(--ct-text);
   background: var(--ct-bg);
-  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", Inter,
-    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    "Plus Jakarta Sans Variable",
+    "Plus Jakarta Sans",
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   font-size: 15px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -116,8 +124,11 @@ select:focus,
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: transform 180ms ease, box-shadow 180ms ease,
-    border-color 180ms ease, background 180ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
 }
 
 .button:hover:not(:disabled) {
@@ -167,8 +178,16 @@ select:focus,
   position: relative;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 78% 4%, rgba(124, 58, 237, 0.09), transparent 30rem),
-    radial-gradient(circle at 30% 75%, rgba(79, 70, 229, 0.06), transparent 32rem),
+    radial-gradient(
+      circle at 78% 4%,
+      rgba(124, 58, 237, 0.09),
+      transparent 30rem
+    ),
+    radial-gradient(
+      circle at 30% 75%,
+      rgba(79, 70, 229, 0.06),
+      transparent 32rem
+    ),
     var(--ct-bg);
 }
 
@@ -275,8 +294,11 @@ select:focus,
   border-radius: 11px;
   font-size: 13px;
   font-weight: 600;
-  transition: color 180ms ease, background 180ms ease,
-    transform 180ms ease, border-color 180ms ease;
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    transform 180ms ease,
+    border-color 180ms ease;
 }
 
 .sidebar nav a:hover,
@@ -290,7 +312,11 @@ select:focus,
 .sidebar nav a.active,
 .real-sidebar nav a.active {
   color: #fff;
-  background: linear-gradient(100deg, rgba(79, 70, 229, 0.78), rgba(124, 58, 237, 0.56));
+  background: linear-gradient(
+    100deg,
+    rgba(79, 70, 229, 0.78),
+    rgba(124, 58, 237, 0.56)
+  );
   border-color: rgba(196, 181, 253, 0.18);
   box-shadow: 0 10px 24px -12px rgba(99, 102, 241, 0.8);
 }
@@ -431,7 +457,9 @@ select:focus,
   border: 1px solid rgba(226, 232, 240, 0.88);
   border-radius: var(--ct-radius-card);
   box-shadow: var(--ct-shadow);
-  transition: transform 200ms ease, box-shadow 200ms ease,
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
     border-color 200ms ease;
 }
 
@@ -474,7 +502,11 @@ select:focus,
   width: 105px;
   height: 105px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.12), transparent 70%);
+  background: radial-gradient(
+    circle,
+    rgba(99, 102, 241, 0.12),
+    transparent 70%
+  );
 }
 
 .metric-top svg {
@@ -684,8 +716,16 @@ select,
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.22), transparent 27rem),
-    radial-gradient(circle at 90% 85%, rgba(124, 58, 237, 0.2), transparent 30rem),
+    radial-gradient(
+      circle at 15% 15%,
+      rgba(99, 102, 241, 0.22),
+      transparent 27rem
+    ),
+    radial-gradient(
+      circle at 90% 85%,
+      rgba(124, 58, 237, 0.2),
+      transparent 30rem
+    ),
     linear-gradient(145deg, #f8fafc, #eef2ff);
 }
 
@@ -2965,8 +3005,15 @@ th,
 body {
   color: var(--ct-text);
   background: var(--ct-bg);
-  font-family: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", Inter,
-    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    "Plus Jakarta Sans Variable",
+    "Plus Jakarta Sans",
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   font-size: 15px;
   line-height: 1.6;
 }
@@ -2981,8 +3028,16 @@ h1 {
 .app-shell,
 .real-app {
   background:
-    radial-gradient(circle at 78% 4%, rgba(124, 58, 237, 0.09), transparent 30rem),
-    radial-gradient(circle at 30% 75%, rgba(79, 70, 229, 0.06), transparent 32rem),
+    radial-gradient(
+      circle at 78% 4%,
+      rgba(124, 58, 237, 0.09),
+      transparent 30rem
+    ),
+    radial-gradient(
+      circle at 30% 75%,
+      rgba(79, 70, 229, 0.06),
+      transparent 32rem
+    ),
     var(--ct-bg);
 }
 
@@ -3008,7 +3063,11 @@ h1 {
 .sidebar nav a.active,
 .real-sidebar nav a.active {
   color: #fff;
-  background: linear-gradient(100deg, rgba(79, 70, 229, 0.78), rgba(124, 58, 237, 0.56));
+  background: linear-gradient(
+    100deg,
+    rgba(79, 70, 229, 0.78),
+    rgba(124, 58, 237, 0.56)
+  );
   border-color: rgba(196, 181, 253, 0.18);
   box-shadow: 0 10px 24px -12px rgba(99, 102, 241, 0.8);
 }
@@ -3022,8 +3081,11 @@ h1 {
   background: rgba(255, 255, 255, 0.95);
   font-size: 13px;
   font-weight: 700;
-  transition: transform 180ms ease, box-shadow 180ms ease,
-    border-color 180ms ease, background 180ms ease;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
 }
 
 .button:hover:not(:disabled) {
@@ -3101,8 +3163,16 @@ h1 {
 
 .entry-shell {
   background:
-    radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.22), transparent 27rem),
-    radial-gradient(circle at 90% 85%, rgba(124, 58, 237, 0.2), transparent 30rem),
+    radial-gradient(
+      circle at 15% 15%,
+      rgba(99, 102, 241, 0.22),
+      transparent 27rem
+    ),
+    radial-gradient(
+      circle at 90% 85%,
+      rgba(124, 58, 237, 0.2),
+      transparent 30rem
+    ),
     linear-gradient(145deg, #f8fafc, #eef2ff);
 }
 

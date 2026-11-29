@@ -31,7 +31,12 @@ export async function POST(request: Request) {
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
     return NextResponse.json(
-      { error: code === "AUTH_REQUIRED" ? "Authentication required." : "Unable to update notification." },
+      {
+        error:
+          code === "AUTH_REQUIRED"
+            ? "Authentication required."
+            : "Unable to update notification.",
+      },
       { status: code === "AUTH_REQUIRED" ? 401 : 400 },
     );
   }
