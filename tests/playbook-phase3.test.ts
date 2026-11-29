@@ -735,3 +735,36 @@ test("the Claude adapter uses strict tools, auto tool choice, one tool_result me
     server.close();
   }
 });
+
+test("the evaluation budget refuses model calls before the cap is exceeded", async () => {
+  const { BudgetedProvider } = await import("../lib/playbook/agent/budget");
+  const expensive: AgentModelProvider = {
+    provider: "x",
+    model: "x",
+    rates: { input: 0.3, output: 1.2 },
+    startSession: () => ({
+      next: async () => ({
+        text: "",
+        toolCalls: [],
+        stop: "end",
+        usage: { inputTokens: 100_000, outputTokens: 10_000 },
+      }),
+    }),
+  };
+  const budget = new BudgetedProvider(expensive, 100_000, 20_000); // $0.10 cap
+  const session = budget.startSession("s", []);
+  await session.next({ userText: "a" }); // $0.042
+  await session.next({ userText: "b" }); // $0.084
+  await assert.rejects(
+    () => session.next({ userText: "c" }),
+    /BUDGET_EXCEEDED/,
+  );
+  assert.equal(budget.spentMicros, 84_000);
+  assert.throws(
+    () =>
+      new BudgetedProvider(
+        { ...expensive, rates: { input: null, output: null } },
+        1,
+      ),
+  );
+});

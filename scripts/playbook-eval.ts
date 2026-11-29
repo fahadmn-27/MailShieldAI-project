@@ -15,6 +15,7 @@ import { createAgentExecutors } from "../lib/playbook/agent/executor";
 import { runInvestigationInMemory } from "../lib/playbook/agent/in-memory";
 import { ScriptedAnalystProvider } from "../lib/playbook/agent/providers/scripted";
 import { createAgentProvider } from "../lib/playbook/agent/providers/config";
+import { BudgetedProvider } from "../lib/playbook/agent/budget";
 import {
   estimateCostMicros,
   type AgentModelProvider,
@@ -50,7 +51,16 @@ function provider(): AgentModelProvider {
     );
     process.exit(1);
   }
-  return createAgentProvider();
+  const budget = Number(flag("budget-usd") ?? "");
+  if (!Number.isFinite(budget) || budget <= 0) {
+    console.error("Live evaluation requires --budget-usd <maximum dollars>.");
+    process.exit(1);
+  }
+  // Hard cap: every model call is refused once the budget would be exceeded.
+  return new BudgetedProvider(
+    createAgentProvider(),
+    Math.round(budget * 1_000_000),
+  );
 }
 
 type Call = {
@@ -137,9 +147,29 @@ async function evaluate() {
   const model = provider();
   const only = flag("scenarios")?.split(",");
   const rows = [];
+  const budget = model instanceof BudgetedProvider ? model : null;
+  let largestScenarioMicros = 0;
   for (const scenario of SCENARIOS.filter(
     (item) => !only || only.includes(item.id),
   )) {
+    // Do not start a scenario that could not finish within the remaining budget.
+    if (
+      budget &&
+      budget.remainingMicros() < Math.max(50_000, largestScenarioMicros * 1.5)
+    ) {
+      const row = {
+        scenario: scenario.id,
+        expected: scenario.expected.join("|"),
+        verdict: "SKIPPED_BUDGET",
+        correct: false,
+        latencyMs: 0,
+        error: "BUDGET_RESERVE",
+      };
+      rows.push(row);
+      console.log(JSON.stringify(row));
+      continue;
+    }
+    const spentBefore = budget?.spentMicros ?? 0;
     const started = Date.now();
     let row;
     try {
@@ -199,6 +229,11 @@ async function evaluate() {
         latencyMs: Date.now() - started,
       };
     }
+    if (budget)
+      largestScenarioMicros = Math.max(
+        largestScenarioMicros,
+        budget.spentMicros - spentBefore,
+      );
     rows.push(row);
     console.log(JSON.stringify(row));
   }
@@ -227,6 +262,14 @@ async function evaluate() {
         Math.max(1, rows.length),
     ),
   };
+  if (budget)
+    Object.assign(summary, {
+      budgetUsd: budget.limitMicros / 1_000_000,
+      spentUsd: budget.spentMicros / 1_000_000,
+      modelCalls: budget.calls,
+      inputTokens: budget.inputTokens,
+      outputTokens: budget.outputTokens,
+    });
   console.log(JSON.stringify({ summary }));
   const out = flag("out");
   if (out) writeFileSync(out, JSON.stringify({ summary, rows }, null, 2));
