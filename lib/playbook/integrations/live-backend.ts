@@ -93,9 +93,10 @@ export function isSensitiveUrl(url: string) {
 }
 
 const severity: Record<ReputationVerdict, number> = {
-  MALICIOUS: 4,
-  SUSPICIOUS: 3,
-  UNKNOWN: 2,
+  MALICIOUS: 5,
+  SUSPICIOUS: 4,
+  UNKNOWN: 3,
+  LOW_RISK: 2,
   NO_REPORTED_ABUSE: 1,
   CLEAN: 0,
 };
@@ -249,6 +250,7 @@ export function createLiveBackend(options: {
           verdict: abuseVerdict(abuse.data, config.thresholds),
           abuseScore: abuse.data.abuseConfidenceScore,
           totalReports: abuse.data.totalReports,
+          isWhitelisted: abuse.data.isWhitelisted,
           country: geo.data?.countryCode ?? abuse.data.countryCode,
           asn: geo.data?.asn
             ? `${geo.data.asn}${geo.data.asName ? ` ${geo.data.asName}` : ""}`

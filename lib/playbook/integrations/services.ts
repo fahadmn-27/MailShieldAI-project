@@ -284,6 +284,9 @@ export function abuseVerdict(
     return "SUSPICIOUS";
   if (result.abuseConfidenceScore === 0 && result.totalReports === 0)
     return "NO_REPORTED_ABUSE";
+  // Whitelisted with score 0 despite reports: low risk, not safe.
+  if (result.abuseConfidenceScore === 0 && result.isWhitelisted === true)
+    return "LOW_RISK";
   return "UNKNOWN";
 }
 

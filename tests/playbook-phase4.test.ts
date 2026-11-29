@@ -1055,3 +1055,90 @@ test("missing SPF, DKIM, or DMARC is recorded as verified absence, never as a pa
   }
   assert.match(replies[0], /Verified absence/);
 });
+
+test("whitelisted IPs with score 0 but past reports are LOW_RISK: kept as evidence, never CLEAN, and do not block a justified BENIGN", async () => {
+  const t = { abuseSuspicious: 25, abuseMalicious: 75 };
+  const whitelisted = {
+    abuseConfidenceScore: 0,
+    totalReports: 239,
+    countryCode: "US",
+    isTor: false,
+    isWhitelisted: true,
+    usageType: "Content Delivery Network",
+  };
+  assert.equal(abuseVerdict(whitelisted, t), "LOW_RISK");
+  assert.equal(
+    abuseVerdict({ ...whitelisted, isWhitelisted: false }, t),
+    "UNKNOWN",
+    "reports without a whitelist stay unknown",
+  );
+  assert.equal(
+    abuseVerdict({ ...whitelisted, totalReports: 0 }, t),
+    "NO_REPORTED_ABUSE",
+  );
+  assert.equal(
+    abuseVerdict({ ...whitelisted, abuseConfidenceScore: 30 }, t),
+    "SUSPICIOUS",
+    "a whitelist never overrides a real score",
+  );
+  assert.equal(combineVerdicts(["CLEAN", "LOW_RISK"]), "LOW_RISK");
+
+  const route: Route = (call) => {
+    if (call.url.includes("abuseipdb"))
+      return {
+        status: 200,
+        json: { data: { ...whitelisted, ipAddress: "8.8.4.4" } },
+      };
+    if (call.url.includes("ipinfo"))
+      return { status: 200, json: { asn: "AS15169", country_code: "US" } };
+    if (call.url.includes("virustotal"))
+      return { status: 200, json: vtStats(0) };
+    return { status: 404 };
+  };
+  const { raw, resolver } = await signedMessage(
+    "Here is the monthly update.\r\n",
+  );
+  const normal = SCENARIOS.find((item) => item.id === "normal")!;
+  const base = scenarioContext({ ...normal, originIp: "8.8.4.4" });
+  const context = {
+    ...base,
+    loadRaw: async () => ({ ...(await base.loadRaw()), bytes: raw }),
+  } as typeof base;
+  const live = backend(
+    route,
+    { lookups: true, urlSubmission: false, fileUpload: false },
+    ENV,
+    resolver,
+  );
+  const result = await runInvestigationInMemory(
+    context,
+    createAgentExecutors(
+      PHISHING_PLAYBOOK.stages,
+      new ScriptedAnalystProvider(),
+      live.instance,
+    ),
+  );
+  const ip = result.stages
+    .flatMap((stage) => stage.evidence)
+    .find((item) => item.dedupKey === "iprep:8.8.4.4") as unknown as {
+    value: string;
+    observation: string;
+    detail: {
+      totalReports: number;
+      abuseScore: number;
+      isWhitelisted: boolean;
+    };
+  };
+  assert.deepEqual([ip.value, ip.observation], ["LOW_RISK", "OBSERVED"]);
+  assert.deepEqual(
+    [ip.detail.totalReports, ip.detail.abuseScore, ip.detail.isWhitelisted],
+    [239, 0, true],
+  );
+  assert.match(JSON.stringify(ip.detail), /not proof the indicator is safe/);
+  assert.equal(
+    result.verdict,
+    "BENIGN",
+    "other verified evidence is sufficient",
+  );
+  assert(!result.coverage.unknownEvidence.includes("iprep:8.8.4.4"));
+});

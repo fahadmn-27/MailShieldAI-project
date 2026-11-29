@@ -10,9 +10,17 @@ export type ExternalStatus = "OK" | "UNAVAILABLE" | "RATE_LIMITED" | "ERROR";
  * CLEAN: a service positively assessed the indicator (e.g. engines scanned
  * it and none flagged it). NO_REPORTED_ABUSE: an abuse database has no
  * reports for it, which is an observation, not proof of safety.
+ * LOW_RISK: the abuse database scores it 0 and whitelists it, although
+ * reports exist (typical of large shared providers). Also an observation,
+ * never proof of safety.
  */
 export type ReputationVerdict =
-  "MALICIOUS" | "SUSPICIOUS" | "CLEAN" | "NO_REPORTED_ABUSE" | "UNKNOWN";
+  | "MALICIOUS"
+  | "SUSPICIOUS"
+  | "CLEAN"
+  | "NO_REPORTED_ABUSE"
+  | "LOW_RISK"
+  | "UNKNOWN";
 
 export type ExternalResult<T> = {
   status: ExternalStatus;
@@ -46,6 +54,7 @@ export type IpReputation = {
   asn: string | null;
   abuseScore: number | null;
   totalReports?: number | null;
+  isWhitelisted?: boolean | null;
   sources?: Record<string, string>;
 };
 export type UrlReputation = {

@@ -149,7 +149,7 @@ function observationFor(verdict: ReputationVerdict): EvidenceObservation {
       : verdict === "CLEAN"
         ? "CLEAN"
         : // "No reported abuse" is a recorded observation, never CLEAN.
-          verdict === "NO_REPORTED_ABUSE"
+          verdict === "NO_REPORTED_ABUSE" || verdict === "LOW_RISK"
           ? "OBSERVED"
           : "UNKNOWN";
 }
@@ -188,6 +188,8 @@ export const VERDICT_MEANING: Record<ReputationVerdict, string> = {
   CLEAN: "Assessed by the service with no detections.",
   NO_REPORTED_ABUSE:
     "No reported abuse in the lookup window. This is not proof the indicator is safe.",
+  LOW_RISK:
+    "Abuse score 0 and whitelisted by the abuse database, although reports exist (common for large shared providers). Low risk, not proof the indicator is safe.",
   UNKNOWN:
     "No usable result: unseen, low-confidence, or pending. Treated as unverified.",
 };
@@ -663,6 +665,7 @@ tool({
             ip,
             abuseScore: data.abuseScore,
             totalReports: data.totalReports ?? null,
+            isWhitelisted: data.isWhitelisted ?? null,
             country: data.country,
             meaning: VERDICT_MEANING[data.verdict],
           },
