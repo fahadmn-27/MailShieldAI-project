@@ -148,8 +148,49 @@ function observationFor(verdict: ReputationVerdict): EvidenceObservation {
       ? "SUSPICIOUS"
       : verdict === "CLEAN"
         ? "CLEAN"
-        : "UNKNOWN";
+        : // "No reported abuse" is a recorded observation, never CLEAN.
+          verdict === "NO_REPORTED_ABUSE"
+          ? "OBSERVED"
+          : "UNKNOWN";
 }
+
+type AuthResult = "PASS" | "FAIL" | "NONE" | "UNKNOWN";
+/** How each independent authentication result is described; NONE is verified absence. */
+export const AUTH_MEANING: Record<
+  "spf" | "dkim" | "dmarc",
+  Record<AuthResult, string>
+> = {
+  spf: {
+    PASS: "The connecting server is authorized by the sender's SPF record.",
+    FAIL: "The connecting server is not authorized by the sender's SPF record.",
+    NONE: "Verified absence: the sender's domain publishes no SPF record. This is not a successful authentication.",
+    UNKNOWN:
+      "SPF could not be evaluated (no connecting IP or a DNS error). Unverified.",
+  },
+  dkim: {
+    PASS: "A DKIM signature verified against the signer's published key.",
+    FAIL: "A DKIM signature is present but does not verify: the message was altered or forged.",
+    NONE: "Verified absence: the message carries no DKIM signature. This is not a successful authentication.",
+    UNKNOWN: "DKIM could not be evaluated (e.g. a DNS error). Unverified.",
+  },
+  dmarc: {
+    PASS: "The message passes the From domain's DMARC policy with an aligned SPF or DKIM result.",
+    FAIL: "The message fails the From domain's DMARC policy.",
+    NONE: "Verified absence: the From domain publishes no DMARC record. This is not a successful authentication.",
+    UNKNOWN: "DMARC could not be evaluated. Unverified.",
+  },
+};
+
+/** How each reputation result is described to the model and in evidence. */
+export const VERDICT_MEANING: Record<ReputationVerdict, string> = {
+  MALICIOUS: "Flagged as malicious by the service.",
+  SUSPICIOUS: "Flagged as suspicious by the service.",
+  CLEAN: "Assessed by the service with no detections.",
+  NO_REPORTED_ABUSE:
+    "No reported abuse in the lookup window. This is not proof the indicator is safe.",
+  UNKNOWN:
+    "No usable result: unseen, low-confidence, or pending. Treated as unverified.",
+};
 
 function external<T>(
   result: ExternalResult<T>,
@@ -559,8 +600,9 @@ tool({
         (["spf", "dkim", "dmarc"] as const).map((method) => ({
           kind: "verified_auth_result",
           dedupKey: `authverify:${method}`,
-          value: data[method],
-          // NONE (no signature / no record) is a verified fact, not unknown.
+          // NONE is recorded as VERIFIED_ABSENCE: a confirmed fact that the
+          // mechanism is missing, never a successful authentication.
+          value: data[method] === "NONE" ? "VERIFIED_ABSENCE" : data[method],
           observation:
             data[method] === "FAIL"
               ? ("SUSPICIOUS" as const)
@@ -570,9 +612,18 @@ tool({
                   ? ("OBSERVED" as const)
                   : ("UNKNOWN" as const),
           source: "",
-          detail: { details: data.details ?? null },
+          detail: {
+            meaning: AUTH_MEANING[method][data[method]],
+            details: data.details ?? null,
+          },
         })),
-      (data) => data,
+      (data) => ({
+        spf: { result: data.spf, meaning: AUTH_MEANING.spf[data.spf] },
+        dkim: { result: data.dkim, meaning: AUTH_MEANING.dkim[data.dkim] },
+        dmarc: { result: data.dmarc, meaning: AUTH_MEANING.dmarc[data.dmarc] },
+        aligned: data.aligned,
+        details: data.details ?? null,
+      }),
     );
   },
 });
@@ -608,10 +659,16 @@ tool({
           value: data.verdict,
           observation: observationFor(data.verdict),
           source: "",
-          detail: { ip, abuseScore: data.abuseScore, country: data.country },
+          detail: {
+            ip,
+            abuseScore: data.abuseScore,
+            totalReports: data.totalReports ?? null,
+            country: data.country,
+            meaning: VERDICT_MEANING[data.verdict],
+          },
         },
       ],
-      (data) => data,
+      (data) => ({ ...data, meaning: VERDICT_MEANING[data.verdict] }),
     );
   },
 });

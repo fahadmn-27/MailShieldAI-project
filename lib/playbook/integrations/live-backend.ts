@@ -93,9 +93,10 @@ export function isSensitiveUrl(url: string) {
 }
 
 const severity: Record<ReputationVerdict, number> = {
-  MALICIOUS: 3,
-  SUSPICIOUS: 2,
-  UNKNOWN: 1,
+  MALICIOUS: 4,
+  SUSPICIOUS: 3,
+  UNKNOWN: 2,
+  NO_REPORTED_ABUSE: 1,
   CLEAN: 0,
 };
 /** Worst verdict wins; CLEAN only when every source says CLEAN. */

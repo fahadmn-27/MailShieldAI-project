@@ -336,7 +336,7 @@ test("IP reputation comes from AbuseIPDB with geolocation from IPinfo; low score
       abuseVerdict(abuse(40, 9).data as never, t),
       abuseVerdict(abuse(0, 0, true).data as never, t),
     ],
-    ["CLEAN", "UNKNOWN", "SUSPICIOUS", "SUSPICIOUS"],
+    ["NO_REPORTED_ABUSE", "UNKNOWN", "SUSPICIOUS", "SUSPICIOUS"],
   );
   // Geolocation alone is not reputation: without AbuseIPDB the lookup is a gap.
   const onlyGeo = backend((call) =>
@@ -887,4 +887,171 @@ test("an agent investigation uses the live integrations within stage restriction
     ),
   );
   assert.equal(withoutConsent.calls.length, 0);
+});
+
+/* ---------- Pre-live-test fixes ---------- */
+test("no reported abuse is an observation, never CLEAN, and cannot support a CLEAN assessment", async () => {
+  const { stageByOrdinal } = await import("../lib/playbook/definition");
+  const { createAgentStageExecutor } =
+    await import("../lib/playbook/agent/executor");
+  const quiet = backend((call) =>
+    call.url.includes("abuseipdb")
+      ? { status: 200, json: abuse(0) }
+      : { status: 200, json: { asn: "AS15169" } },
+  );
+  const result = await quiet.instance.lookupIp("8.8.4.4");
+  assert.equal(result.data?.verdict, "NO_REPORTED_ABUSE");
+  assert.equal(
+    combineVerdicts(["CLEAN", "NO_REPORTED_ABUSE"]),
+    "NO_REPORTED_ABUSE",
+  );
+
+  const normal = SCENARIOS.find((item) => item.id === "normal")!;
+  const replies: string[] = [];
+  const model = {
+    provider: "replay",
+    model: "x",
+    rates: { input: 0, output: 0 },
+    startSession: () => {
+      let turn = 0;
+      return {
+        next: async ({
+          toolResults,
+        }: {
+          toolResults?: { content: string }[];
+        }) => {
+          for (const item of toolResults ?? []) replies.push(item.content);
+          turn++;
+          const calls =
+            turn === 1
+              ? [
+                  {
+                    id: "a",
+                    name: "lookup_ip_reputation",
+                    args: { ip: "8.8.4.4" },
+                  },
+                ]
+              : turn === 2
+                ? [
+                    {
+                      id: "b",
+                      name: "record_action",
+                      args: {
+                        actionId: "ip_reputation",
+                        outcome: "PERFORMED",
+                        reason: "NONE",
+                        assessment: "CLEAN",
+                        summary: "clean",
+                        evidenceRefs: ["iprep:8.8.4.4"],
+                      },
+                    },
+                  ]
+                : [];
+          return {
+            text: "",
+            toolCalls: calls,
+            stop: calls.length ? ("tool_calls" as const) : ("end" as const),
+            usage: { inputTokens: 0, outputTokens: 0 },
+          };
+        },
+      };
+    },
+  };
+  const stage = await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 3),
+    model,
+    quiet.instance,
+  )({ ...scenarioContext(normal), priorStages: [] });
+  const evidence = stage.evidence.find(
+    (item) => item.dedupKey === "iprep:8.8.4.4",
+  )!;
+  assert.deepEqual(
+    [evidence.value, evidence.observation],
+    ["NO_REPORTED_ABUSE", "OBSERVED"],
+  );
+  assert.match(JSON.stringify(evidence.detail), /not proof/);
+  assert.match(
+    replies[0],
+    /not proof the indicator is safe/,
+    "the model is told what it means",
+  );
+  assert.equal(JSON.parse(replies[1]).error, "CLEAN_REQUIRES_CLEAN_EVIDENCE");
+});
+
+test("missing SPF, DKIM, or DMARC is recorded as verified absence, never as a pass", async () => {
+  const { stageByOrdinal } = await import("../lib/playbook/definition");
+  const { createAgentStageExecutor } =
+    await import("../lib/playbook/agent/executor");
+  // Unsigned message from a domain with no SPF or DMARC record.
+  const raw = Buffer.from(
+    "From: a@nothing.example\r\nTo: b@example.net\r\nSubject: x\r\nMessage-ID: <m@nothing.example>\r\n\r\nHi\r\n",
+  );
+  const empty: DnsResolver = async () => {
+    throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
+  };
+  const verified = await verifyEmailAuthentication(
+    raw,
+    { clientIp: "8.8.4.4", mailFrom: "a@nothing.example", helo: "x" },
+    empty,
+  );
+  assert.deepEqual(
+    [verified.spf, verified.dkim, verified.dmarc],
+    ["NONE", "NONE", "NONE"],
+  );
+
+  const live = backend(() => ({ status: 500 }), ALL, ENV, empty);
+  const normal = SCENARIOS.find((item) => item.id === "normal")!;
+  const base = scenarioContext(normal);
+  const replies: string[] = [];
+  const model = {
+    provider: "replay",
+    model: "x",
+    rates: { input: 0, output: 0 },
+    startSession: () => {
+      let turn = 0;
+      return {
+        next: async ({
+          toolResults,
+        }: {
+          toolResults?: { content: string }[];
+        }) => {
+          for (const item of toolResults ?? []) replies.push(item.content);
+          const calls =
+            ++turn === 1
+              ? [{ id: "a", name: "verify_email_authentication", args: {} }]
+              : [];
+          return {
+            text: "",
+            toolCalls: calls,
+            stop: calls.length ? ("tool_calls" as const) : ("end" as const),
+            usage: { inputTokens: 0, outputTokens: 0 },
+          };
+        },
+      };
+    },
+  };
+  const stage = await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 3),
+    model,
+    live.instance,
+  )({
+    ...base,
+    loadRaw: async () => ({ ...(await base.loadRaw()), bytes: raw }),
+    priorStages: [],
+  });
+  for (const method of ["dkim", "dmarc", "spf"]) {
+    const item = stage.evidence.find(
+      (entry) => entry.dedupKey === `authverify:${method}`,
+    )!;
+    assert.deepEqual(
+      [item.value, item.observation],
+      ["VERIFIED_ABSENCE", "OBSERVED"],
+      method,
+    );
+    assert.match(
+      JSON.stringify(item.detail),
+      /not a successful authentication/,
+    );
+  }
+  assert.match(replies[0], /Verified absence/);
 });

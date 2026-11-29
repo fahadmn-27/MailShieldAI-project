@@ -810,7 +810,8 @@ test("stage 7 records IOCs with the dedicated tool, built only from tool evidenc
       (item) =>
         item.type === "ip" &&
         item.value === "8.8.4.4" &&
-        item.observation === "CLEAN",
+        // No reported abuse is recorded as an observation, never CLEAN.
+        item.observation === "OBSERVED",
     ),
   );
   const known = new Set(

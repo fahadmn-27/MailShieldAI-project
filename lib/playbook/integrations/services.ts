@@ -269,7 +269,11 @@ export async function abuseIpdbCheck(
   });
 }
 
-/** Score 0 with no reports = no known abuse (CLEAN); 1-24 stays UNKNOWN; Tor exits are at least SUSPICIOUS. */
+/**
+ * Score 0 with no reports = NO_REPORTED_ABUSE: nobody reported this IP in
+ * the window. That is not proof it is safe, so it is never CLEAN.
+ * Scores 1-24 stay UNKNOWN; Tor exit nodes are at least SUSPICIOUS.
+ */
 export function abuseVerdict(
   result: AbuseResult,
   thresholds: { abuseSuspicious: number; abuseMalicious: number },
@@ -279,7 +283,7 @@ export function abuseVerdict(
   if (result.abuseConfidenceScore >= thresholds.abuseSuspicious || result.isTor)
     return "SUSPICIOUS";
   if (result.abuseConfidenceScore === 0 && result.totalReports === 0)
-    return "CLEAN";
+    return "NO_REPORTED_ABUSE";
   return "UNKNOWN";
 }
 
