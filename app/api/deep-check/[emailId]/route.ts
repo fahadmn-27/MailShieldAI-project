@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { after } from "next/server";
 import { startDeepCheck } from "@/lib/deep-check/service";
 import { drivePlaybookRun } from "@/lib/playbook/orchestrator";
+import { markLabelPending, syncEmailLabel } from "@/lib/gmail/labels";
 import { operationError, requireUserForMutation } from "@/lib/route-helpers";
 import { appOrigin } from "@/lib/server-env";
 
@@ -38,6 +39,13 @@ export async function POST(
       behavioral: true,
       playbook: true,
     });
+    // Update the Gmail label with the new result (only with label consent).
+    try {
+      await markLabelPending(emailId);
+      await syncEmailLabel(user.id, emailId);
+    } catch {
+      /* retried by the scheduler */
+    }
     if (result.playbookRunId) {
       const runId = result.playbookRunId;
       after(async () => {
@@ -56,11 +64,41 @@ export async function POST(
         behavioralError: result.behavioralError,
         playbookRunId: result.playbookRunId,
       });
+    const notice = result.playbookRunId
+      ? "deep-check-started"
+      : result.behavioral === "SKIPPED_NO_CONSENT"
+        ? "deep-check-no-ai"
+        : result.behavioral === "FAILED"
+          ? "deep-check-ai-failed"
+          : "deep-check-complete";
     return NextResponse.redirect(
-      new URL(`/emails/${emailId}?notice=deep-check-started`, appOrigin()),
+      new URL(`/emails/${emailId}?notice=${notice}`, appOrigin()),
       303,
     );
   } catch (error) {
+    // Form posts return to the email page with a clear, safe reason.
+    const { emailId } = await context.params;
+    const code = error instanceof Error ? error.message : "";
+    const known = [
+      "GMAIL_NOT_CONNECTED",
+      "EMAIL_CONTENT_UNAVAILABLE",
+      "PLAYBOOK_ACTIVE_LIMIT_REACHED",
+      "PLAYBOOK_DAILY_LIMIT_REACHED",
+    ];
+    if (
+      /^[a-z0-9]{10,40}$/i.test(emailId) &&
+      !request.headers.get("content-type")?.includes("application/json") &&
+      code !== "AUTH_REQUIRED" &&
+      code !== "INVALID_ORIGIN" &&
+      code !== "EMAIL_NOT_FOUND"
+    )
+      return NextResponse.redirect(
+        new URL(
+          `/emails/${emailId}?notice=${known.includes(code) ? code.toLowerCase().replaceAll("_", "-") : "operation-failed"}`,
+          appOrigin(),
+        ),
+        303,
+      );
     return operationError(request, error);
   }
 }

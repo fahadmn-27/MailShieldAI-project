@@ -52,7 +52,7 @@ function phishingEml() {
 
 async function withUser<T>(
   work: (userId: string, m: any) => Promise<T>,
-  consent = false,
+  consent = true,
 ) {
   const m = await modules();
   const userId = uniqueId("user");
@@ -473,5 +473,53 @@ test(
       assert.equal(events[0].actor, "USER");
       assert.equal((events[0].detail as any).executed, false);
     });
+  },
+);
+
+test(
+  "withdrawing AI consent stops an agent run before its next model call",
+  { skip: skipReason },
+  async () => {
+    await withUser(async (userId, m) => {
+      const email = await m.storeEmlUpload(userId, phishingEml());
+      const { run } = await startAuthorizedRun(
+        m,
+        userId,
+        email.id,
+        "USER",
+        AI_MOCK,
+      );
+      let modelCalls = 0;
+      const counting: AgentModelProvider = {
+        provider: "x",
+        model: "x",
+        rates: { input: null, output: null },
+        startSession: () => ({
+          next: async () => {
+            modelCalls++;
+            throw new Error("not reached");
+          },
+        }),
+      };
+      const executors = createAgentExecutors(
+        PHISHING_PLAYBOOK.stages,
+        counting,
+        mockBackend(),
+      );
+      await m.prisma.user.update({
+        where: { id: userId },
+        data: { analysisEnabled: false },
+      });
+      const result = await m.orchestrator.advancePlaybookRun(run.id, {
+        executors,
+      });
+      assert.equal(result.state, "RUN_FAILED");
+      assert.equal(modelCalls, 0);
+      const state = await m.prisma.playbookRun.findUnique({
+        where: { id: run.id },
+      });
+      assert.equal(state.errorCode, "ANALYSIS_CONSENT_WITHDRAWN");
+      assert.notEqual(state.verdict, "BENIGN");
+    }, true);
   },
 );

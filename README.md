@@ -1,5 +1,17 @@
 # MailShield AI — Phase 4
 
+## Phase 6.3: Gmail security labels and two-tier interface
+
+With the user's label consent, MailShield labels each analyzed Gmail message automatically: **MailShield / Low Risk, Suspicious, High Risk, Malicious, Inconclusive**, plus **MailShield / Deep Checked** as a separate coverage label. Screenshots: [`docs/screenshots/phase6.3`](docs/screenshots/phase6.3/README.md). Rules and failure handling: [`docs/two-tier-architecture.md`](docs/two-tier-architecture.md#gmail-security-labels-phase-63).
+
+- **Mapping:** Basic Analysis gives a preliminary severity label and is never shown as safe ("Low Risk" is not a confirmation of safety). **Malicious** only after a Deep Check with independently verified malicious evidence, from a live service or a reliable local verification (tiers EXTERNAL, VERIFIED, LOCAL_ANALYSIS); mocked, simulated, header-reported, or heuristic evidence gives High Risk at most. Marking an email "not a threat" removes the severity label only.
+- **Precedence:** a Deep Check result always wins. Labels are computed from the latest stored decisions inside a per-email lock with fenced writes, so a late or retried Basic result cannot overwrite a Deep Check.
+- **Scope:** only MailShield label IDs (and outdated MailShield labels, which are replaced) are added or removed. Other labels are never touched. Label operations use `format=minimal` label lookups and `messages.modify`, never message content.
+- **Failures:** missing labels are created (without colour if Gmail rejects the palette), deleted labels are re-created, retries are idempotent, 401/`invalid_grant` asks the user to reconnect, 403 asks for the label permission, and transient errors are retried on the next sync (bounded attempts).
+- **Consent:** labels are off until the user turns them on (which requests Gmail's modify permission). Turning them off stops labelling; "Remove MailShield labels" removes only MailShield labels.
+- **Interface:** the email list and email page separate the automatic **Basic Analysis** (metadata only, preliminary, coverage limits) from the user-started **Deep Check** (explicit authorization checkbox, in-progress state, then the Phase 6 investigation). Settings show separate consents for monitoring, reputation lookups, Gmail labels, AI processing, and external scans, with monitoring and label sync status.
+- Migration `20261204000000_gmail_security_labels` is additive. Tests: `tests/phase63-labels.test.ts`, `tests/db/phase63-labels.db.test.ts`, and the browser test `npm run test:e2e` (mocked Gmail, local database).
+
 ## Phase 6.2: automatic Gmail monitoring
 
 New Gmail messages are detected through Gmail Watch and a Pub/Sub push subscription and get an automatic, metadata-only Basic Analysis. Setup for Google Cloud (topic, push subscription, Cloud Scheduler, IAM, environment variables, and costs): [`docs/gmail-monitoring-setup.md`](docs/gmail-monitoring-setup.md). Nothing has been configured in Google Cloud or Vercel. **Deployment prerequisites (unresolved):** the real Google OAuth permission test and a live Google Cloud integration test with a test account.

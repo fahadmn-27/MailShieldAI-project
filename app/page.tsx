@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { SetupRequired } from "@/components/setup-required";
 import { RealWorkspace } from "@/components/real-workspace";
 import { monitoringStatusFor } from "@/lib/gmail/monitor";
+import { labelStatusFor } from "@/lib/gmail/labels";
 import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
 
 export const dynamic = "force-dynamic";
@@ -72,6 +73,16 @@ export default async function Page({
       include: {
         attachments: true,
         reports: { orderBy: { version: "desc" }, take: 1 },
+        basicAssessments: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { classification: true, score: true, level: true },
+        },
+        playbookRuns: {
+          where: { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+          take: 1,
+          select: { id: true },
+        },
       },
     }),
     prisma.storedEmail.count({
@@ -79,7 +90,11 @@ export default async function Page({
     }),
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { analysisEnabled: true, dailyAnalysisLimit: true },
+      select: {
+        analysisEnabled: true,
+        dailyAnalysisLimit: true,
+        threatIntelLookupsEnabled: true,
+      },
     }),
     prisma.storedEmail.count({
       where: {
@@ -161,6 +176,7 @@ export default async function Page({
       usage={{ daily: dailyUsage._sum, total: totalUsage._sum }}
       aiConfigured={analysisProviderConfigured()}
       monitoring={await monitoringStatusFor(session.user.id)}
+      labelStatus={await labelStatusFor(session.user.id)}
       monitoringActivity={{
         run: latestSyncRun
           ? {

@@ -1,4 +1,5 @@
 import "server-only";
+import { LABEL_PENDING_UPDATE } from "../gmail/label-core";
 import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
@@ -212,10 +213,9 @@ export async function analyzeStoredEmail(
         where: { id: email.id },
         data: {
           processingStatus: needsReview ? "NEEDS_REVIEW" : "COMPLETED",
-          gmailLabelStatus: email.gmailConnectionId
-            ? "PENDING"
-            : "NOT_REQUIRED",
-          gmailLabelRetries: 0,
+          ...(email.gmailConnectionId
+            ? LABEL_PENDING_UPDATE
+            : { gmailLabelStatus: "NOT_REQUIRED", gmailLabelRetries: 0 }),
           automaticAnalysisRetries: 0,
           automaticAnalysisNextAt: null,
         },

@@ -4,6 +4,7 @@ import { processMailbox, renewWatch, safeCode } from "@/lib/gmail/monitor";
 import { recoveryDue, watchNeedsRenewal } from "@/lib/gmail/monitor-core";
 import { verifyGoogleOidc } from "@/lib/gmail/push-auth";
 import { runBasicBatch } from "@/lib/basic/service";
+import { syncPendingLabels } from "@/lib/gmail/labels";
 import { runBasic } from "@/lib/tier-context";
 import { cleanupExpiredEmails } from "@/lib/cleanup";
 import {
@@ -133,6 +134,17 @@ export async function POST(request: Request) {
         failed++;
         errors.push(safeCode(error));
       }
+    }
+    // Apply pending labels and retry failed ones (only with label consent).
+    try {
+      await runBasic(() =>
+        syncPendingLabels(connection.userId, {
+          deadline: startedAt + TIME_BUDGET_MS,
+        }),
+      );
+    } catch (error) {
+      failed++;
+      errors.push(safeCode(error));
     }
     // Retry Basic Analysis for messages whose earlier attempt failed.
     try {

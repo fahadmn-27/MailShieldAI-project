@@ -1,5 +1,5 @@
 import { startDeepCheck } from "@/lib/deep-check/service";
-import { syncEmailLabel } from "@/lib/gmail/labels";
+import { markLabelPending, syncEmailLabel } from "@/lib/gmail/labels";
 import { operationError, requireUserForMutation } from "@/lib/route-helpers";
 import { appOrigin } from "@/lib/server-env";
 import { NextResponse } from "next/server";
@@ -29,6 +29,7 @@ export async function POST(
       throw new Error("ANALYSIS_CONSENT_REQUIRED");
     if (result.content === "UNAVAILABLE")
       throw new Error("EMAIL_CONTENT_UNAVAILABLE");
+    await markLabelPending(id);
     await syncEmailLabel(user.id, id);
     return NextResponse.redirect(
       new URL(`/emails/${id}?notice=analysis-complete`, appOrigin()),

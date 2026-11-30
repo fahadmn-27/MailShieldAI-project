@@ -57,7 +57,8 @@ test(
     const otherId = uniqueId("user");
     await m.prisma.user.createMany({
       data: [
-        { id: userId, email: `${userId}@example.test` },
+        // AI consent: the test drives an AI-agent run.
+        { id: userId, email: `${userId}@example.test`, analysisEnabled: true },
         { id: otherId, email: `${otherId}@example.test` },
       ],
     });

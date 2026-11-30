@@ -37,12 +37,48 @@ export type RealEmail = {
   receivedAt: string | null;
   attachmentCount: number;
   gmailLabelStatus: string;
+  /** Deep Check (or legacy) AI report. */
   report: {
     finalScore: number;
     severity: Severity;
     classification: string;
   } | null;
+  /** Automatic, metadata-only, preliminary result. */
+  basic: { classification: string; score: number; level: string } | null;
+  deepChecked: boolean;
+  labelKeys: string[];
 };
+
+type LabelStatus = {
+  enabled: boolean;
+  permission: boolean;
+  connected: boolean;
+  lastLabelAt: string | null;
+  counts: Record<string, number>;
+};
+
+const BASIC_TONE: Record<string, string> = {
+  HIGH_RISK: "high",
+  SUSPICIOUS: "medium",
+  LOW_RISK: "low",
+  INCONCLUSIVE: "unknown",
+};
+const LABEL_TEXT: Record<string, string> = {
+  LOW_RISK: "Low Risk",
+  SUSPICIOUS: "Suspicious",
+  HIGH_RISK: "High Risk",
+  MALICIOUS: "Malicious",
+  INCONCLUSIVE: "Inconclusive",
+  DEEP_CHECKED: "Deep Checked",
+};
+const readable = (value: string) => value.replaceAll("_", " ").toLowerCase();
+
+/** The severity used for filters and sorting: the Deep Check result first. */
+function effectiveSeverity(email: RealEmail): Severity | null {
+  if (email.report) return email.report.severity;
+  if (!email.basic) return null;
+  return email.basic.level as Severity;
+}
 
 export type RealNotification = {
   id: string;
@@ -86,7 +122,12 @@ type Props = {
   connection: Connection;
   emails: RealEmail[];
   total: number;
-  userSettings: { analysisEnabled: boolean; dailyAnalysisLimit: number };
+  userSettings: {
+    analysisEnabled: boolean;
+    dailyAnalysisLimit: number;
+    threatIntelLookupsEnabled: boolean;
+  };
+  labelStatus: LabelStatus;
   stats: { analyzed: number; pending: number; failed: number; flagged: number };
   notifications: RealNotification[];
   usage: { daily: Usage; total: Usage };
@@ -107,27 +148,6 @@ const routeLabels: Record<WorkspaceRoute, string> = {
   settings: "Connection & settings",
 };
 
-function displayStatus(email: RealEmail) {
-  if (email.report)
-    return {
-      label: `${email.report.finalScore} / 100 · ${email.report.severity.toLowerCase()}`,
-      className: email.report.severity.toLowerCase(),
-    };
-  const labels: Record<string, string> = {
-    NOT_ANALYZED: "Not analyzed",
-    QUEUED: "Queued for analysis",
-    ANALYZING: "Analyzing",
-    FAILED: "Analysis failed",
-    NEEDS_REVIEW: "Needs review",
-    PARSE_PARTIAL: "Not analyzed",
-    PARSE_FAILED: "Parse failed",
-  };
-  return {
-    label: labels[email.processingStatus] || email.processingStatus,
-    className: "unknown",
-  };
-}
-
 function dateLabel(value: string | null, detailed = false) {
   if (!value) return "Unknown";
   return new Intl.DateTimeFormat("en-GB", {
@@ -145,55 +165,89 @@ function RealEmailTable({ emails }: { emails: RealEmail[] }) {
         <thead>
           <tr>
             <th>Email / sender</th>
-            <th>Category</th>
-            <th>Risk indicator</th>
-            <th>Source</th>
+            <th>Basic Analysis</th>
+            <th>Deep Check</th>
+            <th>Gmail label</th>
             <th>Received</th>
           </tr>
         </thead>
         <tbody>
-          {emails.map((email) => {
-            const status = displayStatus(email);
-            return (
-              <tr key={email.id}>
-                <td>
-                  <Link className="email-link" href={`/emails/${email.id}`}>
-                    {email.subject || "(No subject)"}
-                  </Link>
-                  <span className="sender">
-                    {email.sender || "Unknown sender"}
-                  </span>
-                </td>
-                <td data-label="Category">
-                  {email.report?.classification
-                    .replaceAll("_", " ")
-                    .toLowerCase() || "Unassessed"}
-                </td>
-                <td data-label="Risk indicator">
-                  <span className={`badge ${status.className}`}>
-                    {status.label}
-                  </span>
-                  {email.contentTruncated && (
-                    <span className="score-mini">Partial content</span>
-                  )}
-                  {email.source === "GMAIL" && email.report && (
-                    <span className="score-mini">
-                      Report ready · Gmail label:{" "}
-                      {email.gmailLabelStatus
-                        .toLowerCase()
-                        .replaceAll("_", " ")}
+          {emails.map((email) => (
+            <tr key={email.id}>
+              <td>
+                <Link className="email-link" href={`/emails/${email.id}`}>
+                  {email.subject || "(No subject)"}
+                </Link>
+                <span className="sender">
+                  {email.sender || "Unknown sender"}
+                </span>
+              </td>
+              <td data-label="Basic Analysis">
+                {email.basic ? (
+                  <>
+                    <span
+                      className={`badge ${BASIC_TONE[email.basic.classification] ?? "unknown"}`}
+                    >
+                      {readable(email.basic.classification)} ·{" "}
+                      {email.basic.score}
                     </span>
-                  )}
-                </td>
-                <td data-label="Source">
-                  {email.source === "GMAIL" ? "Gmail" : "EML upload"}
-                </td>
-                <td className="date-cell" data-label="Received">
-                  {dateLabel(email.receivedAt, true)} UTC
-                </td>
-              </tr>
-            );
-          })}
+                    <span className="score-mini">
+                      Preliminary · metadata only
+                    </span>
+                  </>
+                ) : (
+                  <span className="badge unknown">Pending</span>
+                )}
+              </td>
+              <td data-label="Deep Check">
+                {email.report ? (
+                  <>
+                    <span
+                      className={`badge ${email.report.severity.toLowerCase()}`}
+                    >
+                      {email.report.finalScore} / 100 ·{" "}
+                      {email.report.severity.toLowerCase()}
+                    </span>
+                    <span className="score-mini">
+                      {readable(email.report.classification)}
+                    </span>
+                  </>
+                ) : email.deepChecked ? (
+                  <span className="badge low">Deep Checked</span>
+                ) : (
+                  <Link
+                    className="text-link"
+                    href={`/emails/${email.id}#deep-check`}
+                  >
+                    Not run · Run Deep Check
+                  </Link>
+                )}
+              </td>
+              <td data-label="Gmail label">
+                {email.source !== "GMAIL" ? (
+                  <span className="score-mini">Upload (no label)</span>
+                ) : email.labelKeys.length ? (
+                  <span className="label-chips">
+                    {email.labelKeys.map((key) => (
+                      <span
+                        key={key}
+                        className={`gmail-chip ${key.toLowerCase()}`}
+                      >
+                        {LABEL_TEXT[key] ?? key}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="score-mini">
+                    {readable(email.gmailLabelStatus)}
+                  </span>
+                )}
+              </td>
+              <td className="date-cell" data-label="Received">
+                {dateLabel(email.receivedAt, true)} UTC
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -429,21 +483,26 @@ function EmailBrowser({ emails }: { emails: RealEmail[] }) {
           `${email.subject || ""} ${email.sender || ""}`.toLowerCase();
         const emailStatus = email.report
           ? "Analyzed"
-          : ["QUEUED", "ANALYZING"].includes(email.processingStatus)
-            ? "Processing"
-            : email.processingStatus === "FAILED"
-              ? "Failed"
-              : "Not analyzed";
+          : email.basic
+            ? "Basic only"
+            : ["QUEUED", "ANALYZING"].includes(email.processingStatus)
+              ? "Processing"
+              : email.processingStatus === "FAILED"
+                ? "Failed"
+                : "Not analyzed";
         return (
           (!query || searchable.includes(query)) &&
-          (severity === "All" || email.report?.severity === severity) &&
+          (severity === "All" || effectiveSeverity(email) === severity) &&
           (source === "All" || email.source === source) &&
           (status === "All" || emailStatus === status)
         );
       })
       .sort((a, b) => {
         if (sort === "risk")
-          return (b.report?.finalScore || -1) - (a.report?.finalScore || -1);
+          return (
+            (b.report?.finalScore ?? b.basic?.score ?? -1) -
+            (a.report?.finalScore ?? a.basic?.score ?? -1)
+          );
         const aTime = a.receivedAt ? Date.parse(a.receivedAt) : 0;
         const bTime = b.receivedAt ? Date.parse(b.receivedAt) : 0;
         return sort === "oldest" ? aTime - bTime : bTime - aTime;
@@ -511,7 +570,8 @@ function EmailBrowser({ emails }: { emails: RealEmail[] }) {
                 onChange={(event) => setStatus(event.target.value)}
               >
                 <option>All</option>
-                <option>Analyzed</option>
+                <option value="Analyzed">Deep Checked</option>
+                <option>Basic only</option>
                 <option>Processing</option>
                 <option>Failed</option>
                 <option>Not analyzed</option>
@@ -641,6 +701,209 @@ function NotificationsView({
   );
 }
 
+function ConsentRow({
+  title,
+  status,
+  tone,
+  children,
+  detail,
+}: {
+  title: string;
+  status: string;
+  tone: string;
+  detail: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="consent-row">
+      <div>
+        <div className="consent-title">
+          <strong>{title}</strong>
+          <span className={`badge ${tone}`}>{status}</span>
+        </div>
+        <p>{detail}</p>
+      </div>
+      {children && <div className="consent-actions">{children}</div>}
+    </div>
+  );
+}
+
+/** Separate, explicit controls for each kind of data use (Phase 6.3). */
+function PrivacyConsents({
+  connection,
+  userSettings,
+  aiConfigured,
+  pubsubConfigured,
+  labelStatus,
+}: Pick<
+  Props,
+  | "connection"
+  | "userSettings"
+  | "aiConfigured"
+  | "pubsubConfigured"
+  | "labelStatus"
+>) {
+  const connected = connection?.status === "CONNECTED";
+  const reconnect = connection?.status === "RECONNECT_REQUIRED";
+  const counts = labelStatus.counts;
+  const labelSummary = [
+    ["APPLIED", "applied"],
+    ["PENDING", "pending"],
+    ["FAILED", "failed, retrying"],
+    ["PERMISSION_REQUIRED", "need permission"],
+    ["RECONNECT_REQUIRED", "need reconnect"],
+  ]
+    .filter(([key]) => counts[key])
+    .map(([key, text]) => `${counts[key]} ${text}`)
+    .join(" · ");
+  return (
+    <section
+      className="panel report-section privacy-consents"
+      aria-labelledby="privacy-title"
+      id="privacy"
+    >
+      <p className="eyebrow">PRIVACY AND CONSENT</p>
+      <h2 id="privacy-title">What MailShield may do</h2>
+      <p className="section-caption">
+        Each permission is separate and can be changed at any time. Automatic
+        analysis always reads metadata only (sender, recipients, subject, dates,
+        and headers), never email bodies, and makes no AI calls.
+      </p>
+      {reconnect && (
+        <div className="notice error" role="alert">
+          Gmail access expired or was revoked. Monitoring and labels are paused.{" "}
+          <a className="text-link" href="/api/gmail/connect">
+            Reconnect Gmail
+          </a>
+        </div>
+      )}
+      <ConsentRow
+        title="Automatic Gmail monitoring"
+        status={
+          connection?.monitoringEnabled
+            ? connection.health.status.replaceAll("_", " ").toLowerCase()
+            : "off"
+        }
+        tone={
+          connection?.health.status === "ACTIVE"
+            ? "low"
+            : connection?.monitoringEnabled
+              ? "medium"
+              : "unknown"
+        }
+        detail={
+          connection?.monitoringEnabled
+            ? connection.health.message
+            : "Detects new mail and runs Basic Analysis on its metadata. No content is read."
+        }
+      >
+        {connected && (
+          <form action="/api/gmail/monitor" method="post">
+            <input
+              type="hidden"
+              name="action"
+              value={connection?.monitoringEnabled ? "disable" : "enable"}
+            />
+            <button
+              className="button"
+              type="submit"
+              disabled={!connection?.monitoringEnabled && !pubsubConfigured}
+            >
+              {connection?.monitoringEnabled ? "Turn off" : "Turn on"}
+            </button>
+          </form>
+        )}
+      </ConsentRow>
+      <ConsentRow
+        title="Sender reputation lookups"
+        status={userSettings.threatIntelLookupsEnabled ? "on" : "off"}
+        tone={userSettings.threatIntelLookupsEnabled ? "low" : "unknown"}
+        detail="Sends only the sender's IP address and domain names to AbuseIPDB, IPinfo, and VirusTotal (cached, within free quotas). In a Deep Check, also file hashes and URL hashes. Never email content or full addresses."
+      >
+        <form action="/api/settings/privacy" method="post">
+          <input type="hidden" name="setting" value="lookups" />
+          {!userSettings.threatIntelLookupsEnabled && (
+            <input type="hidden" name="enabled" value="on" />
+          )}
+          <button className="button" type="submit">
+            {userSettings.threatIntelLookupsEnabled ? "Turn off" : "Turn on"}
+          </button>
+        </form>
+      </ConsentRow>
+      <ConsentRow
+        title="Gmail security labels"
+        status={
+          !labelStatus.enabled
+            ? "off"
+            : !labelStatus.permission
+              ? "permission needed"
+              : "on"
+        }
+        tone={labelStatus.enabled && labelStatus.permission ? "low" : "unknown"}
+        detail={`Adds MailShield / Low Risk, Suspicious, High Risk, Malicious, Inconclusive, and Deep Checked labels automatically. Needs Google's Gmail modify permission, which also allows reading mail; MailShield uses it only to add or remove its own labels.${labelStatus.enabled ? ` Status: ${labelSummary || "nothing to label yet"}.` : ""}`}
+      >
+        {connected && (
+          <>
+            <form action="/api/settings/privacy" method="post">
+              <input type="hidden" name="setting" value="labels" />
+              {!labelStatus.enabled && (
+                <input type="hidden" name="enabled" value="on" />
+              )}
+              <button className="button" type="submit">
+                {labelStatus.enabled
+                  ? "Turn off"
+                  : labelStatus.permission
+                    ? "Turn on"
+                    : "Grant permission and turn on"}
+              </button>
+            </form>
+            {labelStatus.enabled && (
+              <form action="/api/settings/privacy" method="post">
+                <input type="hidden" name="setting" value="labels-remove" />
+                <button className="button" type="submit">
+                  Turn off and remove labels
+                </button>
+              </form>
+            )}
+          </>
+        )}
+      </ConsentRow>
+      <ConsentRow
+        title="AI processing in Deep Checks"
+        status={
+          !aiConfigured
+            ? "not configured"
+            : userSettings.analysisEnabled
+              ? "on"
+              : "off"
+        }
+        tone={aiConfigured && userSettings.analysisEnabled ? "low" : "unknown"}
+        detail="When you run a Deep Check, the email's text, links, headers, and attachment names are sent to the AI provider. Never automatic."
+      >
+        <form action="/api/analysis/consent" method="post">
+          {!userSettings.analysisEnabled && (
+            <input type="hidden" name="analysisEnabled" value="on" />
+          )}
+          <input
+            type="hidden"
+            name="dailyAnalysisLimit"
+            value={userSettings.dailyAnalysisLimit}
+          />
+          <button className="button" type="submit" disabled={!aiConfigured}>
+            {userSettings.analysisEnabled ? "Turn off" : "Turn on"}
+          </button>
+        </form>
+      </ConsentRow>
+      <ConsentRow
+        title="Sensitive external scans"
+        status="asked each time"
+        tone="unknown"
+        detail="Private URL scanning (urlscan.io) is offered per Deep Check and is off by default. Attachment upload to a sandbox is unavailable: no sandbox service is active."
+      />
+    </section>
+  );
+}
+
 function SettingsView({
   connection,
   userSettings,
@@ -648,6 +911,7 @@ function SettingsView({
   usage,
   pubsubConfigured,
   monitoringActivity,
+  labelStatus,
 }: Pick<
   Props,
   | "connection"
@@ -656,6 +920,7 @@ function SettingsView({
   | "usage"
   | "pubsubConfigured"
   | "monitoringActivity"
+  | "labelStatus"
 >) {
   const connected = connection?.status === "CONNECTED";
   const reconnect = connection?.status === "RECONNECT_REQUIRED";
@@ -665,6 +930,13 @@ function SettingsView({
         eyebrow="YOUR WORKSPACE"
         title="Connection & settings"
         description="Manage Gmail, uploads, analysis consent, usage, retention, and account data."
+      />
+      <PrivacyConsents
+        connection={connection}
+        userSettings={userSettings}
+        aiConfigured={aiConfigured}
+        pubsubConfigured={pubsubConfigured}
+        labelStatus={labelStatus}
       />
       <div className="settings-grid real-settings-grid">
         <div>
@@ -1211,6 +1483,7 @@ export function RealWorkspaceClient(props: Props) {
               usage={props.usage}
               pubsubConfigured={props.pubsubConfigured}
               monitoringActivity={props.monitoringActivity}
+              labelStatus={props.labelStatus}
             />
           )}
         </main>

@@ -5,7 +5,6 @@ import { runBasic } from "../tier-context";
 import { metadataGmailFor } from "./metadata-client";
 import {
   classifyGmailError,
-  hasModifyScope,
   monitoringHealth,
   notificationDisposition,
   pushTooOld,
@@ -192,8 +191,8 @@ async function processMailboxBasic(
     const analysis = result.emailIds.length
       ? await runBasicBatch(userId, result.emailIds, undefined, options)
       : { completed: 0, failed: 0 };
-    if (hasModifyScope(connection.grantedScopes))
-      await syncPendingLabels(userId);
+    // Labels are applied automatically when the user has opted in.
+    await syncPendingLabels(userId, options);
     await prisma.gmailSyncRun.update({
       where: { id: run.id },
       data: {

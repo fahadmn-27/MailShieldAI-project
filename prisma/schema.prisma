@@ -66,31 +66,31 @@ enum EvidenceSource {
 }
 
 model User {
-  id                 String           @id @default(cuid())
-  name               String?
-  email              String?          @unique
-  emailVerified      DateTime?
-  image              String?
-  accounts           Account[]
-  sessions           Session[]
-  gmailConnection    GmailConnection?
-  emails             StoredEmail[]
-  analysisEnabled    Boolean          @default(false)
+  id                        String                   @id @default(cuid())
+  name                      String?
+  email                     String?                  @unique
+  emailVerified             DateTime?
+  image                     String?
+  accounts                  Account[]
+  sessions                  Session[]
+  gmailConnection           GmailConnection?
+  emails                    StoredEmail[]
+  analysisEnabled           Boolean                  @default(false)
   /// Consent to send indicators (hashes, IPs, URL hashes) to threat-intelligence services.
-  threatIntelLookupsEnabled Boolean     @default(false)
-  dailyAnalysisLimit Int              @default(50)
-  reports            AnalysisReport[]
-  notifications      Notification[]
-  usageRecords       AnalysisUsage[]
-  evaluationRuns     EvaluationRun[]
-  rawMessages        RawMessage[]
-  playbookRuns       PlaybookRun[]
-  riskAssessments    RiskAssessment[]
-  emailContents      EmailContent[]
-  basicAssessments   BasicAssessment[]
-  deepCheckAuthorizations DeepCheckAuthorization[]
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  threatIntelLookupsEnabled Boolean                  @default(false)
+  dailyAnalysisLimit        Int                      @default(50)
+  reports                   AnalysisReport[]
+  notifications             Notification[]
+  usageRecords              AnalysisUsage[]
+  evaluationRuns            EvaluationRun[]
+  rawMessages               RawMessage[]
+  playbookRuns              PlaybookRun[]
+  riskAssessments           RiskAssessment[]
+  emailContents             EmailContent[]
+  basicAssessments          BasicAssessment[]
+  deepCheckAuthorizations   DeepCheckAuthorization[]
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
 }
 
 model Account {
@@ -131,24 +131,24 @@ model VerificationToken {
 }
 
 model GmailConnection {
-  id                    String                @id @default(cuid())
-  userId                String                @unique
-  mailboxEmail          String                @unique
+  id                    String                  @id @default(cuid())
+  userId                String                  @unique
+  mailboxEmail          String                  @unique
   accessTokenEncrypted  String?
   refreshTokenEncrypted String?
   tokenExpiresAt        DateTime?
-  status                GmailConnectionStatus @default(CONNECTED)
+  status                GmailConnectionStatus   @default(CONNECTED)
   historyId             String?
   continuationPageToken String?
   pendingHistoryId      String?
-  pendingMessageIds     Json                  @default("[]")
-  syncInProgress        Boolean               @default(false)
+  pendingMessageIds     Json                    @default("[]")
+  syncInProgress        Boolean                 @default(false)
   syncLockUntil         DateTime?
   lastSyncAt            DateTime?
   lastErrorCode         String?
   lastErrorMessage      String?
-  grantedScopes         String                @default("")
-  monitoringEnabled     Boolean               @default(false)
+  grantedScopes         String                  @default("")
+  monitoringEnabled     Boolean                 @default(false)
   watchExpiresAt        DateTime?
   watchRenewedAt        DateTime?
   lastNotificationAt    DateTime?
@@ -158,12 +158,16 @@ model GmailConnection {
   monitoringError       String?
   mediumLabelId         String?
   highLabelId           String?
+  /// One-time opt-in for applying MailShield labels in Gmail (Phase 6.3).
+  labelsEnabled         Boolean                 @default(false)
+  /// Gmail label IDs of MailShield's own labels, by key (LOW_RISK, ...).
+  mailshieldLabelIds    Json                    @default("{}")
   watchLockUntil        DateTime?
   retryAfter            DateTime?
-  retryCount            Int                   @default(0)
-  connectedAt           DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retryCount            Int                     @default(0)
+  connectedAt           DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   emails                StoredEmail[]
   pushNotifications     GmailPushNotification[]
   syncRuns              GmailSyncRun[]
@@ -201,52 +205,59 @@ model GmailSyncRun {
 }
 
 model StoredEmail {
-  id                String                @id @default(cuid())
-  userId            String
-  gmailConnectionId String?
-  gmailMessageId    String?
-  gmailThreadId     String?
-  source            EmailSource           @default(GMAIL)
-  contentHash       String?
-  uploadFileName    String?
-  uploadedAt        DateTime?
-  sender            String?
-  replyTo           String?
-  recipients        Json
-  subject           String?
-  receivedAt        DateTime?
+  id                       String                   @id @default(cuid())
+  userId                   String
+  gmailConnectionId        String?
+  gmailMessageId           String?
+  gmailThreadId            String?
+  source                   EmailSource              @default(GMAIL)
+  contentHash              String?
+  uploadFileName           String?
+  uploadedAt               DateTime?
+  sender                   String?
+  replyTo                  String?
+  recipients               Json
+  subject                  String?
+  receivedAt               DateTime?
   /// Legacy plain-text body from before Phase 6.1. New rows leave it null:
   /// content is fetched only by a Deep Check and stored encrypted in EmailContent.
-  plainTextBody     String?
+  plainTextBody            String?
   /// Legacy extracted links from before Phase 6.1; empty for new rows.
-  extractedLinks    Json                  @default("[]")
-  selectedHeaders   Json
+  extractedLinks           Json                     @default("[]")
+  selectedHeaders          Json
   /// Full header list for Playbook header analysis. Null for emails imported before capture existed.
-  rawHeaders        Json?
-  processingStatus  EmailProcessingStatus @default(NOT_ANALYZED)
-  contentTruncated  Boolean               @default(false)
-  parseNote         String?
-  gmailLabelStatus  String                @default("NOT_REQUIRED")
-  gmailLabelId      String?
-  gmailLabelError   String?
-  gmailLabelAt      DateTime?
-  gmailLabelRetries Int                   @default(0)
-  gmailLabelLockUntil DateTime?
-  automaticAnalysisRetries Int            @default(0)
-  automaticAnalysisNextAt DateTime?
-  importedAt        DateTime              @default(now())
-  expiresAt         DateTime
-  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  gmailConnection   GmailConnection?      @relation(fields: [gmailConnectionId], references: [id], onDelete: Cascade)
-  attachments       EmailAttachment[]
-  reports           AnalysisReport[]
-  notifications     Notification[]
-  rawMessage        RawMessage?
-  playbookRuns      PlaybookRun[]
-  riskAssessments   RiskAssessment[]
-  content           EmailContent?
-  basicAssessments  BasicAssessment[]
-  deepCheckAuthorizations DeepCheckAuthorization[]
+  rawHeaders               Json?
+  processingStatus         EmailProcessingStatus    @default(NOT_ANALYZED)
+  contentTruncated         Boolean                  @default(false)
+  parseNote                String?
+  gmailLabelStatus         String                   @default("NOT_REQUIRED")
+  gmailLabelId             String?
+  gmailLabelError          String?
+  gmailLabelAt             DateTime?
+  gmailLabelRetries        Int                      @default(0)
+  gmailLabelLockUntil      DateTime?
+  /// MailShield label keys currently applied in Gmail (e.g. HIGH_RISK, DEEP_CHECKED).
+  gmailLabelKeys           Json                     @default("[]")
+  /// What the applied severity label is based on: BASIC or DEEP_CHECK.
+  gmailLabelBasis          String?
+  /// Incremented whenever a newer assessment needs a label update; a sync
+  /// that read an older generation can never mark the email up to date.
+  gmailLabelGeneration     Int                      @default(0)
+  automaticAnalysisRetries Int                      @default(0)
+  automaticAnalysisNextAt  DateTime?
+  importedAt               DateTime                 @default(now())
+  expiresAt                DateTime
+  user                     User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gmailConnection          GmailConnection?         @relation(fields: [gmailConnectionId], references: [id], onDelete: Cascade)
+  attachments              EmailAttachment[]
+  reports                  AnalysisReport[]
+  notifications            Notification[]
+  rawMessage               RawMessage?
+  playbookRuns             PlaybookRun[]
+  riskAssessments          RiskAssessment[]
+  content                  EmailContent?
+  basicAssessments         BasicAssessment[]
+  deepCheckAuthorizations  DeepCheckAuthorization[]
 
   @@unique([gmailConnectionId, gmailMessageId])
   @@unique([userId, contentHash])
@@ -255,17 +266,17 @@ model StoredEmail {
 }
 
 model EmailAttachment {
-  id            String      @id @default(cuid())
-  storedEmailId String
-  fileName      String
-  mimeType      String
-  sizeBytes     Int
+  id                String      @id @default(cuid())
+  storedEmailId     String
+  fileName          String
+  mimeType          String
+  sizeBytes         Int
   /// Digests computed in memory; attachment bytes are never stored.
   sha256            String?
   md5               String?
   /// Gmail attachment ID, used to fetch and hash large attachments on demand.
   gmailAttachmentId String?
-  storedEmail   StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  storedEmail       StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
 
   @@index([storedEmailId])
   @@index([sha256])
@@ -504,50 +515,50 @@ enum PlaybookStageStatus {
 
 /// One persistent, resumable Playbook investigation of one stored email.
 model PlaybookRun {
-  id                String             @id @default(cuid())
-  userId            String
-  storedEmailId     String
-  playbookId        String
-  playbookVersion   String
-  status            PlaybookRunStatus  @default(QUEUED)
+  id                       String             @id @default(cuid())
+  userId                   String
+  storedEmailId            String
+  playbookId               String
+  playbookVersion          String
+  status                   PlaybookRunStatus  @default(QUEUED)
   /// Set to the email ID while the run is active, so each email has at most one active run.
-  activeKey         String?            @unique
-  trigger           String
-  currentOrdinal    Int                @default(1)
-  leaseOwner        String?
-  leaseUntil        DateTime?
-  nextRunAt         DateTime           @default(now())
-  verdict           String?
-  mandatoryGapCount Int                @default(0)
-  optionalGapCount  Int                @default(0)
-  errorCode         String?
+  activeKey                String?            @unique
+  trigger                  String
+  currentOrdinal           Int                @default(1)
+  leaseOwner               String?
+  leaseUntil               DateTime?
+  nextRunAt                DateTime           @default(now())
+  verdict                  String?
+  mandatoryGapCount        Int                @default(0)
+  optionalGapCount         Int                @default(0)
+  errorCode                String?
   /// LOCAL_COLLECTORS (no AI) or AI_AGENT; fixed when the run starts.
-  engine              String             @default("LOCAL_COLLECTORS")
-  agentProvider       String?
-  agentModel          String?
+  engine                   String             @default("LOCAL_COLLECTORS")
+  agentProvider            String?
+  agentModel               String?
   /// unavailable | mock | live: which external tool backend answered.
-  toolMode            String             @default("unavailable")
+  toolMode                 String             @default("unavailable")
   /// True when any tool result came from simulated (mock) data.
-  simulated           Boolean            @default(false)
-  inputTokens         Int                @default(0)
-  outputTokens        Int                @default(0)
-  estimatedCostMicros Int                @default(0)
+  simulated                Boolean            @default(false)
+  inputTokens              Int                @default(0)
+  outputTokens             Int                @default(0)
+  estimatedCostMicros      Int                @default(0)
   /// Consent snapshot taken when the run started; the agent cannot change it.
-  allowThreatIntelLookups Boolean        @default(false)
-  allowUrlSubmission  Boolean            @default(false)
-  allowFileUpload     Boolean            @default(false)
+  allowThreatIntelLookups  Boolean            @default(false)
+  allowUrlSubmission       Boolean            @default(false)
+  allowFileUpload          Boolean            @default(false)
   /// The Deep Check authorization this run reads content under (Phase 6.1).
   /// Unique: one authorization starts at most one investigation.
-  deepCheckAuthorizationId String?       @unique
-  createdAt         DateTime           @default(now())
-  startedAt         DateTime?
-  completedAt       DateTime?
-  updatedAt         DateTime           @updatedAt
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storedEmail       StoredEmail        @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
-  stages            PlaybookStageRun[]
-  events            PlaybookEvent[]
-  evidence          PlaybookEvidence[]
+  deepCheckAuthorizationId String?            @unique
+  createdAt                DateTime           @default(now())
+  startedAt                DateTime?
+  completedAt              DateTime?
+  updatedAt                DateTime           @updatedAt
+  user                     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storedEmail              StoredEmail        @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  stages                   PlaybookStageRun[]
+  events                   PlaybookEvent[]
+  evidence                 PlaybookEvidence[]
 
   @@index([userId, createdAt])
   @@index([storedEmailId, createdAt])

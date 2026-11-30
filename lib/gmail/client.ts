@@ -34,7 +34,14 @@ export async function gmailFor(connection: GmailConnection) {
       })
       .catch(() => {});
   });
-  return google.gmail({ version: "v1", auth: client, ...testRootUrl() });
+  // A bounded request time keeps background locks (labels, sync) valid for
+  // the whole operation.
+  return google.gmail({
+    version: "v1",
+    auth: client,
+    timeout: 30_000,
+    ...testRootUrl(),
+  });
 }
 
 /** Tests only: point Gmail calls at a local fake server. Ignored in production. */

@@ -115,3 +115,38 @@ Emails imported before Phase 6.1 still hold their body in plain text in `StoredE
 - Resuming a failed run works while its authorization is valid (24 hours); after that, start a new Deep Check.
 - Enabling Gmail monitoring no longer requires AI consent, because automatic analysis makes no AI calls.
 - The Risk Engine is `risk-1.2.0`: it adds a `domain` reputation family (cap 0.6) used by Basic Analysis. A flagged domain is never treated as confirmed malicious. Results without domain evidence are unchanged.
+
+## Gmail security labels (Phase 6.3)
+
+Code: `lib/gmail/label-core.ts` (pure mapping and plan) and `lib/gmail/labels.ts` (Gmail calls, locking, statuses).
+
+| Decision                                              | Severity label                                  | Deep Checked |
+| ----------------------------------------------------- | ----------------------------------------------- | ------------ |
+| Basic HIGH_RISK / SUSPICIOUS / LOW_RISK               | High Risk / Suspicious / Low Risk (preliminary) | no           |
+| Basic INCONCLUSIVE                                    | Inconclusive                                    | no           |
+| Deep Check MALICIOUS with qualifying evidence (below) | Malicious                                       | yes          |
+| Deep Check MALICIOUS without qualifying evidence      | High Risk                                       | yes          |
+| Deep Check SUSPICIOUS / INCONCLUSIVE                  | Suspicious / Inconclusive                       | yes          |
+| Deep Check BENIGN or SPAM_BULK                        | Low Risk (never "safe")                         | yes          |
+| User marked "not a threat"                            | none                                            | kept         |
+
+- **Consent and permission:** labels apply only when `GmailConnection.labelsEnabled` is true, the connection has the `gmail.modify` scope, and it is connected. Without consent nothing is labelled (`DISABLED`); without the scope the status is `PERMISSION_REQUIRED`. Google's modify scope also allows reading mail; restricting it to labels is enforced by MailShield's code (`modifyMailShieldLabels` rejects any non-MailShield label ID), not by Google.
+- **No content:** label syncing reads the current label IDs with `format=minimal` and a `labelIds` field mask and calls `messages.modify`. It never requests metadata headers, snippets, bodies, or attachments, and it runs inside the Basic tier, where content readers refuse to run.
+- **Malicious policy (`qualifiesForMaliciousLabel`):** evidence qualifies when it is `CONFIRMED_MALICIOUS` and independently verified, by a live external service (tier `EXTERNAL`) or a reliable local verification mechanism (`VERIFIED`, `LOCAL_ANALYSIS`). The source being local is not a reason to exclude it. It never qualifies when mocked or simulated: the Risk service marks as simulated any evidence flagged simulated, from a `mock.*` source, or from a run that used simulated tools. Header-reported results (`REPORTED`) and heuristic rule matches (`RULE`) never qualify. Today only external reputation results reach `CONFIRMED_MALICIOUS`; local mechanisms currently stop at `SUSPICIOUS`, so the policy is ready for them without changing the engine.
+- **Stale results and concurrency:** every sync recomputes the desired labels from the latest stored Basic Analysis and completed Deep Check inside a per-email lock (5 minutes, longer than the worst-case Gmail work; Gmail requests time out after 30 s). Every writer of a newer assessment bumps `StoredEmail.gmailLabelGeneration` (`LABEL_PENDING_UPDATE`). Immediately before the Gmail write, the sync re-checks the lock, the generation, the connection status, label consent, and the modify scope; if the generation changed it recomputes (up to 3 passes, then leaves the email `PENDING` for the next sync). The `APPLIED` status is written only if the generation is unchanged, so a sync of an older decision can never mark a newer one as applied. A Deep Check always takes precedence, so a late Basic retry cannot downgrade it. The applied keys and basis are stored in `StoredEmail.gmailLabelKeys` and `gmailLabelBasis` and always reflect what was last written to Gmail.
+- **Opt-out and disconnect:** turning labels off, disconnecting, or losing the modify permission stops label syncs at the next check, including the check right before each Gmail write; queued updates (pending, failed, retries, maintenance) then make no Gmail call. The only write that can still complete is a single `messages.modify` request already sent to Google at that moment. Disconnecting also ends label consent (`labelsEnabled = false`) and clears the cached label IDs, so reconnecting asks again. Removal ("Remove MailShield labels") takes the same per-email lock and stops if labels are turned back on.
+- **Idempotency:** the plan adds only missing and removes only outdated MailShield labels; repeating a sync makes no Gmail call. Duplicate notifications and retries converge on the same labels.
+- **Failures:** labels are created on first use (falling back to no colour if Gmail rejects the palette, and re-created if the user deleted them). 401 or `invalid_grant` → `RECONNECT_REQUIRED`; 403 → `PERMISSION_REQUIRED`; a deleted message → `MESSAGE_GONE`; 429, 5xx, and other errors are marked `FAILED` and retried on the next push or maintenance run, up to `LABEL_MAX_RETRIES` attempts; a new assessment resets the count.
+- **Unrelated labels:** user labels and system labels (INBOX, UNREAD, …) are never added or removed. `modifyMailShieldLabels` throws `LABEL_NOT_MAILSHIELD` for any ID outside the plan's allowed set: the six MailShield label IDs and labels named like earlier MailShield versions ("MailShield - Medium Risk", "MailShield - High Risk"), which are removed when replaced.
+
+### Consent enforcement (backend)
+
+Every consent is enforced on the server; the settings page only changes the stored value.
+
+| Consent                    | Stored in                                                          | Enforced in                                                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Automatic Gmail monitoring | `GmailConnection.monitoringEnabled`                                | Pub/Sub push handler, mailbox sync, maintenance (only monitored connections)                                                                           |
+| Sender reputation lookups  | `User.threatIntelLookupsEnabled`                                   | Basic Analysis (read per analysis); Playbook live backend, re-read before every stage (a withdrawal applies from the next stage)                       |
+| Gmail security labels      | `GmailConnection.labelsEnabled` + scope                            | Every label sync, re-checked before each Gmail write; pending-label queue; removal                                                                     |
+| AI processing              | `User.analysisEnabled`                                             | Behavioral AI (`analyze.ts`, Deep Check service); agent engine choice; re-read before every Playbook stage (a withdrawal fails the run, no model call) |
+| Sensitive external scans   | Deep Check authorization (`allowUrlSubmission`, `allowFileUpload`) | Live backend and agent toolbox, per run; ANY.RUN stays inactive                                                                                        |

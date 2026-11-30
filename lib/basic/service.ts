@@ -1,4 +1,5 @@
 import "server-only";
+import { LABEL_PENDING_UPDATE } from "../gmail/label-core";
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
@@ -243,6 +244,16 @@ export async function runBasicAnalysis(
       classification: result.classification,
       assessment: result as unknown as Prisma.InputJsonValue,
     },
+  });
+  // A new assessment for a Gmail message: its MailShield label is updated by
+  // the next label sync (only if the user opted in to labels).
+  await prisma.storedEmail.updateMany({
+    where: {
+      id: email.id,
+      gmailConnectionId: { not: null },
+      gmailMessageId: { not: null },
+    },
+    data: LABEL_PENDING_UPDATE,
   });
   return { id: row.id, result, created: true };
 }
