@@ -1,4 +1,4 @@
-# Risk Engine (`risk-1.3.0`)
+# Risk Engine (`risk-1.4.0`)
 
 The Risk Engine correlates MailShield's three independent analysis engines into one explainable risk assessment. It is deterministic: the same inputs always give the same score, verdict, and explanation. It uses no model calls.
 
@@ -120,3 +120,11 @@ A `domain` family (cap 0.6) holds sender and Reply-To domain reputation, used by
 ## Changes in `risk-1.3.0`
 
 The AI Playbook Agent's stance is taken from a run whose validated verdict was published when its verdict stage completed (`PlaybookRun.verdictAt`, Phase 6.4), even while the post-incident documentation stage is still running or after it failed. Every evidence and verdict stage is complete at that point, and the verdict is the same backend-guarded value the finished run records. Runs that fail before their verdict stage are still `NOT_RUN`. Assessments of finished runs are unchanged.
+
+## Changes in `risk-1.4.0`
+
+**Defect fix (found in Phase 7).** When the same fact was reported by several sources, the higher tier always won, even when the higher-tier result had **no usable answer**. An independent SPF, DKIM, or DMARC verification that returned UNKNOWN (for example after a DNS failure or timeout) therefore replaced the receiving server's reported FAIL. The reported failure was dropped from the score, and a phishing email could fall from SUSPICIOUS to INCONCLUSIVE.
+
+Now a conclusive result (any class other than UNKNOWN or MISSING_CHECK) always beats one with no usable result, whatever their tiers. Among conclusive results the previous rules apply unchanged: a **verified PASS still overrides a reported FAIL**, and the highest tier, then the strongest class, wins.
+
+The defect was found by the Phase 7 development-set evaluation (scripted pipeline with knowledge-free mock tools). It is covered by a regression test and a property-based test ("adding evidence with no usable result never lowers the score or removes a warning") in `tests/phase7-risk.test.ts`; both fail on `risk-1.3.0` and pass on `risk-1.4.0`. Assessments without such conflicting duplicates are unchanged.

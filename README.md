@@ -66,7 +66,7 @@ The email page shows one correlated investigation when the Playbook is enabled (
 
 ## Phase 5: Risk Engine
 
-The Risk Engine (`lib/risk`, version `risk-1.3.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+The Risk Engine (`lib/risk`, version `risk-1.4.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
 
 - **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
 - **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.

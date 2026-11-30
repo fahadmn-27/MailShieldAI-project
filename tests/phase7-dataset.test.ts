@@ -116,3 +116,46 @@ test("data safety: only reserved .example domains, documentation IP ranges, and 
       assert.match(file.sha256, /^[0-9a-f]{64}$/, "hashes only, no file bytes");
   }
 });
+
+test("metric definitions: positive = PHISHING, negative = LEGITIMATE + SPAM_BULK, INCONCLUSIVE is a non-detection, nothing excluded", async () => {
+  const m = await import("../evaluation/phase7/metrics");
+  const e = (label: string, family = "f") =>
+    ({
+      label,
+      family,
+      acceptable:
+        label === "AMBIGUOUS" ? ["SUSPICIOUS", "INCONCLUSIVE"] : undefined,
+      language: "en",
+      techniques: [],
+    }) as never;
+  const rows = [
+    { email: e("PHISHING"), prediction: "PHISHING" as const }, // TP
+    { email: e("PHISHING"), prediction: "SUSPICIOUS" as const }, // TP (warned)
+    { email: e("PHISHING"), prediction: "INCONCLUSIVE" as const }, // FN (abstained)
+    { email: e("LEGITIMATE"), prediction: "SUSPICIOUS" as const }, // FP
+    { email: e("SPAM_BULK"), prediction: "SPAM_BULK" as const }, // TN
+    { email: e("LEGITIMATE"), prediction: "INCONCLUSIVE" as const }, // TN (abstained)
+    { email: e("SUSPICIOUS"), prediction: "LEGITIMATE" as const },
+    { email: e("AMBIGUOUS"), prediction: "INCONCLUSIVE" as const },
+  ];
+  const b = m.binary(rows, m.isPhishing, m.isNegative);
+  assert.deepEqual([b.tp, b.fn, b.fp, b.tn, b.n], [2, 1, 1, 2, 6]);
+  assert.equal(b.recall, 0.6667);
+  assert.equal(b.precision, 0.6667);
+  assert.equal(b.falsePositiveRate, 0.3333);
+  assert.equal(b.abstainedOnPositives, 1);
+  const s = m.secondary(rows);
+  assert.equal(s.suspiciousWarningRate, 0);
+  assert.equal(s.ambiguousAcceptableRate, 1);
+  const c = m.confusion(rows);
+  assert.equal(
+    Object.values(c).reduce(
+      (t, row) => t + Object.values(row).reduce((a, n) => a + n, 0),
+      0,
+    ),
+    rows.length,
+    "every case is in the confusion matrix",
+  );
+  const ci = m.wilson(95, 100)!;
+  assert(ci.low < 0.95 && ci.high > 0.95 && ci.high <= 1);
+});

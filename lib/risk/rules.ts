@@ -5,7 +5,7 @@
  * any of them change.
  */
 
-export const RISK_ENGINE_VERSION = "risk-1.3.0";
+export const RISK_ENGINE_VERSION = "risk-1.4.0";
 
 /**
  * The score ranks how severe the risk is from the evidence found. It is not a
