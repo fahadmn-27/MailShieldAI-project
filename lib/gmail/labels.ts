@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "../db";
-import { gmailFor } from "./client";
+import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
+import { metadataGmailFor } from "./metadata-client";
 import {
   desiredLabel,
   hasModifyScope,
@@ -14,21 +15,17 @@ export async function ensureLabels(connectionId: string) {
   });
   if (!hasModifyScope(connection.grantedScopes))
     throw new Error("LABEL_PERMISSION_REQUIRED");
-  const gmail = await gmailFor(connection);
+  const gmail = await metadataGmailFor(connection);
   const { mediumLabelId, highLabelId } = await resolveMailShieldLabels(
-    async () =>
-      (await gmail.users.labels.list({ userId: "me" })).data.labels || [],
+    () => gmail.listLabels(),
     async (name) => {
-      const created = await gmail.users.labels.create({
-        userId: "me",
-        requestBody: {
-          name,
-          labelListVisibility: "labelShow",
-          messageListVisibility: "show",
-        },
+      const created = await gmail.createLabel({
+        name,
+        labelListVisibility: "labelShow",
+        messageListVisibility: "show",
       });
-      if (!created.data.id) throw new Error("LABEL_CREATE_FAILED");
-      return created.data.id;
+      if (!created.id) throw new Error("LABEL_CREATE_FAILED");
+      return created.id;
     },
   );
   await prisma.gmailConnection.update({
@@ -67,6 +64,7 @@ async function syncEmailLabelLocked(userId: string, emailId: string) {
       gmailConnectionId: { not: null },
       gmailMessageId: { not: null },
     },
+    omit: CONTENT_COLUMNS_OMIT,
     include: {
       reports: {
         orderBy: { version: "desc" },
@@ -103,23 +101,12 @@ async function syncEmailLabelLocked(userId: string, emailId: string) {
         : desired === "HIGH"
           ? highLabelId
           : null;
-    const current = await gmail.users.messages.get({
-      userId: "me",
-      id: email.gmailMessageId,
-      format: "minimal",
-    });
-    const changes = labelChanges(
-      current.data.labelIds || [],
+    const current = await gmail.labelIdsOf(email.gmailMessageId);
+    const changes = labelChanges(current, mediumLabelId, highLabelId, labelId);
+    await gmail.modifyMailShieldLabels(email.gmailMessageId, changes, [
       mediumLabelId,
       highLabelId,
-      labelId,
-    );
-    if (changes.addLabelIds.length || changes.removeLabelIds.length)
-      await gmail.users.messages.modify({
-        userId: "me",
-        id: email.gmailMessageId,
-        requestBody: changes,
-      });
+    ]);
     const now = new Date();
     await prisma.storedEmail.update({
       where: { id: email.id },

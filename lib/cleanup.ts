@@ -6,6 +6,8 @@ export async function cleanupExpiredEmails(now = new Date()) {
   const raw = await prisma.rawMessage.deleteMany({
     where: { expiresAt: { lte: now } },
   });
+  // Encrypted Deep Check content never outlives its own timestamp either.
+  await prisma.emailContent.deleteMany({ where: { expiresAt: { lte: now } } });
   const emails = await prisma.storedEmail.deleteMany({
     where: { expiresAt: { lte: now } },
   });

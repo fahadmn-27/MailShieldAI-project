@@ -5,7 +5,7 @@
  * any of them change.
  */
 
-export const RISK_ENGINE_VERSION = "risk-1.1.0";
+export const RISK_ENGINE_VERSION = "risk-1.2.0";
 
 /**
  * The score ranks how severe the risk is from the evidence found. It is not a
@@ -26,7 +26,13 @@ export const CONFIDENCE_MAX = 0.95;
 export const SHARED_EVIDENCE_CREDIT = 0.5;
 
 export type Family =
-  "identity" | "content" | "authentication" | "url" | "ip" | "attachment";
+  | "identity"
+  | "content"
+  | "authentication"
+  | "url"
+  | "ip"
+  | "domain"
+  | "attachment";
 
 /** Higher tier wins when the same fact is reported by several sources. */
 export type Tier =
@@ -46,6 +52,8 @@ export const FAMILY_CAPS: Record<Family, number> = {
   authentication: 0.6,
   url: 0.8,
   ip: 0.5,
+  /** Sender and Reply-To domain reputation (risk-1.2.0). Never confirmed. */
+  domain: 0.6,
   attachment: 0.85,
 };
 
@@ -72,6 +80,8 @@ export const WEIGHTS = {
   "url:reputation_suspicious": 0.45,
   "ip:reputation_malicious": 0.5,
   "ip:reputation_suspicious": 0.35,
+  "domain:reputation_malicious": 0.55,
+  "domain:reputation_suspicious": 0.35,
   "attachment:double_extension": 0.55,
   "attachment:executable_name": 0.5,
   "attachment:unusual_extension": 0.2,

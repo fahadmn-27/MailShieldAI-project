@@ -1,9 +1,12 @@
 import "server-only";
+import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
-import { normalizeStoredLinks } from "../analysis/types";
 import { loadRawMessage } from "../raw-message";
+import { storableOutput } from "./storable";
+import { readEmailContentForDeepCheck, hostHashesFor } from "../email-content";
+import { validAuthorization, withDeepCheck } from "../deep-check/authorization";
 import { captureHeaders, type CapturedHeaders } from "../headers-core";
 import {
   PHISHING_PLAYBOOK,
@@ -164,21 +167,26 @@ async function chooseEngine(userId: string): Promise<EngineChoice> {
 export async function startPlaybookRun(
   userId: string,
   storedEmailId: string,
-  trigger: "USER" | "AUTOMATIC" = "USER",
+  trigger: "USER" = "USER",
   /** Tests only: fix the engine instead of reading configuration. */
   engineOverride?: EngineChoice,
   /**
-   * Explicit, per-run consent for sending more than an indicator to a third
-   * party. Both default to false; indicator lookups follow the user's
-   * threat-intelligence setting.
+   * The user's Deep Check authorization for this email (Phase 6.1). A run
+   * never starts without one. Its per-check consent for sending more than an
+   * indicator to a third party becomes the run's consent snapshot.
    */
-  submission: { allowUrlSubmission?: boolean; allowFileUpload?: boolean } = {},
+  submission: { authorizationId?: string | null } = {},
 ) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
     select: { id: true },
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
+  const authorization = await validAuthorization(submission.authorizationId, {
+    userId,
+    emailId: storedEmailId,
+  });
+  if (!authorization) throw new Error("DEEP_CHECK_AUTHORIZATION_REQUIRED");
   const choice = engineOverride ?? (await chooseEngine(userId));
   const consentUser = await prisma.user.findUnique({
     where: { id: userId },
@@ -186,8 +194,8 @@ export async function startPlaybookRun(
   });
   const consent = {
     allowThreatIntelLookups: Boolean(consentUser?.threatIntelLookupsEnabled),
-    allowUrlSubmission: submission.allowUrlSubmission === true,
-    allowFileUpload: submission.allowFileUpload === true,
+    allowUrlSubmission: authorization.allowUrlSubmission,
+    allowFileUpload: authorization.allowFileUpload,
   };
   try {
     return await prisma.$transaction(async (tx) => {
@@ -216,6 +224,7 @@ export async function startPlaybookRun(
           agentModel: choice.agentModel,
           toolMode: choice.toolMode,
           ...consent,
+          deepCheckAuthorizationId: authorization.id,
           stages: {
             create: PLAYBOOK.stages.map((stage) => ({
               stageId: stage.id,
@@ -240,6 +249,7 @@ export async function startPlaybookRun(
           agentModel: choice.agentModel,
           toolMode: choice.toolMode,
           consent,
+          deepCheckAuthorizationId: authorization.id,
         },
       );
       return { run, created: true };
@@ -293,9 +303,15 @@ async function buildContext(run: {
       userId: run.userId,
       expiresAt: { gt: new Date() },
     },
+    omit: CONTENT_COLUMNS_OMIT,
     include: { attachments: true },
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
+  // Content is read only inside this run's Deep Check (checked again here).
+  const content = await readEmailContentForDeepCheck(
+    run.userId,
+    run.storedEmailId,
+  );
   const done = await prisma.playbookStageRun.findMany({
     where: {
       runId: run.id,
@@ -387,8 +403,10 @@ async function buildContext(run: {
       recipients: email.recipients,
       subject: email.subject,
       receivedAt: email.receivedAt,
-      plainTextBody: email.plainTextBody,
-      links: normalizeStoredLinks(email.extractedLinks),
+      plainTextBody:
+        content?.plainTextBody ??
+        "[Email content is not available: it was not fetched for this Deep Check.]",
+      links: content?.extractedLinks ?? [],
       attachments: email.attachments.map((item) => ({
         fileName: item.fileName,
         mimeType: item.mimeType,
@@ -473,16 +491,21 @@ async function findSimilarMessages(
       }),
       "attachment_hash",
     );
-  for (const host of keys.urlHosts.slice(0, 10)) {
-    const rows = await prisma.$queryRaw<
-      { id: string; subject: string | null }[]
-    >`
-      SELECT "id", "subject" FROM "StoredEmail"
-      WHERE "userId" = ${userId} AND "id" <> ${excludeId} AND "expiresAt" > ${now}
-        AND "extractedLinks"::text ILIKE ${`%${host.replace(/[\\%_]/g, "\\$&")}%`}
-      LIMIT 20`;
-    add(rows, `url_host:${host}`);
-  }
+  // Link hosts are compared as keyed hashes; no other email's content is read.
+  const hosts = keys.urlHosts.slice(0, 10);
+  const hashes = hostHashesFor(userId, hosts);
+  for (const [index, host] of hosts.entries())
+    add(
+      await prisma.storedEmail.findMany({
+        where: {
+          ...base,
+          content: { linkHostHashes: { has: hashes[index] } },
+        },
+        select: { id: true, subject: true },
+        take: 20,
+      }),
+      `url_host:${host}`,
+    );
   return [...matches.values()].slice(0, 25);
 }
 
@@ -501,6 +524,31 @@ export async function advancePlaybookRun(
   runId: string,
   options: { executors?: Record<string, StageExecutor>; now?: () => Date } = {},
 ): Promise<AdvanceResult> {
+  // Every stage runs inside the run's Deep Check authorization, including
+  // stages resumed later by the maintenance worker. A run whose authorization
+  // is missing, expired, or revoked stops instead of reading content.
+  const owner = await prisma.playbookRun.findUnique({
+    where: { id: runId },
+    select: {
+      userId: true,
+      storedEmailId: true,
+      deepCheckAuthorizationId: true,
+    },
+  });
+  if (!owner) return { state: "NOT_DUE" };
+  const expected = { userId: owner.userId, emailId: owner.storedEmailId };
+  if (!(await validAuthorization(owner.deepCheckAuthorizationId, expected)))
+    return advanceLocked(runId, options, "DEEP_CHECK_AUTHORIZATION_REQUIRED");
+  return withDeepCheck(owner.deepCheckAuthorizationId, expected, () =>
+    advanceLocked(runId, options, null),
+  );
+}
+
+async function advanceLocked(
+  runId: string,
+  options: { executors?: Record<string, StageExecutor>; now?: () => Date },
+  blocked: string | null,
+): Promise<AdvanceResult> {
   const clock = options.now ?? (() => new Date());
   const workerId = randomUUID();
   if (!(await acquireLease(runId, workerId, clock())))
@@ -510,6 +558,7 @@ export async function advancePlaybookRun(
       where: { id: runId },
       include: { stages: { orderBy: { ordinal: "asc" } } },
     });
+    if (blocked) return await failRun(run.id, workerId, blocked, clock());
 
     let next;
     try {
@@ -666,7 +715,9 @@ export async function advancePlaybookRun(
           nextAttemptAt: null,
           actions: boundJson(evaluation.actions) as Prisma.InputJsonValue,
           gaps: evaluation.gaps as unknown as Prisma.InputJsonValue,
-          output: boundJson(result.output) as Prisma.InputJsonValue,
+          output: boundJson(
+            storableOutput(result.output),
+          ) as Prisma.InputJsonValue,
         },
       });
       for (const action of evaluation.actions)

@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { loadServerModules, skipReason, uniqueId } from "./helpers";
+import {
+  asDeepCheck,
+  loadServerModules,
+  skipReason,
+  uniqueId,
+} from "./helpers";
 
 test(
   "encrypted raw EML storage enforces ownership, integrity, retention, and cascade",
@@ -43,15 +48,36 @@ test(
           email.rawHeaders.headers.length > 5,
       );
 
-      const own = await loadRawMessage(u1, email.id);
+      // Phase 6.1: the body is stored only encrypted, never as plain text.
+      const stored = await prisma.storedEmail.findUnique({
+        where: { id: email.id },
+        include: { content: true },
+      });
+      assert.equal(stored.plainTextBody, null);
+      assert(stored.content, "encrypted content stored");
+      assert(
+        !Buffer.from(stored.content.ciphertext).includes(
+          Buffer.from("URGENT account verification"),
+        ),
+      );
+
+      // Raw bytes are readable only inside a Deep Check of this email.
+      await assert.rejects(
+        () => loadRawMessage(u1, email.id),
+        /TIER_VIOLATION/,
+      );
+      const own = await asDeepCheck(u1, email.id, () =>
+        loadRawMessage(u1, email.id),
+      );
       assert(
         own.available && own.bytes.equals(bytes),
         "owner reads exact bytes",
       );
-      assert.deepEqual(await loadRawMessage(u2, email.id), {
-        available: false,
-        reason: "EMAIL_NOT_FOUND_OR_EXPIRED",
-      });
+      await assert.rejects(
+        () => asDeepCheck(u2, email.id, () => loadRawMessage(u2, email.id)),
+        /EMAIL_NOT_FOUND/,
+        "another user cannot authorize a Deep Check of this email",
+      );
 
       // Ciphertext copied onto another user's email fails authentication.
       const foreign = await prisma.storedEmail.create({
@@ -76,7 +102,14 @@ test(
           expiresAt: row.expiresAt,
         },
       });
-      assert.equal((await loadRawMessage(u2, foreign.id)).available, false);
+      assert.equal(
+        (
+          await asDeepCheck(u2, foreign.id, () =>
+            loadRawMessage(u2, foreign.id),
+          )
+        ).available,
+        false,
+      );
 
       await assert.rejects(
         () => storeEmlUpload(u1, new File([bytes], "again.eml")),
@@ -92,9 +125,9 @@ test(
         where: { storedEmailId: email.id },
         data: { expiresAt: past },
       });
-      assert.equal(
-        (await loadRawMessage(u1, email.id)).available,
-        false,
+      await assert.rejects(
+        () => asDeepCheck(u1, email.id, () => loadRawMessage(u1, email.id)),
+        /EMAIL_NOT_FOUND/,
         "expired is unreadable before cleanup",
       );
       const cleaned = await cleanupExpiredEmails();

@@ -127,6 +127,9 @@ async function vtObject(path: string, context: ServiceContext) {
 
 export const vtUrlReport = (url: string, context: ServiceContext) =>
   vtObject(`/urls/${vtUrlId(url)}`, context);
+/** Domain report: only the domain name is sent, never an address or URL. */
+export const vtDomainReport = (domain: string, context: ServiceContext) =>
+  vtObject(`/domains/${encodeURIComponent(domain.toLowerCase())}`, context);
 export const vtFileReport = (sha256: string, context: ServiceContext) =>
   vtObject(`/files/${sha256.toLowerCase()}`, context);
 

@@ -2,7 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "./db";
 import { requireEnv } from "./server-env";
-import { gmailFor } from "./gmail/client";
+import { fetchRawMessage } from "./gmail/content-client";
+import { assertDeepCheck } from "./tier-context";
 import { decodeBase64UrlBytes } from "./gmail/parser";
 import {
   GMAIL_RAW_SIZE_LIMIT,
@@ -37,11 +38,13 @@ export type RawMessageResult =
  * Ownership and retention are re-checked on every call, so an expired or
  * foreign message is unavailable even before physical cleanup runs.
  * An unavailable message is reported as such and is never evidence of safety.
+ * Only inside a Deep Check of this email (Phase 6.1).
  */
 export async function loadRawMessage(
   userId: string,
   storedEmailId: string,
 ): Promise<RawMessageResult> {
+  assertDeepCheck(userId, storedEmailId, "loadRawMessage");
   const now = new Date();
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: now } },
@@ -84,13 +87,11 @@ export async function loadRawMessage(
   if (!email.gmailMessageId)
     return { available: false, reason: "GMAIL_ID_MISSING" };
   try {
-    const gmail = await gmailFor(connection);
-    const response = await gmail.users.messages.get({
-      userId: "me",
-      id: email.gmailMessageId,
-      format: "raw",
+    const raw = await fetchRawMessage(connection, {
+      userId,
+      emailId: storedEmailId,
+      gmailMessageId: email.gmailMessageId,
     });
-    const raw = response.data.raw;
     if (!raw) return { available: false, reason: "GMAIL_RAW_EMPTY" };
     const bytes = decodeBase64UrlBytes(raw);
     if (bytes.length > GMAIL_RAW_SIZE_LIMIT)

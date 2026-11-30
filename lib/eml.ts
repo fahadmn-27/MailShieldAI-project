@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { expiresAt } from "./gmail/sync";
 import { parseEml, EML_FILE_SIZE_LIMIT } from "./eml-core";
 import { encryptRawUpload } from "./raw-message";
+import { storeUploadedEmailContent } from "./email-content";
 export { parseEml, EML_FILE_SIZE_LIMIT } from "./eml-core";
 
 export async function storeEmlUpload(userId: string, file: File) {
@@ -20,7 +21,7 @@ export async function storeEmlUpload(userId: string, file: File) {
   // until the email's retention timestamp. It is needed for independent
   // DKIM/SPF/DMARC verification in the Playbook header-analysis stage.
   const raw = encryptRawUpload(bytes, userId);
-  return prisma.storedEmail.create({
+  const stored = await prisma.storedEmail.create({
     data: {
       userId,
       source: "EML_UPLOAD",
@@ -32,8 +33,8 @@ export async function storeEmlUpload(userId: string, file: File) {
       recipients: parsed.recipients as Prisma.InputJsonValue,
       subject: parsed.subject,
       receivedAt: parsed.receivedAt,
-      plainTextBody: parsed.plainTextBody,
-      extractedLinks: parsed.extractedLinks as Prisma.InputJsonValue,
+      // The body is stored only encrypted (EmailContent), never as plain text.
+      plainTextBody: null,
       selectedHeaders: parsed.selectedHeaders as Prisma.InputJsonValue,
       rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
       contentTruncated: parsed.contentTruncated,
@@ -53,4 +54,14 @@ export async function storeEmlUpload(userId: string, file: File) {
       },
     },
   });
+  await storeUploadedEmailContent(
+    userId,
+    stored.id,
+    {
+      plainTextBody: parsed.plainTextBody,
+      extractedLinks: parsed.extractedLinks,
+    },
+    retention,
+  );
+  return stored;
 }

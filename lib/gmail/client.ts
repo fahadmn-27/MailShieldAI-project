@@ -34,7 +34,17 @@ export async function gmailFor(connection: GmailConnection) {
       })
       .catch(() => {});
   });
-  return google.gmail({ version: "v1", auth: client });
+  return google.gmail({ version: "v1", auth: client, ...testRootUrl() });
+}
+
+/** Tests only: point Gmail calls at a local fake server. Ignored in production. */
+function testRootUrl() {
+  const url = process.env.GMAIL_API_TEST_ROOT_URL;
+  return process.env.NODE_ENV !== "production" &&
+    url &&
+    /^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)
+    ? { rootUrl: url }
+    : {};
 }
 export async function revokeConnectionToken(connection: GmailConnection) {
   try {

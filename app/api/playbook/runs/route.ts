@@ -5,6 +5,7 @@ import {
   startPlaybookRun,
 } from "@/lib/playbook/orchestrator";
 import { presentRun } from "@/lib/investigation/view";
+import { createDeepCheckAuthorization } from "@/lib/deep-check/authorization";
 import { playbookError, playbookUser } from "@/lib/playbook/http";
 
 export const runtime = "nodejs";
@@ -21,16 +22,18 @@ export async function POST(request: Request) {
     } | null;
     const emailId = typeof body?.emailId === "string" ? body.emailId : "";
     if (!/^[a-z0-9]{10,40}$/i.test(emailId)) throw new Error("INVALID_REQUEST");
-    // Submitting full URLs or uploading files needs explicit consent per run.
+    // Starting an investigation is a Deep Check of this one email. Submitting
+    // full URLs or uploading files needs explicit consent for this check.
+    const authorization = await createDeepCheckAuthorization(userId, emailId, {
+      allowUrlSubmission: body?.allowUrlSubmission === true,
+      allowFileUpload: body?.allowFileUpload === true,
+    });
     const { run, created } = await startPlaybookRun(
       userId,
       emailId,
       "USER",
       undefined,
-      {
-        allowUrlSubmission: body?.allowUrlSubmission === true,
-        allowFileUpload: body?.allowFileUpload === true,
-      },
+      { authorizationId: authorization.id },
     );
     // Progress continues after the response; the maintenance worker resumes anything left over.
     after(async () => {

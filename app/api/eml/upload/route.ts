@@ -1,5 +1,5 @@
 import { storeEmlUpload } from "@/lib/eml";
-import { scheduleAutomaticAnalysis } from "@/lib/analysis/automatic";
+import { scheduleBasicAnalysis } from "@/lib/analysis/automatic";
 import {
   home,
   operationError,
@@ -14,8 +14,8 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get("eml");
     if (!(file instanceof File)) throw new Error("INVALID_EML_FILE");
-    await storeEmlUpload(user.id, file);
-    scheduleAutomaticAnalysis(user.id);
+    const stored = await storeEmlUpload(user.id, file);
+    scheduleBasicAnalysis(user.id, [stored.id]);
     return home(request, "eml-uploaded");
   } catch (error) {
     return operationError(request, error);

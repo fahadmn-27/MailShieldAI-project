@@ -1,4 +1,5 @@
 import "server-only";
+import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { assertOwner } from "../authorization";
@@ -11,15 +12,15 @@ import {
 import { createAnalysisProvider, type AnalysisProvider } from "./provider";
 import { analysisProviderConfigured } from "./provider-config";
 import {
-  ANALYSIS_BATCH_LIMIT,
   ANALYSIS_BODY_LIMIT,
   CHECK_VERSION,
   PROMPT_VERSION,
   SCORING_VERSION,
-  normalizeStoredLinks,
   type AnalysisEmail,
 } from "./types";
 import { analysisPolicyError } from "./policy";
+import { assertDeepCheck } from "../tier-context";
+import { readEmailContentForDeepCheck } from "../email-content";
 
 function startOfUtcDay(now = new Date()) {
   return new Date(
@@ -44,6 +45,9 @@ export async function analyzeStoredEmail(
   emailId: string,
   options: { reanalyze?: boolean; provider?: AnalysisProvider } = {},
 ) {
+  // The Behavioral AI sends email content to an AI provider, so it runs only
+  // inside a user-initiated Deep Check of this email (Phase 6.1).
+  assertDeepCheck(userId, emailId, "behavioralAnalysis");
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { analysisEnabled: true, dailyAnalysisLimit: true },
@@ -61,6 +65,7 @@ export async function analyzeStoredEmail(
 
   const email = await prisma.storedEmail.findFirst({
     where: { id: emailId, userId, expiresAt: { gt: new Date() } },
+    omit: CONTENT_COLUMNS_OMIT,
     include: {
       attachments: true,
       reports: { orderBy: { version: "desc" }, take: 1 },
@@ -94,13 +99,15 @@ export async function analyzeStoredEmail(
   if (!acquired.count) throw new Error("ANALYSIS_ALREADY_RUNNING");
 
   try {
-    const bodyTruncated = email.plainTextBody.length > ANALYSIS_BODY_LIMIT;
+    const content = await readEmailContentForDeepCheck(userId, email.id);
+    if (!content) throw new Error("EMAIL_CONTENT_UNAVAILABLE");
+    const bodyTruncated = content.plainTextBody.length > ANALYSIS_BODY_LIMIT;
     const normalized: AnalysisEmail = {
       sender: email.sender,
       replyTo: email.replyTo,
       subject: email.subject,
-      body: email.plainTextBody.slice(0, ANALYSIS_BODY_LIMIT),
-      links: normalizeStoredLinks(email.extractedLinks),
+      body: content.plainTextBody.slice(0, ANALYSIS_BODY_LIMIT),
+      links: content.extractedLinks,
       attachments: email.attachments.map((item) => ({
         fileName: item.fileName,
         mimeType: item.mimeType,
@@ -227,65 +234,4 @@ export async function analyzeStoredEmail(
     });
     throw error;
   }
-}
-
-export async function analyzeUnprocessedBatch(
-  userId: string,
-  provider?: AnalysisProvider,
-) {
-  const [user, used] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { analysisEnabled: true, dailyAnalysisLimit: true },
-    }),
-    dailyUsage(userId),
-  ]);
-  if (!user) throw new Error("AUTH_REQUIRED");
-  const usedToday = used._sum.analyzedMessages || 0;
-  const policyError = analysisPolicyError({
-    consentEnabled: user.analysisEnabled,
-    providerConfigured: Boolean(provider) || analysisProviderConfigured(),
-    usedToday,
-    dailyLimit: user.dailyAnalysisLimit,
-  });
-  if (policyError) throw new Error(policyError);
-  const remainingToday = user.dailyAnalysisLimit - usedToday;
-  const messages = await prisma.storedEmail.findMany({
-    where: {
-      userId,
-      expiresAt: { gt: new Date() },
-      processingStatus: { in: ["NOT_ANALYZED", "FAILED", "PARSE_PARTIAL"] },
-      automaticAnalysisRetries: { lt: 4 },
-      OR: [
-        { automaticAnalysisNextAt: null },
-        { automaticAnalysisNextAt: { lte: new Date() } },
-      ],
-    },
-    select: { id: true },
-    orderBy: { importedAt: "asc" },
-    take: Math.min(ANALYSIS_BATCH_LIMIT, remainingToday),
-  });
-  if (!messages.length) return { completed: 0, failed: 0 };
-  await prisma.storedEmail.updateMany({
-    where: { id: { in: messages.map((item) => item.id) }, userId },
-    data: { processingStatus: "QUEUED" },
-  });
-  let completed = 0;
-  let failed = 0;
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < messages.length) {
-      const message = messages[cursor++];
-      try {
-        await analyzeStoredEmail(userId, message.id, { provider });
-        completed++;
-      } catch {
-        failed++;
-      }
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(3, messages.length) }, () => worker()),
-  );
-  return { completed, failed };
 }

@@ -34,6 +34,10 @@ export function operationError(request: Request, error: unknown) {
     "INVALID_EML_FILE",
     "EML_TOO_LARGE",
     "DUPLICATE_EML",
+    "EMAIL_CONTENT_UNAVAILABLE",
+    "DEEP_CHECK_AUTHORIZATION_REQUIRED",
+    "PLAYBOOK_ACTIVE_LIMIT_REACHED",
+    "PLAYBOOK_DAILY_LIMIT_REACHED",
   ]);
   return home(
     request,

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadServerModules, skipReason, uniqueId } from "./helpers";
+import {
+  loadServerModules,
+  skipReason,
+  uniqueId,
+  startAuthorizedRun,
+} from "./helpers";
 import { PHISHING_PLAYBOOK } from "../../lib/playbook/definition";
 import { createAgentExecutors } from "../../lib/playbook/agent/executor";
 import { ScriptedAnalystProvider } from "../../lib/playbook/agent/providers/scripted";
@@ -150,18 +155,13 @@ test(
       );
 
       // A finished Playbook run triggers a new assessment automatically.
-      const { run } = await m.orchestrator.startPlaybookRun(
-        userId,
-        email.id,
-        "USER",
-        {
-          engine: "AI_AGENT",
-          agentProvider: "scripted",
-          agentModel: "reference-policy-1",
-          toolMode: "mock",
-          reason: "TEST",
-        },
-      );
+      const { run } = await startAuthorizedRun(m, userId, email.id, "USER", {
+        engine: "AI_AGENT",
+        agentProvider: "scripted",
+        agentModel: "reference-policy-1",
+        toolMode: "mock",
+        reason: "TEST",
+      });
       await m.orchestrator.drivePlaybookRun(run.id, Date.now() + 600_000, {
         executors: createAgentExecutors(
           PHISHING_PLAYBOOK.stages,

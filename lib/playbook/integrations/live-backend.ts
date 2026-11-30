@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type {
   AuthInput,
   AuthVerification,
+  DomainReputation,
   ExternalResult,
   ExternalToolBackend,
   FileReputation,
@@ -27,6 +28,7 @@ import {
   submitAnyRunFile,
   urlscanSubmitAndWait,
   urlscanVerdict,
+  vtDomainReport,
   vtFileReport,
   vtUrlReport,
   vtVerdict,
@@ -212,6 +214,37 @@ export function createLiveBackend(options: {
       } catch {
         return gap("dns", "ERROR", "SERVICE_UNAVAILABLE");
       }
+    },
+
+    async lookupDomain(
+      domain: string,
+    ): Promise<ExternalResult<DomainReputation>> {
+      const result = await guarded(
+        "virustotal",
+        config.virustotal,
+        hashKey(`domain:${domain.toLowerCase()}`),
+        config.cacheTtlMs.domain,
+        "lookups",
+        () => vtDomainReport(domain, context(config.virustotal)),
+      );
+      if (result.status === "NOT_FOUND")
+        return {
+          status: "OK",
+          source: "virustotal",
+          simulated: false,
+          data: { verdict: "UNKNOWN", detections: null },
+        };
+      if (result.status !== "OK" || !result.data)
+        return failure("virustotal", result);
+      return {
+        status: "OK",
+        source: "virustotal",
+        simulated: false,
+        data: {
+          verdict: vtVerdict(result.data, config.thresholds.vtMalicious),
+          detections: result.data.malicious,
+        },
+      };
     },
 
     async lookupIp(ip: string): Promise<ExternalResult<IpReputation>> {

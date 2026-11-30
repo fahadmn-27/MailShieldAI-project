@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/db";
-import { scheduleAutomaticAnalysis } from "@/lib/analysis/automatic";
 import {
   home,
   operationError,
@@ -21,7 +20,6 @@ export async function POST(request: Request) {
       where: { id: user.id },
       data: { analysisEnabled: enabled, dailyAnalysisLimit },
     });
-    if (enabled) scheduleAutomaticAnalysis(user.id);
     return home(request, enabled ? "analysis-enabled" : "analysis-disabled");
   } catch (error) {
     return operationError(request, error);

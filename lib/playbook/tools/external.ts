@@ -64,6 +64,10 @@ export type UrlReputation = {
   sources?: Record<string, string>;
   submitted?: boolean;
 };
+export type DomainReputation = {
+  verdict: ReputationVerdict;
+  detections: number | null;
+};
 export type FileReputation = {
   verdict: ReputationVerdict;
   detections: number | null;
@@ -99,6 +103,8 @@ export interface ExternalToolBackend {
     input: AuthInput,
   ): Promise<ExternalResult<AuthVerification>>;
   lookupIp(ip: string): Promise<ExternalResult<IpReputation>>;
+  /** Sender-domain reputation for Basic Analysis (domain name only). */
+  lookupDomain?(domain: string): Promise<ExternalResult<DomainReputation>>;
   checkUrl(
     url: string,
     options?: { allowSubmission?: boolean },

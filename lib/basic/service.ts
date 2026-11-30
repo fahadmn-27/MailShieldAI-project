@@ -1,0 +1,280 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { Prisma } from "../generated/prisma/client";
+import { prisma } from "../db";
+import { addressDomain } from "../playbook/header-core";
+import { integrationConfig } from "../playbook/integrations/config";
+import { dbCache, dbRateLimiter } from "../playbook/integrations/infra-db";
+import { createLiveBackend } from "../playbook/integrations/live-backend";
+import {
+  dohResolver,
+  systemResolver,
+  verifySpfOnly,
+} from "../playbook/integrations/email-auth";
+import type { CapturedHeaders } from "../headers-core";
+import { parseReceivedChain } from "../playbook/header-core";
+import {
+  analyzeMetadata,
+  connectingIp,
+  senderDomains,
+  type BasicInput,
+} from "./engine";
+
+/*
+ * Basic Analysis service: automatic and metadata-only.
+ * It selects only metadata columns from the database, sends only an IP
+ * address or a domain name to outside services (and only with the user's
+ * lookup consent), and never calls an AI provider.
+ */
+
+export type BasicLookupBackend = {
+  lookupIp(ip: string): Promise<{
+    status: string;
+    reason?: string;
+    source: string;
+    data?: { verdict: string };
+  }>;
+  lookupDomain(domain: string): Promise<{
+    status: string;
+    reason?: string;
+    source: string;
+    data?: { verdict: string };
+  }>;
+  verifySpf(input: {
+    clientIp: string;
+    mailFrom: string;
+    helo: string | null;
+  }): Promise<string>;
+};
+
+export function liveBasicBackend(
+  userId: string,
+  lookupsAllowed: boolean,
+): BasicLookupBackend {
+  const config = integrationConfig();
+  const live = createLiveBackend({
+    config,
+    cache: dbCache,
+    limiter: dbRateLimiter,
+    userId,
+    // Basic Analysis never submits URLs or uploads files.
+    consent: {
+      lookups: lookupsAllowed,
+      urlSubmission: false,
+      fileUpload: false,
+    },
+  });
+  const resolver =
+    config.emailAuth.resolver === "doh"
+      ? dohResolver(config.emailAuth.dohUrl)
+      : systemResolver;
+  return {
+    lookupIp: (ip) => live.lookupIp(ip),
+    lookupDomain: (domain) => live.lookupDomain!(domain),
+    verifySpf: (input) => verifySpfOnly(input, resolver),
+  };
+}
+
+/** Columns Basic Analysis may read. Body, links, and content are not selected. */
+export const BASIC_EMAIL_SELECT = {
+  id: true,
+  userId: true,
+  sender: true,
+  replyTo: true,
+  subject: true,
+  selectedHeaders: true,
+  rawHeaders: true,
+} satisfies Prisma.StoredEmailSelect;
+
+const lookupStatus = (result: { status: string; reason?: string }) =>
+  result.status === "OK"
+    ? "OK"
+    : result.reason === "CONSENT_REQUIRED" ||
+        result.reason === "NOT_CONFIGURED" ||
+        result.reason === "RATE_LIMITED"
+      ? "NOT_PERFORMED"
+      : "UNKNOWN";
+
+export async function runBasicAnalysis(
+  userId: string,
+  emailId: string,
+  backend?: BasicLookupBackend,
+) {
+  const [email, user] = await Promise.all([
+    prisma.storedEmail.findFirst({
+      where: { id: emailId, userId, expiresAt: { gt: new Date() } },
+      select: BASIC_EMAIL_SELECT,
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { threatIntelLookupsEnabled: true },
+    }),
+  ]);
+  if (!email || !user) throw new Error("EMAIL_NOT_FOUND");
+  const lookupsAllowed = user.threatIntelLookupsEnabled;
+  const lookupsBackend = backend ?? liveBasicBackend(userId, lookupsAllowed);
+  const rawHeaders = (email.rawHeaders as CapturedHeaders | null) ?? null;
+  const headers = (email.selectedHeaders || {}) as Record<
+    string,
+    string | null
+  >;
+  const ip = connectingIp(rawHeaders);
+  const domains = senderDomains(email);
+  const results: BasicInput["lookups"]["results"] = [];
+  const notConsented = (
+    kind: BasicInput["lookups"]["results"][number]["kind"],
+    target: string | null,
+  ) =>
+    results.push({
+      kind,
+      target,
+      status: "NOT_PERFORMED",
+      reason: "CONSENT_REQUIRED",
+    });
+
+  if (!lookupsAllowed) {
+    if (ip) notConsented("SENDER_IP", ip);
+    if (domains.sender) notConsented("SENDER_DOMAIN", domains.sender);
+    if (domains.replyTo && domains.replyTo !== domains.sender)
+      notConsented("REPLY_TO_DOMAIN", domains.replyTo);
+    if (ip) notConsented("SPF", null);
+  } else {
+    // Independent lookups run in parallel; each sends one IP or domain only.
+    const mailFrom = headers.returnPath?.match(/<?([^<>\s]+@[^<>\s]+)>?/)?.[1];
+    const helo =
+      parseReceivedChain(rawHeaders).find((hop) => hop.publicIps.length)
+        ?.from ?? null;
+    const jobs: Promise<void>[] = [];
+    if (ip)
+      jobs.push(
+        lookupsBackend.lookupIp(ip).then((result) => {
+          results.push({
+            kind: "SENDER_IP",
+            target: ip,
+            status: lookupStatus(result),
+            reason: result.reason,
+            verdict: result.data?.verdict,
+            source: result.source,
+          });
+        }),
+      );
+    for (const [kind, domain] of [
+      ["SENDER_DOMAIN", domains.sender],
+      [
+        "REPLY_TO_DOMAIN",
+        domains.replyTo !== domains.sender ? domains.replyTo : null,
+      ],
+    ] as const)
+      if (domain)
+        jobs.push(
+          lookupsBackend.lookupDomain(domain).then((result) => {
+            results.push({
+              kind,
+              target: domain,
+              status:
+                result.data?.verdict === "UNKNOWN"
+                  ? "UNKNOWN"
+                  : lookupStatus(result),
+              reason: result.reason,
+              verdict: result.data?.verdict,
+              source: result.source,
+            });
+          }),
+        );
+    if (ip && mailFrom)
+      jobs.push(
+        lookupsBackend
+          .verifySpf({ clientIp: ip, mailFrom, helo })
+          .then((verdict) => {
+            results.push({
+              kind: "SPF",
+              target: addressDomain(mailFrom),
+              status: verdict === "UNKNOWN" ? "UNKNOWN" : "OK",
+              verdict,
+              source: "dns",
+            });
+          })
+          .catch(() => {
+            results.push({
+              kind: "SPF",
+              target: addressDomain(mailFrom),
+              status: "UNKNOWN",
+              reason: "SERVICE_UNAVAILABLE",
+            });
+          }),
+      );
+    await Promise.all(
+      jobs.map((job) =>
+        job.catch(() => {
+          /* a failed lookup is simply missing; never treated as safe */
+        }),
+      ),
+    );
+  }
+  const order = ["SENDER_IP", "SENDER_DOMAIN", "REPLY_TO_DOMAIN", "SPF"];
+  results.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+
+  const result = analyzeMetadata({
+    sender: email.sender,
+    replyTo: email.replyTo,
+    subject: email.subject,
+    selectedHeaders: headers,
+    rawHeaders,
+    lookups: { senderIp: ip, results },
+  });
+  const inputsHash = createHash("sha256")
+    .update(JSON.stringify({ version: result.version, result }))
+    .digest("hex");
+  const existing = await prisma.basicAssessment.findUnique({
+    where: {
+      storedEmailId_inputsHash: { storedEmailId: email.id, inputsHash },
+    },
+    select: { id: true },
+  });
+  if (existing) return { id: existing.id, result, created: false };
+  const row = await prisma.basicAssessment.create({
+    data: {
+      storedEmailId: email.id,
+      userId,
+      version: result.version,
+      inputsHash,
+      score: result.score,
+      level: result.level,
+      classification: result.classification,
+      assessment: result as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return { id: row.id, result, created: true };
+}
+
+/** Basic Analysis for the given emails, or for this user's emails that have none yet. */
+export async function runBasicBatch(
+  userId: string,
+  emailIds?: string[],
+  backend?: BasicLookupBackend,
+) {
+  const ids =
+    emailIds ??
+    (
+      await prisma.storedEmail.findMany({
+        where: {
+          userId,
+          expiresAt: { gt: new Date() },
+          basicAssessments: { none: {} },
+        },
+        select: { id: true },
+        orderBy: { importedAt: "asc" },
+        take: 50,
+      })
+    ).map((item) => item.id);
+  let completed = 0,
+    failed = 0;
+  for (const id of ids)
+    try {
+      await runBasicAnalysis(userId, id, backend);
+      completed++;
+    } catch {
+      failed++;
+    }
+  return { completed, failed };
+}

@@ -199,7 +199,7 @@ const CLASS_RANK: Record<EvidenceClass, number> = {
 
 function reputationClass(
   verdict: string,
-  kind: "file" | "url" | "ip" | "sandbox",
+  kind: "file" | "url" | "ip" | "domain" | "sandbox",
   simulated: boolean,
 ): { cls: EvidenceClass; weight: number } {
   if (verdict === "MALICIOUS") {
@@ -207,6 +207,13 @@ function reputationClass(
       return { cls: "SUSPICIOUS", weight: WEIGHTS.simulated_malicious };
     if (kind === "ip")
       return { cls: "SUSPICIOUS", weight: WEIGHTS["ip:reputation_malicious"] };
+    // A flagged sender domain is a strong signal but not a confirmation:
+    // the domain may be spoofed or shared.
+    if (kind === "domain")
+      return {
+        cls: "SUSPICIOUS",
+        weight: WEIGHTS["domain:reputation_malicious"],
+      };
     return { cls: "CONFIRMED_MALICIOUS", weight: 1 };
   }
   if (verdict === "SUSPICIOUS")
@@ -215,9 +222,11 @@ function reputationClass(
       weight:
         kind === "ip"
           ? WEIGHTS["ip:reputation_suspicious"]
-          : kind === "url"
-            ? WEIGHTS["url:reputation_suspicious"]
-            : WEIGHTS["attachment:reputation_suspicious"],
+          : kind === "domain"
+            ? WEIGHTS["domain:reputation_suspicious"]
+            : kind === "url"
+              ? WEIGHTS["url:reputation_suspicious"]
+              : WEIGHTS["attachment:reputation_suspicious"],
     };
   if (verdict === "CLEAN") return { cls: "BENIGN_SIGNAL", weight: 0 };
   if (verdict === "NO_REPORTED_ABUSE" || verdict === "LOW_RISK")
@@ -346,6 +355,19 @@ function collectCandidates(input: RiskInput): Candidate[] {
         weight,
         simulated,
         source: { engine: "playbook", ref, tier },
+      });
+    } else if (prefix === "domainrep") {
+      const { cls, weight } = reputationClass(item.value, "domain", simulated);
+      add({
+        key: `domain:${rest.toLowerCase()}:reputation`,
+        family: "domain",
+        class: cls,
+        label: `Domain reputation via ${item.source}: ${item.value}`,
+        value: item.value,
+        tier: "EXTERNAL",
+        weight,
+        simulated,
+        source: { engine: "playbook", ref, tier: "EXTERNAL" },
       });
     } else if (
       prefix === "iprep" ||
