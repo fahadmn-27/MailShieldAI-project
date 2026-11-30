@@ -1,4 +1,4 @@
-# Risk Engine (`risk-1.1.0`)
+# Risk Engine (`risk-1.2.0`)
 
 The Risk Engine correlates MailShield's three independent analysis engines into one explainable risk assessment. It is deterministic: the same inputs always give the same score, verdict, and explanation. It uses no model calls.
 
@@ -50,7 +50,7 @@ Behavioral evidence is free text. It is listed as context but not scored item by
 The score is a **risk severity index**: it ranks how serious the evidence is. It is not a probability that the email is phishing and is not calibrated as one (every result carries this statement in `scoreMeaning`). The weights below are severity weights chosen by hand, not measured likelihoods. Items are combined with a saturating product (the noisy-OR form), not an average and not a vote, so that more independent evidence raises severity while it can never pass 100:
 
 1. Each SUSPICIOUS or CONFIRMED item has a weight between 0 and 1 (see the table in `lib/risk/rules.ts`; for example a look-alike URL is 0.55 and a reply-to mismatch is 0.25).
-2. Items are grouped into **families**: identity, content, authentication, URL, IP, attachment. Within a family, weights combine as `1 − Π(1 − w)`, then the result is **capped** (for example authentication at 0.6), so correlated signals such as SPF, DKIM, and DMARC failing together cannot inflate the score.
+2. Items are grouped into **families**: identity, content, authentication, URL, IP, domain, attachment. Within a family, weights combine as `1 − Π(1 − w)`, then the result is **capped** (for example authentication at 0.6), so correlated signals such as SPF, DKIM, and DMARC failing together cannot inflate the score.
 3. The Behavioral AI adds one term, `aiScore/100 × confidence factor` (HIGH 0.9, MEDIUM 0.7, LOW 0.5), capped at 0.6. A LEGITIMATE classification adds nothing; it never subtracts.
 4. `score = 100 × (1 − Π over families (1 − family) × (1 − behavioral term))`.
 5. **Precedence floor:** any CONFIRMED_MALICIOUS item raises the score to at least 90, or 95 when two different families are confirmed. Benign signals never lower the score and never offset confirmed evidence.
@@ -112,3 +112,7 @@ Each conflict is listed with the engines involved and how it was resolved:
 - **Unresolved**: an engine says BENIGN, another raises suspicion, and no confirmed or verified evidence settles it. This lowers confidence, blocks a BENIGN verdict, and recommends human review.
 
 A user's "not a threat" correction is shown but does not change the score.
+
+## Changes in `risk-1.2.0`
+
+A `domain` family (cap 0.6) holds sender and Reply-To domain reputation, used by metadata-only Basic Analysis (`domainrep:<domain>` evidence). A MALICIOUS domain verdict weighs 0.55 and a SUSPICIOUS one 0.35. Like IP reputation, a flagged domain is never CONFIRMED_MALICIOUS, because a domain can be spoofed or shared. Assessments without domain evidence are unchanged.

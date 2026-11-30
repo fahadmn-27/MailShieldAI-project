@@ -84,6 +84,7 @@ export function integrationConfig(env: Env = process.env) {
     },
     cacheTtlMs: {
       ip: num(env.TI_CACHE_IP_HOURS, 24) * 3_600_000,
+      domain: num(env.TI_CACHE_DOMAIN_HOURS, 24) * 3_600_000,
       url: num(env.TI_CACHE_URL_HOURS, 6) * 3_600_000,
       file: num(env.TI_CACHE_FILE_HOURS, 168) * 3_600_000,
       notFound: num(env.TI_CACHE_NOT_FOUND_HOURS, 1) * 3_600_000,

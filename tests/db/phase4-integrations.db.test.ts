@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadServerModules, skipReason, uniqueId } from "./helpers";
+import {
+  loadServerModules,
+  skipReason,
+  uniqueId,
+  startAuthorizedRun,
+} from "./helpers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let cached: any = null;
@@ -131,19 +136,16 @@ test(
         );
       const first = await m.storeEmlUpload(userId, eml("one"));
       const second = await m.storeEmlUpload(userId, eml("two"));
-      const a = (await m.orchestrator.startPlaybookRun(userId, first.id)).run;
+      const a = (await startAuthorizedRun(m, userId, first.id)).run;
       assert.deepEqual(
         [a.allowThreatIntelLookups, a.allowUrlSubmission, a.allowFileUpload],
         [true, false, false],
       );
       const b = (
-        await m.orchestrator.startPlaybookRun(
-          userId,
-          second.id,
-          "USER",
-          undefined,
-          { allowUrlSubmission: true, allowFileUpload: true },
-        )
+        await startAuthorizedRun(m, userId, second.id, "USER", undefined, {
+          allowUrlSubmission: true,
+          allowFileUpload: true,
+        })
       ).run;
       assert.deepEqual([b.allowUrlSubmission, b.allowFileUpload], [true, true]);
       const created = await m.prisma.playbookEvent.findFirst({

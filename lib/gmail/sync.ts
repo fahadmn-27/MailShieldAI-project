@@ -1,10 +1,13 @@
 import "server-only";
 import { Prisma } from "../generated/prisma/client";
-import type { gmail_v1 } from "googleapis";
 import { prisma } from "../db";
 import { assertOwner } from "../authorization";
-import { gmailFor } from "./client";
-import { parseGmailMessage } from "./parser";
+import { metadataGmailFor } from "./metadata-client";
+import {
+  parseMetadataMessage,
+  type MetadataGmail,
+  type MetadataMessage,
+} from "./metadata-core";
 import { uniqueMessageIds } from "./sync-core";
 import { addedMessageIds } from "./monitor-core";
 export { cursorAfterPage, uniqueMessageIds } from "./sync-core";
@@ -13,6 +16,8 @@ const RETENTION_DAYS = 30;
 const HISTORY_MESSAGE_LIMIT = 50;
 export type SyncResult = {
   imported: number;
+  /** IDs of emails stored by this sync, for Basic Analysis. */
+  emailIds: string[];
   duplicate: number;
   hasMore: boolean;
   recovered: boolean;
@@ -30,14 +35,19 @@ async function connectionFor(userId: string) {
   assertOwner(connection.userId, userId);
   return connection;
 }
+/*
+ * Automatic sync is metadata-only: it stores sender, recipients, subject,
+ * dates, and selected headers. Bodies, snippets, links, and attachments are
+ * never fetched here; a user-initiated Deep Check fetches them later.
+ */
 async function persistMessage(
   userId: string,
   connectionId: string,
-  message: gmail_v1.Schema$Message,
+  message: MetadataMessage,
 ) {
-  let parsed: ReturnType<typeof parseGmailMessage>;
+  let parsed: ReturnType<typeof parseMetadataMessage>;
   try {
-    parsed = parseGmailMessage(message);
+    parsed = parseMetadataMessage(message);
   } catch {
     throw new Error("EMAIL_PARSE_FAILED");
   }
@@ -61,25 +71,59 @@ async function persistMessage(
         recipients: parsed.recipients as Prisma.InputJsonValue,
         subject: parsed.subject,
         receivedAt: parsed.receivedAt,
-        plainTextBody: parsed.plainTextBody,
-        extractedLinks: parsed.extractedLinks,
+        plainTextBody: null,
+        extractedLinks: [] as Prisma.InputJsonValue,
         selectedHeaders: parsed.selectedHeaders,
-        rawHeaders: parsed.rawHeaders,
-        contentTruncated: parsed.contentTruncated,
-        parseNote: parsed.parseNote,
-        processingStatus: parsed.contentTruncated
-          ? "PARSE_PARTIAL"
-          : "NOT_ANALYZED",
+        rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
+        contentTruncated: false,
+        parseNote: parsed.attachmentLikely
+          ? "An attachment is likely (multipart/mixed); it is not inspected until a Deep Check."
+          : null,
+        processingStatus: "NOT_ANALYZED",
         expiresAt: expiresAt(),
-        attachments: { create: parsed.attachments },
       },
-      select: { importedAt: true },
+      select: { id: true, importedAt: true },
     });
-    return result.importedAt;
+    return result;
   } catch {
     throw new Error("DATABASE_WRITE_FAILED");
   }
 }
+
+/** Fetches metadata for new message IDs and stores them. Returns the stored email IDs. */
+async function importIds(
+  userId: string,
+  connectionId: string,
+  gmail: MetadataGmail,
+  ids: string[],
+  requireInbox: boolean,
+) {
+  let imported = 0,
+    duplicate = 0;
+  const emailIds: string[] = [];
+  for (const id of ids) {
+    const existed = await prisma.storedEmail.findUnique({
+      where: {
+        gmailConnectionId_gmailMessageId: {
+          gmailConnectionId: connectionId,
+          gmailMessageId: id,
+        },
+      },
+      select: { id: true },
+    });
+    if (existed) {
+      duplicate++;
+      continue;
+    }
+    const { message } = await gmail.getMetadata(id);
+    if (requireInbox && !message.labelIds.includes("INBOX")) continue;
+    const stored = await persistMessage(userId, connectionId, message);
+    emailIds.push(stored.id);
+    imported++;
+  }
+  return { imported, duplicate, emailIds };
+}
+
 async function locked<T>(
   userId: string,
   work: (connection: Awaited<ReturnType<typeof connectionFor>>) => Promise<T>,
@@ -159,39 +203,11 @@ async function recordSyncError(id: string, error: unknown) {
 
 export async function importLatest20(userId: string): Promise<SyncResult> {
   return locked(userId, async (connection) => {
-    const gmail = await gmailFor(connection);
-    const listed = await gmail.users.messages.list({
-      userId: "me",
-      labelIds: ["INBOX"],
-      maxResults: 20,
-    });
+    const gmail = await metadataGmailFor(connection);
     const ids = uniqueMessageIds(
-      (listed.data.messages || []).map((item) => item.id || ""),
+      await gmail.listMessageIds({ labelIds: ["INBOX"], maxResults: 20 }),
     );
-    let imported = 0,
-      duplicate = 0;
-    for (const id of ids) {
-      const existed = await prisma.storedEmail.findUnique({
-        where: {
-          gmailConnectionId_gmailMessageId: {
-            gmailConnectionId: connection.id,
-            gmailMessageId: id,
-          },
-        },
-        select: { id: true },
-      });
-      if (existed) {
-        duplicate++;
-        continue;
-      }
-      const full = await gmail.users.messages.get({
-        userId: "me",
-        id,
-        format: "full",
-      });
-      await persistMessage(userId, connection.id, full.data);
-      imported++;
-    }
+    const result = await importIds(userId, connection.id, gmail, ids, false);
     await prisma.gmailConnection.update({
       where: { id: connection.id },
       data: {
@@ -200,7 +216,13 @@ export async function importLatest20(userId: string): Promise<SyncResult> {
         lastErrorMessage: null,
       },
     });
-    return { imported, duplicate, hasMore: false, recovered: false };
+    return {
+      imported: result.imported,
+      duplicate: result.duplicate,
+      emailIds: result.emailIds,
+      hasMore: false,
+      recovered: false,
+    };
   });
 }
 
@@ -208,44 +230,19 @@ async function recoverySync(
   userId: string,
   connection: Awaited<ReturnType<typeof connectionFor>>,
 ): Promise<SyncResult> {
-  const gmail = await gmailFor(connection);
-  const listed = await gmail.users.messages.list({
-    userId: "me",
-    labelIds: ["INBOX"],
-    maxResults: HISTORY_MESSAGE_LIMIT,
-  });
+  const gmail = await metadataGmailFor(connection);
   const ids = uniqueMessageIds(
-    (listed.data.messages || []).map((item) => item.id || ""),
+    await gmail.listMessageIds({
+      labelIds: ["INBOX"],
+      maxResults: HISTORY_MESSAGE_LIMIT,
+    }),
   );
-  let imported = 0,
-    duplicate = 0;
-  for (const id of ids) {
-    const existed = await prisma.storedEmail.findUnique({
-      where: {
-        gmailConnectionId_gmailMessageId: {
-          gmailConnectionId: connection.id,
-          gmailMessageId: id,
-        },
-      },
-      select: { id: true },
-    });
-    if (existed) {
-      duplicate++;
-      continue;
-    }
-    const full = await gmail.users.messages.get({
-      userId: "me",
-      id,
-      format: "full",
-    });
-    await persistMessage(userId, connection.id, full.data);
-    imported++;
-  }
-  const profile = await gmail.users.getProfile({ userId: "me" });
+  const result = await importIds(userId, connection.id, gmail, ids, false);
+  const profile = await gmail.getProfile();
   await prisma.gmailConnection.update({
     where: { id: connection.id },
     data: {
-      historyId: profile.data.historyId || connection.historyId,
+      historyId: profile.historyId || connection.historyId,
       pendingHistoryId: null,
       pendingMessageIds: [] as Prisma.InputJsonValue,
       continuationPageToken: null,
@@ -254,13 +251,19 @@ async function recoverySync(
       lastErrorMessage: `The Gmail history cursor expired. MailShield checked the latest ${HISTORY_MESSAGE_LIMIT} inbox messages and re-established the baseline.`,
     },
   });
-  return { imported, duplicate, hasMore: false, recovered: true };
+  return {
+    imported: result.imported,
+    duplicate: result.duplicate,
+    emailIds: result.emailIds,
+    hasMore: false,
+    recovered: true,
+  };
 }
 
 export async function syncNewMail(userId: string): Promise<SyncResult> {
   return locked(userId, async (connection) => {
     if (!connection.historyId) throw new Error("SYNC_BASELINE_MISSING");
-    const gmail = await gmailFor(connection);
+    const gmail = await metadataGmailFor(connection);
     let ids = Array.isArray(connection.pendingMessageIds)
       ? connection.pendingMessageIds.filter(
           (id): id is string => typeof id === "string",
@@ -271,49 +274,28 @@ export async function syncNewMail(userId: string): Promise<SyncResult> {
     if (!ids.length) {
       let response;
       try {
-        response = await gmail.users.history.list({
-          userId: "me",
+        response = await gmail.historyAdded({
           startHistoryId: connection.historyId,
           pageToken: pageToken || undefined,
           labelId: "INBOX",
-          historyTypes: ["messageAdded"],
-          maxResults: 100,
         });
       } catch (error) {
         if (errorStatus(error) === 404) return recoverySync(userId, connection);
         throw error;
       }
-      ids = addedMessageIds(response.data.history || []);
-      pageToken = response.data.nextPageToken || null;
-      pendingHistoryId = response.data.historyId || pendingHistoryId;
+      ids = addedMessageIds(response.history || []);
+      pageToken = response.nextPageToken || null;
+      pendingHistoryId = response.historyId || pendingHistoryId;
     }
     const batch = ids.slice(0, HISTORY_MESSAGE_LIMIT);
     const remaining = ids.slice(HISTORY_MESSAGE_LIMIT);
-    let imported = 0,
-      duplicate = 0;
-    for (const id of batch) {
-      const existed = await prisma.storedEmail.findUnique({
-        where: {
-          gmailConnectionId_gmailMessageId: {
-            gmailConnectionId: connection.id,
-            gmailMessageId: id,
-          },
-        },
-        select: { id: true },
-      });
-      if (existed) {
-        duplicate++;
-        continue;
-      }
-      const full = await gmail.users.messages.get({
-        userId: "me",
-        id,
-        format: "full",
-      });
-      if (!(full.data.labelIds || []).includes("INBOX")) continue;
-      await persistMessage(userId, connection.id, full.data);
-      imported++;
-    }
+    const { imported, duplicate, emailIds } = await importIds(
+      userId,
+      connection.id,
+      gmail,
+      batch,
+      true,
+    );
     const hasMore = remaining.length > 0 || Boolean(pageToken);
     const data = hasMore
       ? {
@@ -335,6 +317,6 @@ export async function syncNewMail(userId: string): Promise<SyncResult> {
           lastErrorMessage: null,
         };
     await prisma.gmailConnection.update({ where: { id: connection.id }, data });
-    return { imported, duplicate, hasMore, recovered: false };
+    return { imported, duplicate, emailIds, hasMore, recovered: false };
   });
 }

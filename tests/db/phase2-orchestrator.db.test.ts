@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadServerModules, skipReason, uniqueId } from "./helpers";
+import {
+  loadServerModules,
+  skipReason,
+  uniqueId,
+  startAuthorizedRun,
+} from "./helpers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Modules = {
@@ -81,10 +86,7 @@ test(
       const before = await m.prisma.storedEmail.findUnique({
         where: { id: email.id },
       });
-      const { run, created } = await m.orchestrator.startPlaybookRun(
-        userId,
-        email.id,
-      );
+      const { run, created } = await startAuthorizedRun(m, userId, email.id);
       assert.equal(created, true);
       const result = await m.orchestrator.drivePlaybookRun(
         run.id,
@@ -176,7 +178,7 @@ test(
       const email = await m.storeEmlUpload(userId, eml("idempotent"));
       const results = await Promise.all(
         Array.from({ length: 5 }, () =>
-          m.orchestrator.startPlaybookRun(userId, email.id),
+          startAuthorizedRun(m, userId, email.id),
         ),
       );
       assert.equal(new Set(results.map((r) => r.run.id)).size, 1);
@@ -197,7 +199,7 @@ test(
   async () => {
     await withUser(async (userId, m) => {
       const email = await m.storeEmlUpload(userId, eml("concurrency"));
-      const { run } = await m.orchestrator.startPlaybookRun(userId, email.id);
+      const { run } = await startAuthorizedRun(m, userId, email.id);
       const results = await Promise.all(
         Array.from({ length: 6 }, () =>
           m.orchestrator.advancePlaybookRun(run.id),
@@ -217,7 +219,7 @@ test(
   async () => {
     await withUser(async (userId, m) => {
       const email = await m.storeEmlUpload(userId, eml("recovery"));
-      const { run } = await m.orchestrator.startPlaybookRun(userId, email.id);
+      const { run } = await startAuthorizedRun(m, userId, email.id);
       await m.orchestrator.advancePlaybookRun(run.id);
       const first = (await runState(m, run.id)).stages[0];
       const evidenceBefore = await m.prisma.playbookEvidence.count({
@@ -292,7 +294,7 @@ test(
   async () => {
     await withUser(async (userId, m) => {
       const email = await m.storeEmlUpload(userId, eml("retry"));
-      const { run } = await m.orchestrator.startPlaybookRun(userId, email.id);
+      const { run } = await startAuthorizedRun(m, userId, email.id);
       const failing = {
         ...m.stages.STAGE_EXECUTORS,
         header_analysis: async () => {
@@ -383,10 +385,10 @@ test(
       await withUser(async (other) => {
         const email = await m.storeEmlUpload(owner, eml("ownership"));
         await assert.rejects(
-          () => m.orchestrator.startPlaybookRun(other, email.id),
+          () => startAuthorizedRun(m, other, email.id),
           /EMAIL_NOT_FOUND/,
         );
-        const { run } = await m.orchestrator.startPlaybookRun(owner, email.id);
+        const { run } = await startAuthorizedRun(m, owner, email.id);
         assert.equal(
           await m.orchestrator.getPlaybookRunForUser(other, run.id),
           null,
@@ -408,7 +410,7 @@ test(
         const state = await runState(m, run.id);
         assert.equal(state.status, "CANCELLED");
         assert.equal(state.verdict, "INCOMPLETE");
-        const again = await m.orchestrator.startPlaybookRun(owner, email.id);
+        const again = await startAuthorizedRun(m, owner, email.id);
         assert.equal(
           again.created,
           true,
@@ -431,11 +433,9 @@ test(
         );
       const runs: { id: string }[] = [];
       for (let i = 0; i < 5; i++)
-        runs.push(
-          (await m.orchestrator.startPlaybookRun(userId, emails[i].id)).run,
-        );
+        runs.push((await startAuthorizedRun(m, userId, emails[i].id)).run);
       await assert.rejects(
-        () => m.orchestrator.startPlaybookRun(userId, emails[5].id),
+        () => startAuthorizedRun(m, userId, emails[5].id),
         /PLAYBOOK_ACTIVE_LIMIT_REACHED/,
       );
 

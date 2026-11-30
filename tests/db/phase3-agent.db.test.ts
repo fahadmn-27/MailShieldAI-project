@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadServerModules, skipReason, uniqueId } from "./helpers";
+import {
+  loadServerModules,
+  skipReason,
+  uniqueId,
+  startAuthorizedRun,
+} from "./helpers";
 import { PHISHING_PLAYBOOK } from "../../lib/playbook/definition";
 import { createAgentExecutors } from "../../lib/playbook/agent/executor";
 import { ScriptedAnalystProvider } from "../../lib/playbook/agent/providers/scripted";
@@ -92,7 +97,7 @@ test(
       delete process.env.PLAYBOOK_AGENT_PROVIDER;
       await withUser(async (userId, m) => {
         const email = await m.storeEmlUpload(userId, phishingEml());
-        const { run } = await m.orchestrator.startPlaybookRun(userId, email.id);
+        const { run } = await startAuthorizedRun(m, userId, email.id);
         assert.equal(run.engine, "LOCAL_COLLECTORS");
         const created = await m.prisma.playbookEvent.findFirst({
           where: { runId: run.id, type: "RUN_CREATED" },
@@ -104,7 +109,7 @@ test(
       process.env.DEEPSEEK_MODEL = "deepseek-flash";
       await withUser(async (userId, m) => {
         const email = await m.storeEmlUpload(userId, phishingEml());
-        const { run } = await m.orchestrator.startPlaybookRun(userId, email.id);
+        const { run } = await startAuthorizedRun(m, userId, email.id);
         assert.equal(
           run.engine,
           "LOCAL_COLLECTORS",
@@ -116,13 +121,13 @@ test(
       await withUser(async (userId, m) => {
         const first = await m.storeEmlUpload(userId, phishingEml());
         const second = await m.storeEmlUpload(userId, phishingEml());
-        const { run } = await m.orchestrator.startPlaybookRun(userId, first.id);
+        const { run } = await startAuthorizedRun(m, userId, first.id);
         assert.deepEqual(
           [run.engine, run.agentProvider, run.agentModel],
           ["AI_AGENT", "deepseek", "deepseek-flash"],
         );
         await assert.rejects(
-          () => m.orchestrator.startPlaybookRun(userId, second.id),
+          () => startAuthorizedRun(m, userId, second.id),
           /PLAYBOOK_DAILY_LIMIT_REACHED/,
         );
       }, true);
@@ -143,7 +148,8 @@ test(
       const before = await m.prisma.storedEmail.findUnique({
         where: { id: email.id },
       });
-      const { run } = await m.orchestrator.startPlaybookRun(
+      const { run } = await startAuthorizedRun(
+        m,
         userId,
         email.id,
         "USER",
@@ -231,7 +237,8 @@ test(
   async () => {
     await withUser(async (userId, m) => {
       const email = await m.storeEmlUpload(userId, phishingEml());
-      const { run } = await m.orchestrator.startPlaybookRun(
+      const { run } = await startAuthorizedRun(
+        m,
         userId,
         email.id,
         "USER",
@@ -321,7 +328,7 @@ test(
 
       const clean = await m.storeEmlUpload(userId, routineEml("8.8.4.4"));
       const first = (
-        await m.orchestrator.startPlaybookRun(userId, clean.id, "USER", AI_MOCK)
+        await startAuthorizedRun(m, userId, clean.id, "USER", AI_MOCK)
       ).run;
       await m.orchestrator.drivePlaybookRun(first.id, Date.now() + 600_000, {
         executors: { ...scripted, post_incident: failingDocs },
@@ -342,12 +349,7 @@ test(
 
       const unknown = await m.storeEmlUpload(userId, routineEml("9.9.9.9"));
       const second = (
-        await m.orchestrator.startPlaybookRun(
-          userId,
-          unknown.id,
-          "USER",
-          AI_MOCK,
-        )
+        await startAuthorizedRun(m, userId, unknown.id, "USER", AI_MOCK)
       ).run;
       await m.orchestrator.drivePlaybookRun(second.id, Date.now() + 600_000, {
         executors: scripted,
@@ -372,7 +374,8 @@ test(
   async () => {
     await withUser(async (userId, m) => {
       const email = await m.storeEmlUpload(userId, phishingEml());
-      const { run } = await m.orchestrator.startPlaybookRun(
+      const { run } = await startAuthorizedRun(
+        m,
         userId,
         email.id,
         "USER",

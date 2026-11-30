@@ -87,6 +87,11 @@ export type InvestigationContext = {
   };
   /** Loads the original message server-side (memoized per invocation). */
   loadRaw: () => Promise<RawLoad>;
+  /**
+   * Throws if the run's Deep Check authorization has expired or been revoked.
+   * The agent calls it before every model call (Phase 6.1).
+   */
+  assertActive?: () => Promise<void>;
   priorStages: PriorStage[];
   /**
    * Loads one attachment's bytes server-side for hashing and static analysis

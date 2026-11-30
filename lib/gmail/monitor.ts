@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "../db";
-import { analysisProviderConfigured } from "../analysis/provider-config";
-import { analyzeUnprocessedBatch } from "../analysis/analyze";
-import { gmailFor } from "./client";
+import { runBasicBatch } from "../basic/service";
+import { runBasic } from "../tier-context";
+import { metadataGmailFor } from "./metadata-client";
 import { hasModifyScope, notificationDisposition } from "./monitor-core";
 import { syncNewMail } from "./sync";
 import { syncPendingLabels } from "./labels";
@@ -46,14 +46,11 @@ export function monitoringConfig() {
 export async function renewWatch(userId: string, enable = false) {
   const connection = await prisma.gmailConnection.findUnique({
     where: { userId },
-    include: { user: { select: { analysisEnabled: true } } },
   });
   if (!connection || connection.status !== "CONNECTED")
     throw new Error("GMAIL_NOT_CONNECTED");
   if (!enable && !connection.monitoringEnabled)
     throw new Error("MONITORING_DISABLED");
-  if (!connection.user.analysisEnabled || !analysisProviderConfigured())
-    throw new Error("ANALYSIS_CONSENT_REQUIRED");
   if (
     !connection.grantedScopes
       .split(/\s+/)
@@ -72,24 +69,17 @@ export async function renewWatch(userId: string, enable = false) {
   });
   if (!acquired.count) throw new Error("WATCH_ALREADY_RUNNING");
   try {
-    const gmail = await gmailFor(connection);
-    const response = await gmail.users.watch({
-      userId: "me",
-      requestBody: {
-        topicName: config.topic,
-        labelIds: ["INBOX"],
-        labelFilterBehavior: "include",
-      },
-    });
-    if (!response.data.historyId || !response.data.expiration)
+    const gmail = await metadataGmailFor(connection);
+    const response = await gmail.watch(config.topic);
+    if (!response.historyId || !response.expiration)
       throw new Error("WATCH_INVALID_RESPONSE");
     await prisma.gmailConnection.update({
       where: { id: connection.id },
       data: {
         monitoringEnabled: true,
-        watchExpiresAt: new Date(Number(response.data.expiration)),
+        watchExpiresAt: new Date(Number(response.expiration)),
         watchRenewedAt: new Date(),
-        historyId: connection.historyId || response.data.historyId,
+        historyId: connection.historyId || response.historyId,
         monitoringError: null,
         retryCount: 0,
         retryAfter: null,
@@ -125,8 +115,8 @@ export async function disableMonitoring(userId: string) {
   let error: string | null = null;
   if (connection.status === "CONNECTED" && connection.monitoringEnabled) {
     try {
-      const gmail = await gmailFor(connection);
-      await gmail.users.stop({ userId: "me" });
+      const gmail = await metadataGmailFor(connection);
+      await gmail.stop();
     } catch {
       error =
         "Gmail stop could not be confirmed; the local watch is disabled and notifications will be ignored.";
@@ -142,7 +132,19 @@ export async function disableMonitoring(userId: string) {
   });
 }
 
-export async function processMailbox(
+/**
+ * Automatic mailbox processing: metadata-only sync, then Basic Analysis of
+ * the new messages. Runs as BASIC, so no content fetch, content read, or AI
+ * call can happen inside it.
+ */
+export function processMailbox(
+  userId: string,
+  source: "PUSH" | "RECOVERY" | "MANUAL",
+) {
+  return runBasic(() => processMailboxBasic(userId, source));
+}
+
+async function processMailboxBasic(
   userId: string,
   source: "PUSH" | "RECOVERY" | "MANUAL",
 ) {
@@ -154,20 +156,9 @@ export async function processMailbox(
   });
   try {
     const result = await syncNewMail(userId);
-    let analysis = { completed: 0, failed: 0 };
-    try {
-      analysis = await analyzeUnprocessedBatch(userId);
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "ANALYSIS_FAILED";
-      if (
-        ![
-          "DAILY_ANALYSIS_LIMIT_REACHED",
-          "ANALYSIS_CONSENT_REQUIRED",
-          "AI_NOT_CONFIGURED",
-        ].includes(code)
-      )
-        throw error;
-    }
+    const analysis = result.emailIds.length
+      ? await runBasicBatch(userId, result.emailIds)
+      : { completed: 0, failed: 0 };
     if (hasModifyScope(connection.grantedScopes))
       await syncPendingLabels(userId);
     await prisma.gmailSyncRun.update({

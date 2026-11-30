@@ -795,11 +795,7 @@ function SettingsView({
                     <button
                       className="button"
                       type="submit"
-                      disabled={
-                        !pubsubConfigured ||
-                        !userSettings.analysisEnabled ||
-                        !aiConfigured
-                      }
+                      disabled={!pubsubConfigured}
                     >
                       {connection.monitoringEnabled
                         ? "Renew monitoring"
@@ -826,9 +822,10 @@ function SettingsView({
               Gmail modify permission also allows reading, composing, sending,
               and changing mailbox labels. MailShield uses it only for its
               warning labels. Provisional risk thresholds are 40–69 for medium
-              and 70–100 for high. Push delivery and AI analysis can be delayed.
-              If Gmail history expires, recovery checks only the latest 50 inbox
-              messages and may miss older mail.
+              and 70–100 for high. Automatic analysis of new mail uses metadata
+              only and makes no AI calls. Push delivery can be delayed. If Gmail
+              history expires, recovery checks only the latest 50 inbox messages
+              and may miss older mail.
             </p>
             {connected && (
               <p className="section-caption">
@@ -876,10 +873,10 @@ function SettingsView({
                 <BrainCircuit size={28} />
               </span>
               <div>
-                <h2>Automatic AI analysis</h2>
+                <h2>AI analysis for Deep Checks</h2>
                 <p>
-                  Explicit, reversible, and applied automatically to newly
-                  stored messages.
+                  Explicit and reversible. Used only when you run a Deep Check
+                  on a specific email; never automatically.
                 </p>
               </div>
               <span
@@ -893,11 +890,13 @@ function SettingsView({
               </span>
             </div>
             <p>
-              When enabled, every newly imported or uploaded message is queued
-              automatically. Analysis sends that message&apos;s safe text,
-              relevant headers, URL metadata, attachment metadata, and
-              deterministic findings. Tokens, session data, unrelated messages,
-              raw HTML, and attachment bodies are excluded.
+              New mail gets an automatic Basic Analysis from metadata only
+              (sender, recipients, subject, dates, and headers), with no AI
+              call. When you run a Deep Check on one email, and this setting is
+              on, that message&apos;s safe text, relevant headers, URL metadata,
+              attachment metadata, and deterministic findings are sent to the AI
+              provider. Tokens, session data, unrelated messages, raw HTML, and
+              attachment bodies are excluded.
             </p>
             <form
               className="settings-form"
@@ -910,7 +909,7 @@ function SettingsView({
                   name="analysisEnabled"
                   defaultChecked={userSettings.analysisEnabled}
                 />{" "}
-                Enable real AI analysis
+                Allow AI analysis in Deep Checks
               </label>
               <label>
                 Daily message limit{" "}
@@ -927,9 +926,8 @@ function SettingsView({
               </button>
             </form>
             <p className="section-caption">
-              Pending and failed messages are retried automatically when you
-              open the workspace. You can still retry an individual failed
-              report from its email page.
+              Nothing is sent to the AI provider automatically. Start a Deep
+              Check from an email&apos;s page.
             </p>
           </section>
         </div>
@@ -967,7 +965,10 @@ function SettingsView({
               <li>One Gmail connection per signed-in user</li>
               <li>Manual sync remains available when monitoring is disabled</li>
               <li>30-day email and report retention</li>
-              <li>Automatic monitoring requires consent and Pub/Sub setup</li>
+              <li>
+                Automatic analysis reads metadata only, never email bodies
+              </li>
+              <li>Full content is read only in a Deep Check you start</li>
             </ul>
           </section>
         </aside>

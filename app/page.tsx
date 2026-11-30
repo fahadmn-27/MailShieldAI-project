@@ -1,10 +1,10 @@
 import { auth, signIn } from "@/auth";
+import { CONTENT_COLUMNS_OMIT } from "@/lib/email-content-core";
 import { missingConfiguration } from "@/lib/server-env";
 import { prisma } from "@/lib/db";
 import { SetupRequired } from "@/components/setup-required";
 import { RealWorkspace } from "@/components/real-workspace";
 import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
-import { scheduleAutomaticAnalysis } from "@/lib/analysis/automatic";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -47,9 +47,6 @@ export default async function Page({
         </section>
       </main>
     );
-  if (analysisProviderConfigured()) {
-    scheduleAutomaticAnalysis(session.user.id);
-  }
   const [
     connection,
     emails,
@@ -70,6 +67,7 @@ export default async function Page({
       where: { userId: session.user.id, expiresAt: { gt: new Date() } },
       orderBy: { receivedAt: "desc" },
       take: 50,
+      omit: CONTENT_COLUMNS_OMIT,
       include: {
         attachments: true,
         reports: { orderBy: { version: "desc" }, take: 1 },

@@ -1,5 +1,5 @@
 import { importLatest20 } from "@/lib/gmail/sync";
-import { scheduleAutomaticAnalysis } from "@/lib/analysis/automatic";
+import { scheduleBasicAnalysis } from "@/lib/analysis/automatic";
 import {
   home,
   operationError,
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   try {
     const user = await requireUserForMutation(request);
     const result = await importLatest20(user.id);
-    if (result.imported) scheduleAutomaticAnalysis(user.id);
+    if (result.emailIds.length) scheduleBasicAnalysis(user.id, result.emailIds);
     return home(
       request,
       `imported-${result.imported}-duplicates-${result.duplicate}`,

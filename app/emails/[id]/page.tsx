@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { normalizeStoredLinks, type AnalysisEmail } from "@/lib/analysis/types";
+import type { AnalysisEmail } from "@/lib/analysis/types";
+import { readEmailContentForOwner } from "@/lib/email-content";
+import type { BasicResult } from "@/lib/basic/engine";
 import { runDeterministicChecks } from "@/lib/analysis/deterministic";
 import Link from "next/link";
 import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
@@ -43,8 +45,10 @@ export default async function RealEmailPage({
   const [email, user] = await Promise.all([
     prisma.storedEmail.findFirst({
       where: { id, userId: session.user.id, expiresAt: { gt: new Date() } },
+      omit: { plainTextBody: true, extractedLinks: true },
       include: {
         attachments: true,
+        basicAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
         reports: {
           orderBy: { version: "desc" },
           include: {
@@ -66,13 +70,18 @@ export default async function RealEmailPage({
     cc?: string[];
     bcc?: string[];
   };
-  const links = normalizeStoredLinks(email.extractedLinks);
+  // Content exists only after a Deep Check (or for an uploaded EML file); it
+  // is decrypted here for its owner and never fetched by viewing the page.
+  const content = await readEmailContentForOwner(session.user.id, email.id);
+  const links = content?.extractedLinks ?? [];
   const headers = email.selectedHeaders as Record<string, string | null>;
+  const basic = email.basicAssessments[0]?.assessment as unknown as
+    BasicResult | undefined;
   const normalized: AnalysisEmail = {
     sender: email.sender,
     replyTo: email.replyTo,
     subject: email.subject,
-    body: email.plainTextBody,
+    body: content?.plainTextBody ?? "",
     links,
     attachments: email.attachments.map((item) => ({
       fileName: item.fileName,
@@ -158,6 +167,12 @@ export default async function RealEmailPage({
           Analysis completed and version {report?.version} was stored.
         </div>
       )}
+      {notice === "deep-check-started" && (
+        <div className="notice" role="status">
+          Deep Check started for this email. Results appear below as each engine
+          finishes.
+        </div>
+      )}
       {notice === "correction-saved" && (
         <div className="notice" role="status">
           Marked as not a threat. The original report remains unchanged.
@@ -173,6 +188,59 @@ export default async function RealEmailPage({
           This message was only partially stored. {email.parseNote}
         </div>
       )}
+
+      <section className="panel report-section" aria-labelledby="basic-title">
+        <div className="report-topline">
+          <div>
+            <p className="eyebrow">
+              BASIC ANALYSIS · METADATA ONLY · PRELIMINARY
+            </p>
+            <h2 id="basic-title">
+              {basic
+                ? basic.classification.replace("_", " ").toLowerCase()
+                : "Not analyzed yet"}
+            </h2>
+          </div>
+          {basic && (
+            <span className={`badge ${basic.level.toLowerCase()}`}>
+              {basic.score} / 100 · preliminary
+            </span>
+          )}
+        </div>
+        {basic ? (
+          <>
+            {basic.explanation.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            <p className="section-caption">
+              Not checked: {basic.notChecked.join("; ")}.
+            </p>
+          </>
+        ) : (
+          <p>
+            Basic Analysis runs automatically on new mail using metadata only.
+          </p>
+        )}
+        <form
+          className="deep-check-form"
+          action={`/api/deep-check/${email.id}`}
+          method="post"
+        >
+          <p className="section-caption">
+            A Deep Check reads this email&apos;s body, links, and attachments,
+            sends the content to the AI provider (with your AI consent), and
+            runs the full investigation. It runs only when you start it.
+          </p>
+          <label className="toggle-row">
+            <input type="checkbox" name="allowUrlSubmission" />
+            Also submit links for private scanning (urlscan.io)
+          </label>
+          <button className="button primary" type="submit">
+            <BrainCircuit size={16} />
+            Run Deep Check
+          </button>
+        </form>
+      </section>
 
       <div className="action-row report-actions">
         {!report && email.processingStatus === "FAILED" ? (
@@ -201,10 +269,8 @@ export default async function RealEmailPage({
           <span className="badge unknown">
             {email.processingStatus === "QUEUED" ||
             email.processingStatus === "ANALYZING"
-              ? "Automatic analysis in progress"
-              : user?.analysisEnabled && aiConfigured
-                ? "Automatic analysis pending"
-                : "Automatic analysis disabled"}
+              ? "AI analysis in progress"
+              : "No AI analysis yet: run a Deep Check"}
           </span>
         )}
         {report && (
@@ -400,7 +466,14 @@ export default async function RealEmailPage({
               <ShieldAlert size={14} />
               Server-converted plain text · remote content never loaded
             </div>
-            <pre className="email-body">{email.plainTextBody}</pre>
+            {content ? (
+              <pre className="email-body">{content.plainTextBody}</pre>
+            ) : (
+              <p className="section-caption">
+                The body has not been fetched. MailShield reads it only when you
+                run a Deep Check of this email.
+              </p>
+            )}
           </section>
         </div>
         <div>

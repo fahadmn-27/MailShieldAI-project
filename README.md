@@ -1,5 +1,14 @@
 # MailShield AI — Phase 4
 
+## Phase 6.1: privacy-first two-tier analysis
+
+Automatic analysis is now **metadata-only**. New Gmail messages get a **Basic Analysis** from the sender, recipients, subject, dates, and selected headers, plus sender IP and domain reputation when the user has consented to lookups. It is deterministic, makes no AI calls, and gives a preliminary result that never says an email is safe. Bodies, snippets, links, and attachments are read only in a **Deep Check**, which the user starts for one email (`POST /api/deep-check/{emailId}`); it runs the Behavioral AI, the Indicator rules, the AI Playbook Agent, and the Risk Engine under the existing consent controls. Nothing escalates automatically.
+
+- Enforcement, the exposure review, the legacy-data strategy, and who can see what: [`docs/two-tier-architecture.md`](docs/two-tier-architecture.md).
+- Google permission test for the team (no cost, dedicated test account): [`docs/oauth-permission-test.md`](docs/oauth-permission-test.md) and `scripts/oauth-scope-probe.ts`.
+- **Deployment prerequisite (unresolved):** the Google permission test has not been run with a real test account. Until it is, metadata-only access is enforced by MailShield's code only, not by Google.
+- Migrations `20261203000000_two_tier_separation` and `20261203010000_deep_check_scope` are additive. Existing plain-text bodies are untouched; `scripts/encrypt-legacy-content.ts` (dry run by default) can encrypt them only with explicit approval.
+
 ## Phase 6: investigation interface
 
 The email page shows one correlated investigation when the Playbook is enabled (`PLAYBOOK_ENABLED=true`). With the flag unset, as in production, the page is unchanged. A demo at `/demo/investigation` runs the same interface on recorded and mocked data only: it makes no API, model, or security-service calls. Screenshots are in [`docs/screenshots/phase6`](docs/screenshots/phase6/README.md).
@@ -15,7 +24,7 @@ The email page shows one correlated investigation when the Playbook is enabled (
 
 ## Phase 5: Risk Engine
 
-The Risk Engine (`lib/risk`, version `risk-1.1.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+The Risk Engine (`lib/risk`, version `risk-1.2.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
 
 - **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
 - **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.

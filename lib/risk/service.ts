@@ -1,9 +1,11 @@
 import "server-only";
+import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { runDeterministicChecks } from "../analysis/deterministic";
-import { normalizeStoredLinks } from "../analysis/types";
+import { currentTier } from "../tier-context";
+import { readEmailContentForDeepCheck } from "../email-content";
 import {
   PHISHING_PLAYBOOK,
   verdictRelevantStageIds,
@@ -20,6 +22,7 @@ import { assessRisk, type RiskInput } from "./engine";
 export async function loadRiskInput(userId: string, storedEmailId: string) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
+    omit: CONTENT_COLUMNS_OMIT,
     include: {
       attachments: true,
       reports: {
@@ -35,6 +38,15 @@ export async function loadRiskInput(userId: string, storedEmailId: string) {
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
   const report = email.reports[0] ?? null;
+  // Content is used only inside a Deep Check of this email; otherwise the
+  // indicator rules are recomputed from metadata alone.
+  const tier = currentTier();
+  const content =
+    tier?.kind === "DEEP_CHECK" &&
+    tier.userId === userId &&
+    tier.emailId === storedEmailId
+      ? await readEmailContentForDeepCheck(userId, storedEmailId)
+      : null;
 
   // Indicator engine: the report's stored findings, or the same local checks recomputed.
   const indicator: RiskInput["indicator"] = report
@@ -52,8 +64,8 @@ export async function loadRiskInput(userId: string, storedEmailId: string) {
           sender: email.sender,
           replyTo: email.replyTo,
           subject: email.subject,
-          body: email.plainTextBody,
-          links: normalizeStoredLinks(email.extractedLinks),
+          body: content?.plainTextBody ?? "",
+          links: content?.extractedLinks ?? [],
           attachments: email.attachments.map(
             ({ fileName, mimeType, sizeBytes }) => ({
               fileName,

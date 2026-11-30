@@ -84,6 +84,25 @@ function normalize(result: string | undefined): Mechanism {
   return "UNKNOWN"; // neutral, temperror, missing
 }
 
+/**
+ * SPF only, for metadata-only Basic Analysis: needs the connecting IP, the
+ * envelope sender (Return-Path), and HELO. No message bytes are used.
+ */
+export async function verifySpfOnly(
+  input: { clientIp: string; mailFrom: string; helo: string | null },
+  resolver: DnsResolver,
+): Promise<"PASS" | "FAIL" | "NONE" | "UNKNOWN"> {
+  const { spf } = await import("mailauth/lib/spf");
+  const result = (await spf({
+    ip: input.clientIp,
+    sender: input.mailFrom,
+    helo: input.helo ?? undefined,
+    mta: "mailshield.verify",
+    resolver: resolver as never,
+  })) as { status?: { result?: string } } | undefined;
+  return normalize(result?.status?.result);
+}
+
 export async function verifyEmailAuthentication(
   raw: Buffer,
   input: {

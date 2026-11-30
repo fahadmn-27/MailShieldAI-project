@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+import { after } from "next/server";
+import { startDeepCheck } from "@/lib/deep-check/service";
+import { drivePlaybookRun } from "@/lib/playbook/orchestrator";
+import { operationError, requireUserForMutation } from "@/lib/route-helpers";
+import { appOrigin } from "@/lib/server-env";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+/**
+ * Starts a Deep Check of one email: the only way MailShield reads an email's
+ * body, links, and attachments or sends them to an AI provider. Requires a
+ * signed-in, same-origin request from the email's owner.
+ */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ emailId: string }> },
+) {
+  try {
+    const user = await requireUserForMutation(request);
+    const { emailId } = await context.params;
+    if (!/^[a-z0-9]{10,40}$/i.test(emailId)) throw new Error("EMAIL_NOT_FOUND");
+    const json = request.headers
+      .get("content-type")
+      ?.includes("application/json");
+    const body = json
+      ? ((await request.json().catch(() => null)) as Record<
+          string,
+          unknown
+        > | null)
+      : Object.fromEntries((await request.formData()).entries());
+    const flag = (value: unknown) =>
+      value === true || value === "on" || value === "true";
+    const result = await startDeepCheck(user.id, emailId, {
+      allowUrlSubmission: flag(body?.allowUrlSubmission),
+      allowFileUpload: flag(body?.allowFileUpload),
+      behavioral: true,
+      playbook: true,
+    });
+    if (result.playbookRunId) {
+      const runId = result.playbookRunId;
+      after(async () => {
+        try {
+          await drivePlaybookRun(runId, Date.now() + 285_000);
+        } catch {
+          console.error("Playbook run could not be advanced", { runId });
+        }
+      });
+    }
+    if (json)
+      return NextResponse.json({
+        authorizationId: result.authorizationId,
+        content: result.content,
+        behavioral: result.behavioral,
+        behavioralError: result.behavioralError,
+        playbookRunId: result.playbookRunId,
+      });
+    return NextResponse.redirect(
+      new URL(`/emails/${emailId}?notice=deep-check-started`, appOrigin()),
+      303,
+    );
+  } catch (error) {
+    return operationError(request, error);
+  }
+}

@@ -86,6 +86,9 @@ model User {
   rawMessages        RawMessage[]
   playbookRuns       PlaybookRun[]
   riskAssessments    RiskAssessment[]
+  emailContents      EmailContent[]
+  basicAssessments   BasicAssessment[]
+  deepCheckAuthorizations DeepCheckAuthorization[]
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 }
@@ -212,8 +215,11 @@ model StoredEmail {
   recipients        Json
   subject           String?
   receivedAt        DateTime?
-  plainTextBody     String
-  extractedLinks    Json
+  /// Legacy plain-text body from before Phase 6.1. New rows leave it null:
+  /// content is fetched only by a Deep Check and stored encrypted in EmailContent.
+  plainTextBody     String?
+  /// Legacy extracted links from before Phase 6.1; empty for new rows.
+  extractedLinks    Json                  @default("[]")
   selectedHeaders   Json
   /// Full header list for Playbook header analysis. Null for emails imported before capture existed.
   rawHeaders        Json?
@@ -238,6 +244,9 @@ model StoredEmail {
   rawMessage        RawMessage?
   playbookRuns      PlaybookRun[]
   riskAssessments   RiskAssessment[]
+  content           EmailContent?
+  basicAssessments  BasicAssessment[]
+  deepCheckAuthorizations DeepCheckAuthorization[]
 
   @@unique([gmailConnectionId, gmailMessageId])
   @@unique([userId, contentHash])
@@ -527,6 +536,9 @@ model PlaybookRun {
   allowThreatIntelLookups Boolean        @default(false)
   allowUrlSubmission  Boolean            @default(false)
   allowFileUpload     Boolean            @default(false)
+  /// The Deep Check authorization this run reads content under (Phase 6.1).
+  /// Unique: one authorization starts at most one investigation.
+  deepCheckAuthorizationId String?       @unique
   createdAt         DateTime           @default(now())
   startedAt         DateTime?
   completedAt       DateTime?
@@ -660,4 +672,69 @@ model RiskAssessment {
   @@unique([storedEmailId, inputsHash])
   @@index([userId, createdAt])
   @@index([storedEmailId, createdAt])
+}
+
+/// Email body and links fetched by a user-initiated Deep Check, encrypted with
+/// AES-256-GCM (HKDF subkey, bound to owner and email). Never written by
+/// automatic (metadata-only) analysis. Deleted with its email.
+model EmailContent {
+  id             String      @id @default(cuid())
+  storedEmailId  String      @unique
+  userId         String
+  ciphertext     Bytes
+  keyVersion     String
+  sizeBytes      Int
+  /// Keyed hashes of link hostnames, so similar-message search needs no plain text.
+  linkHostHashes String[]    @default([])
+  source         String
+  fetchedAt      DateTime    @default(now())
+  expiresAt      DateTime
+  storedEmail    StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// The user's explicit request to Deep Check one email. Content can be fetched,
+/// read, or sent to an AI provider only under a valid record for that email.
+model DeepCheckAuthorization {
+  id                 String      @id @default(cuid())
+  userId             String
+  storedEmailId      String
+  /// What the user asked for: FULL (Behavioral AI + Playbook),
+  /// BEHAVIORAL_ONLY (Analyze button), or PLAYBOOK_ONLY (Start investigation).
+  scope              String      @default("FULL")
+  /// Set when the Behavioral AI has run under this authorization (single use).
+  behavioralUsedAt   DateTime?
+  allowUrlSubmission Boolean     @default(false)
+  allowFileUpload    Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  storedEmail        StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([storedEmailId, userId])
+  @@index([expiresAt])
+}
+
+/// Automatic metadata-only (Basic Analysis) result. Preliminary by design:
+/// it never classifies an email as safe.
+model BasicAssessment {
+  id             String      @id @default(cuid())
+  storedEmailId  String
+  userId         String
+  version        String
+  inputsHash     String
+  score          Int
+  level          String
+  classification String
+  assessment     Json
+  createdAt      DateTime    @default(now())
+  storedEmail    StoredEmail @relation(fields: [storedEmailId], references: [id], onDelete: Cascade)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storedEmailId, inputsHash])
+  @@index([userId, createdAt])
 }

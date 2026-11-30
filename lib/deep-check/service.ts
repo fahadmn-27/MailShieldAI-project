@@ -1,0 +1,157 @@
+import "server-only";
+import { Prisma } from "../generated/prisma/client";
+import { prisma } from "../db";
+import { assertDeepCheck } from "../tier-context";
+import { fetchFullMessage } from "../gmail/content-client";
+import { storeEmailContent } from "../email-content";
+import { analysisProviderConfigured } from "../analysis/provider-config";
+import { analyzeStoredEmail } from "../analysis/analyze";
+import { playbookEnabled, startPlaybookRun } from "../playbook/orchestrator";
+import { computeRiskAssessment } from "../risk/service";
+import { createDeepCheckAuthorization, withDeepCheck } from "./authorization";
+
+/*
+ * Deep Check: the user-initiated full investigation of one email. Nothing
+ * here is reachable from automatic work. It creates the authorization, then
+ * inside it fetches the content (if not stored yet), runs the Behavioral AI,
+ * starts the Playbook, and updates the Risk Engine assessment.
+ */
+
+export type DeepCheckOptions = {
+  allowUrlSubmission: boolean;
+  allowFileUpload: boolean;
+  /** Run the Behavioral AI (needs the user's AI consent and a configured provider). */
+  behavioral: boolean;
+  /** Start the AI Playbook Agent (needs PLAYBOOK_ENABLED). */
+  playbook: boolean;
+};
+
+/** Makes the email's content available for this Deep Check. */
+export async function ensureEmailContent(userId: string, emailId: string) {
+  assertDeepCheck(userId, emailId, "ensureEmailContent");
+  const email = await prisma.storedEmail.findFirst({
+    where: { id: emailId, userId, expiresAt: { gt: new Date() } },
+    select: {
+      id: true,
+      source: true,
+      gmailMessageId: true,
+      gmailConnection: true,
+      plainTextBody: true,
+      expiresAt: true,
+      content: { select: { id: true } },
+      _count: { select: { attachments: true } },
+    },
+  });
+  if (!email) throw new Error("EMAIL_NOT_FOUND");
+  if (email.content || email.plainTextBody !== null) return "STORED" as const;
+  if (email.source !== "GMAIL" || !email.gmailMessageId)
+    return "UNAVAILABLE" as const;
+  const connection = email.gmailConnection;
+  if (
+    !connection ||
+    connection.userId !== userId ||
+    connection.status !== "CONNECTED"
+  )
+    throw new Error("GMAIL_NOT_CONNECTED");
+  const parsed = await fetchFullMessage(connection, {
+    userId,
+    emailId,
+    gmailMessageId: email.gmailMessageId,
+  });
+  await storeEmailContent(
+    userId,
+    emailId,
+    {
+      plainTextBody: parsed.plainTextBody,
+      extractedLinks: parsed.extractedLinks,
+    },
+    "GMAIL",
+    email.expiresAt,
+  );
+  await prisma.storedEmail.update({
+    where: { id: emailId },
+    data: {
+      // The full header list (for header analysis) and attachment metadata
+      // and hashes, now that the user asked for a full investigation.
+      rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
+      contentTruncated: parsed.contentTruncated,
+      parseNote: parsed.parseNote,
+      ...(email._count.attachments === 0 && parsed.attachments.length
+        ? { attachments: { create: parsed.attachments } }
+        : {}),
+    },
+  });
+  return "FETCHED" as const;
+}
+
+export async function startDeepCheck(
+  userId: string,
+  emailId: string,
+  options: DeepCheckOptions,
+) {
+  const authorization = await createDeepCheckAuthorization(
+    userId,
+    emailId,
+    {
+      allowUrlSubmission: options.allowUrlSubmission,
+      allowFileUpload: options.allowFileUpload,
+    },
+    options.behavioral && options.playbook
+      ? "FULL"
+      : options.playbook
+        ? "PLAYBOOK_ONLY"
+        : "BEHAVIORAL_ONLY",
+  );
+  return withDeepCheck(authorization.id, { userId, emailId }, async () => {
+    const content = await ensureEmailContent(userId, emailId);
+    let behavioral: "COMPLETED" | "SKIPPED_NO_CONSENT" | "SKIPPED" | "FAILED" =
+      "SKIPPED";
+    let behavioralError: string | null = null;
+    if (options.behavioral && content !== "UNAVAILABLE") {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { analysisEnabled: true },
+      });
+      if (!user?.analysisEnabled || !analysisProviderConfigured())
+        behavioral = "SKIPPED_NO_CONSENT";
+      else
+        try {
+          const existing = await prisma.analysisReport.count({
+            where: { storedEmailId: emailId, userId },
+          });
+          await analyzeStoredEmail(userId, emailId, {
+            reanalyze: existing > 0,
+          });
+          behavioral = "COMPLETED";
+        } catch (error) {
+          behavioral = "FAILED";
+          behavioralError =
+            error instanceof Error && /^[A-Z_]{3,60}$/.test(error.message)
+              ? error.message
+              : "ANALYSIS_FAILED";
+        }
+    }
+    let playbookRunId: string | null = null;
+    if (options.playbook && playbookEnabled()) {
+      const { run } = await startPlaybookRun(
+        userId,
+        emailId,
+        "USER",
+        undefined,
+        {
+          authorizationId: authorization.id,
+        },
+      );
+      playbookRunId = run.id;
+    }
+    // The assessment is recomputed when the Playbook finishes, too.
+    await computeRiskAssessment(userId, emailId).catch(() => null);
+    return {
+      authorizationId: authorization.id,
+      content,
+      behavioral,
+      behavioralError,
+      playbookRunId,
+    };
+  });
+}

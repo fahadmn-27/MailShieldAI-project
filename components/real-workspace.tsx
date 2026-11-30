@@ -15,7 +15,7 @@ import {
   type RealNotification,
 } from "./real-workspace-client";
 
-type EmailRow = StoredEmail & {
+type EmailRow = Omit<StoredEmail, "plainTextBody" | "extractedLinks"> & {
   attachments: EmailAttachment[];
   reports: AnalysisReport[];
 };
