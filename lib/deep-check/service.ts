@@ -16,8 +16,9 @@ import { createDeepCheckAuthorization, withDeepCheck } from "./authorization";
 /*
  * Deep Check: the user-initiated full investigation of one email. Nothing
  * here is reachable from automatic work. It creates the authorization, then
- * inside it fetches the content (if not stored yet), runs the Behavioral AI,
- * starts the Playbook, and updates the Risk Engine assessment.
+ * inside it fetches the content (if not stored yet), starts the Playbook,
+ * runs the Behavioral AI while the Playbook proceeds, and updates the Risk
+ * Engine assessment.
  */
 
 export type DeepCheckOptions = {
@@ -27,6 +28,8 @@ export type DeepCheckOptions = {
   behavioral: boolean;
   /** Start the AI Playbook Agent (needs PLAYBOOK_ENABLED). */
   playbook: boolean;
+  /** Called as soon as the Playbook run exists, so it can start immediately. */
+  onPlaybookStarted?: (runId: string) => void;
 };
 
 /** Makes the email's content available for this Deep Check. */
@@ -107,6 +110,23 @@ export async function startDeepCheck(
   );
   return withDeepCheck(authorization.id, { userId, emailId }, async () => {
     const content = await ensureEmailContent(userId, emailId);
+    // Phase 6.4: the Playbook investigation starts before the Behavioral AI,
+    // so the two independent engines run concurrently (the caller drives the
+    // run as soon as it exists). Both use the same authorization and consent.
+    let playbookRunId: string | null = null;
+    if (options.playbook && playbookEnabled()) {
+      const { run } = await startPlaybookRun(
+        userId,
+        emailId,
+        "USER",
+        undefined,
+        {
+          authorizationId: authorization.id,
+        },
+      );
+      playbookRunId = run.id;
+      options.onPlaybookStarted?.(run.id);
+    }
     let behavioral: "COMPLETED" | "SKIPPED_NO_CONSENT" | "SKIPPED" | "FAILED" =
       "SKIPPED";
     let behavioralError: string | null = null;
@@ -133,19 +153,6 @@ export async function startDeepCheck(
               ? error.message
               : "ANALYSIS_FAILED";
         }
-    }
-    let playbookRunId: string | null = null;
-    if (options.playbook && playbookEnabled()) {
-      const { run } = await startPlaybookRun(
-        userId,
-        emailId,
-        "USER",
-        undefined,
-        {
-          authorizationId: authorization.id,
-        },
-      );
-      playbookRunId = run.id;
     }
     // The assessment is recomputed when the Playbook finishes, too.
     await computeRiskAssessment(

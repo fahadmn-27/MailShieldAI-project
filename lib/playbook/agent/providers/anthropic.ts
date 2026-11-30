@@ -24,7 +24,7 @@ export class AnthropicProvider implements AgentModelProvider {
   constructor(
     readonly model: string,
     apiKey: string,
-    readonly rates: { input: number | null; output: number | null },
+    readonly rates: AgentModelProvider["rates"],
     private effort: Effort = "medium",
     private maxTokens = 16_000,
     baseURL?: string,

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  DEEP_CHECK_STATE_TEXT,
+  type DeepCheckState,
+} from "@/lib/deep-check-state";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -45,7 +49,7 @@ export type RealEmail = {
   } | null;
   /** Automatic, metadata-only, preliminary result. */
   basic: { classification: string; score: number; level: string } | null;
-  deepChecked: boolean;
+  deepState: DeepCheckState;
   labelKeys: string[];
 };
 
@@ -212,8 +216,16 @@ function RealEmailTable({ emails }: { emails: RealEmail[] }) {
                       {readable(email.report.classification)}
                     </span>
                   </>
-                ) : email.deepChecked ? (
-                  <span className="badge low">Deep Checked</span>
+                ) : email.deepState !== "NONE" ? (
+                  <span
+                    className={`badge ${
+                      ["COMPLETE", "VERDICT_READY"].includes(email.deepState)
+                        ? "low"
+                        : "medium"
+                    }`}
+                  >
+                    {DEEP_CHECK_STATE_TEXT[email.deepState]}
+                  </span>
                 ) : (
                   <Link
                     className="text-link"

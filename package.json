@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "evaluate": "tsx scripts/evaluate.ts",
     "evaluate:playbook": "tsx scripts/playbook-eval.ts",
+    "benchmark:performance": "tsx scripts/performance-benchmark.ts",
     "format:check": "prettier --check .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev"

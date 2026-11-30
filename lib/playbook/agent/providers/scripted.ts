@@ -17,6 +17,7 @@ import type {
 type Brief = {
   currentStage: {
     id: string;
+    decisionQuestion?: string | null;
     actions: {
       actionId: string;
       mandatory: boolean;
@@ -25,7 +26,42 @@ type Brief = {
     }[];
   };
   availableTools: string[];
+  /** Phase 6.4 briefs: results the backend collected before the first turn. */
+  preCollected?: (ToolReply & { tool: string; args: unknown })[];
+  /** True for the Phase 6.4 brief, whose prompt asks to batch records and completion. */
+  batch: boolean;
 };
+
+/** Reads both the baseline brief and the compact Phase 6.4 brief. */
+function parseBrief(text: string): Brief {
+  const raw = JSON.parse(text) as Record<string, unknown>;
+  if (raw.currentStage) return { ...(raw as Brief), batch: false };
+  const stage = raw.stage as {
+    id: string;
+    decisionQuestion?: string;
+    actions: {
+      id: string;
+      mandatory: boolean;
+      notApplicableWhen?: string;
+      playbookTools: string[];
+    }[];
+  };
+  return {
+    currentStage: {
+      id: stage.id,
+      decisionQuestion: stage.decisionQuestion ?? null,
+      actions: stage.actions.map((action) => ({
+        actionId: action.id,
+        mandatory: action.mandatory,
+        notApplicableWhen: action.notApplicableWhen ?? null,
+        playbookTools: action.playbookTools,
+      })),
+    },
+    availableTools: raw.availableTools as string[],
+    preCollected: raw.preCollected as Brief["preCollected"],
+    batch: true,
+  };
+}
 type ToolReply = {
   status: string;
   reason: string | null;
@@ -34,6 +70,13 @@ type ToolReply = {
   result: unknown;
 };
 type Observed = { key: string; observation: string; source: string | null };
+
+/** Tools whose effect needs no result before records (validated in-turn by rank). */
+const CONTROL_NAMES = new Set([
+  "submit_verdict",
+  "propose_actions",
+  "write_report",
+]);
 
 const NO_ARG_TOOLS = [
   "get_email_metadata",
@@ -135,24 +178,47 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
           }
           replies.set(result.callId, { ...sent, reply });
         }
-        if (userText) brief = JSON.parse(userText) as Brief;
+        if (userText) {
+          brief = parseBrief(userText);
+          // Results the backend pre-collected count as replies already seen.
+          for (const item of brief.preCollected ?? [])
+            replies.set(`pre_${replies.size + 1}`, {
+              name: item.tool,
+              args: item.args,
+              reply: item,
+            });
+        }
         if (!brief) return step([], "No brief.");
         const stageId = brief.currentStage.id;
+        const have = (name: string, args: unknown = {}) =>
+          [...replies.values()].some(
+            (item) =>
+              item.name === name &&
+              JSON.stringify(item.args ?? {}) === JSON.stringify(args),
+          );
+
+        // Phase 6.4 prompt ("all independent tool calls in one turn; record
+        // and complete as soon as the results allow"): calls are carried
+        // forward and sent together while no result is still needed.
+        let carry: AgentToolCall[] = [];
+        const needsResults = (list: AgentToolCall[]) =>
+          list.some((item) => !CONTROL_NAMES.has(item.name));
 
         if (phase === 0) {
           phase = 1;
-          const calls = NO_ARG_TOOLS.filter((name) => available.has(name)).map(
-            (name) => call(name),
-          );
+          const calls = NO_ARG_TOOLS.filter(
+            (name) => available.has(name) && !have(name),
+          ).map((name) => call(name));
           if (available.has("run_indicator_rules"))
-            calls.push(
-              call("run_indicator_rules", { category: "sender" }),
-              call("run_indicator_rules", { category: "content" }),
+            for (const category of ["sender", "content"])
+              if (!have("run_indicator_rules", { category }))
+                calls.push(call("run_indicator_rules", { category }));
+          if (calls.length && brief.batch) carry = calls;
+          else if (calls.length)
+            return step(
+              calls,
+              `Stage ${stageId}: gathering data with the stage's listing tools.`,
             );
-          return step(
-            calls,
-            `Stage ${stageId}: gathering data with the stage's listing tools.`,
-          );
         }
 
         if (phase === 1) {
@@ -168,7 +234,10 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
             urls?: { id: string }[];
           };
           for (const url of urls.urls ?? []) {
-            if (available.has("inspect_url"))
+            if (
+              available.has("inspect_url") &&
+              !have("inspect_url", { urlId: url.id })
+            )
               calls.push(call("inspect_url", { urlId: url.id }));
             if (available.has("check_url_reputation"))
               calls.push(call("check_url_reputation", { urlId: url.id }));
@@ -177,7 +246,10 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
             attachments?: { id: string }[];
           };
           for (const file of files.attachments ?? []) {
-            if (available.has("static_scan_attachment"))
+            if (
+              available.has("static_scan_attachment") &&
+              !have("static_scan_attachment", { attachmentId: file.id })
+            )
               calls.push(
                 call("static_scan_attachment", { attachmentId: file.id }),
               );
@@ -264,17 +336,76 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
                 lessonsLearned: "Recorded by the reference policy.",
               }),
             );
-          if (calls.length)
+          if (brief.batch) {
+            carry = [...carry, ...calls];
+            if (needsResults(carry))
+              return step(
+                carry,
+                `Stage ${stageId}: all independent checks in one turn.`,
+              );
+          } else if (calls.length)
             return step(
               calls,
               `Stage ${stageId}: following up on listed indicators.`,
             );
         }
 
+        const completeCall = () => {
+          const question = brief!.currentStage.decisionQuestion;
+          const flagged = [...replies.values()]
+            .flatMap((item) => item.reply.evidence ?? [])
+            .filter((entry) =>
+              ["SUSPICIOUS", "MALICIOUS"].includes(entry.observation),
+            );
+          const unknown = [...replies.values()].some(
+            (item) => !["OK", "REJECTED"].includes(item.reply.status),
+          );
+          // "Are the headers authentic?" -> NO when flagged; "... found?" -> YES when flagged.
+          const asksAuthentic = question?.startsWith("Are") ?? false;
+          const decision = !question
+            ? "NOT_APPLICABLE"
+            : flagged.length
+              ? asksAuthentic
+                ? "NO"
+                : "YES"
+              : unknown
+                ? "UNKNOWN"
+                : asksAuthentic
+                  ? "YES"
+                  : "NO";
+          return {
+            decision,
+            question,
+            call: call("complete_stage", {
+              summary: `Stage ${stageId}: ${flagged.length} suspicious or malicious finding(s)${unknown ? "; some tools returned no result" : ""}.`,
+              decision,
+              nextStepRationale: flagged.length
+                ? "Findings raise the suspicion score; continue to the next playbook stage."
+                : "All actions recorded; continue to the next playbook stage.",
+            }),
+          };
+        };
+
         if (phase === 2) {
           phase = 3;
+          // Control calls sent in this same turn (verdict, proposals, report)
+          // run before the records; the backend still validates each record
+          // against the calls that actually succeeded.
+          const sameTurn = carry
+            .filter((item) => CONTROL_NAMES.has(item.name))
+            .map((item) => ({
+              name: item.name,
+              args: item.args,
+              reply: {
+                status: "OK",
+                reason: null,
+                evidenceKeys: [],
+                evidence: [],
+                result: null,
+              } as ToolReply,
+            }));
           const calls = brief.currentStage.actions.map((action) => {
-            const related = [...replies.values()].filter((item) =>
+            const related = [...replies.values(), ...sameTurn].filter((item) =>
               toolIdsOf(item.name).some((id) =>
                 action.playbookTools.includes(id),
               ),
@@ -336,6 +467,15 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
               evidenceRefs: keys.slice(0, 20),
             });
           });
+          if (brief.batch) {
+            // Phase 6.4 prompt: record every action and complete in one turn.
+            phase = 4;
+            const completion = completeCall();
+            return step(
+              [...carry, ...calls, completion.call],
+              `Stage ${stageId}: recording each action and completing. Decision for "${completion.question ?? "no decision"}": ${completion.decision}.`,
+            );
+          }
           return step(
             calls,
             `Stage ${stageId}: recording each action from the tool results.`,
@@ -343,41 +483,10 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
         }
 
         phase = 4;
-        const question = (
-          brief.currentStage as { decisionQuestion?: string | null }
-        ).decisionQuestion;
-        const flagged = [...replies.values()]
-          .flatMap((item) => item.reply.evidence ?? [])
-          .filter((entry) =>
-            ["SUSPICIOUS", "MALICIOUS"].includes(entry.observation),
-          );
-        const unknown = [...replies.values()].some(
-          (item) => !["OK", "REJECTED"].includes(item.reply.status),
-        );
-        // "Are the headers authentic?" -> NO when flagged; "... found?" -> YES when flagged.
-        const asksAuthentic = question?.startsWith("Are") ?? false;
-        const decision = !question
-          ? "NOT_APPLICABLE"
-          : flagged.length
-            ? asksAuthentic
-              ? "NO"
-              : "YES"
-            : unknown
-              ? "UNKNOWN"
-              : asksAuthentic
-                ? "YES"
-                : "NO";
+        const completion = completeCall();
         return step(
-          [
-            call("complete_stage", {
-              summary: `Stage ${stageId}: ${flagged.length} suspicious or malicious finding(s)${unknown ? "; some tools returned no result" : ""}.`,
-              decision,
-              nextStepRationale: flagged.length
-                ? "Findings raise the suspicion score; continue to the next playbook stage."
-                : "All actions recorded; continue to the next playbook stage.",
-            }),
-          ],
-          `Decision for "${question ?? "no decision"}": ${decision}.`,
+          [completion.call],
+          `Decision for "${completion.question ?? "no decision"}": ${completion.decision}.`,
         );
       },
     };

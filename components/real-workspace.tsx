@@ -5,6 +5,7 @@ import type {
   Notification,
   StoredEmail,
 } from "@/lib/generated/prisma/client";
+import { deepCheckState } from "@/lib/deep-check-state";
 import type { Session } from "next-auth";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/auth";
@@ -19,7 +20,11 @@ type EmailRow = Omit<StoredEmail, "plainTextBody" | "extractedLinks"> & {
   attachments: EmailAttachment[];
   reports: AnalysisReport[];
   basicAssessments: { classification: string; score: number; level: string }[];
-  playbookRuns: { id: string }[];
+  playbookRuns: {
+    status: string;
+    verdictAt: Date | null;
+    activeKey: string | null;
+  }[];
 };
 
 type NotificationRow = Notification & {
@@ -190,7 +195,8 @@ export function RealWorkspace({
           level: email.basicAssessments[0].level,
         }
       : null,
-    deepChecked: email.reports.length > 0 || email.playbookRuns.length > 0,
+    deepState: deepCheckState(email.playbookRuns, email.reports.length > 0)
+      .state,
     labelKeys: Array.isArray(email.gmailLabelKeys)
       ? email.gmailLabelKeys.filter(
           (item): item is string => typeof item === "string",

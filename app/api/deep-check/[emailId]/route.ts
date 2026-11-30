@@ -33,11 +33,19 @@ export async function POST(
       : Object.fromEntries((await request.formData()).entries());
     const flag = (value: unknown) =>
       value === true || value === "on" || value === "true";
+    // The Playbook is driven as soon as its run exists, concurrently with
+    // the Behavioral AI; after() keeps the work alive past the response.
+    let driving: Promise<unknown> | null = null;
     const result = await startDeepCheck(user.id, emailId, {
       allowUrlSubmission: flag(body?.allowUrlSubmission),
       allowFileUpload: flag(body?.allowFileUpload),
       behavioral: true,
       playbook: true,
+      onPlaybookStarted: (runId) => {
+        driving = drivePlaybookRun(runId, Date.now() + 285_000).catch(() =>
+          console.error("Playbook run could not be advanced", { runId }),
+        );
+      },
     });
     // Update the Gmail label with the new result (only with label consent).
     try {
@@ -46,14 +54,10 @@ export async function POST(
     } catch {
       /* retried by the scheduler */
     }
-    if (result.playbookRunId) {
-      const runId = result.playbookRunId;
+    if (driving) {
+      const work = driving;
       after(async () => {
-        try {
-          await drivePlaybookRun(runId, Date.now() + 285_000);
-        } catch {
-          console.error("Playbook run could not be advanced", { runId });
-        }
+        await work;
       });
     }
     if (json)

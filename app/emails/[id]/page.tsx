@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { DEEP_CHECK_STATE_TEXT, deepCheckState } from "@/lib/deep-check-state";
 import { qualifiesForMaliciousLabel } from "@/lib/gmail/label-core";
 import {
   ArrowLeft,
@@ -57,7 +58,13 @@ export default async function RealEmailPage({
         basicAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
         gmailConnection: { select: { status: true, labelsEnabled: true } },
         playbookRuns: {
-          where: { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+          // Finished, or with its validated verdict already published.
+          where: {
+            OR: [
+              { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+              { verdictAt: { not: null } },
+            ],
+          },
           take: 1,
           select: { id: true },
         },
@@ -113,7 +120,18 @@ export default async function RealEmailPage({
     session.user.id,
     email.id,
   ).catch(() => null);
+  // Deep Check state: a summary is shown as the Deep Check result only once
+  // a Deep Check reached its validated verdict (never for a run in progress
+  // or one that failed before its verdict).
+  const runs = await prisma.playbookRun.findMany({
+    where: { storedEmailId: email.id, userId: session.user.id },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { status: true, verdictAt: true, activeKey: true },
+  });
+  const deepState = deepCheckState(runs, email.reports.length > 0);
   const deepRisk =
+    deepState.deepChecked &&
     riskResult?.assessment.coverage === "CONTENT_ANALYZED"
       ? riskResult.assessment
       : null;
@@ -247,13 +265,18 @@ export default async function RealEmailPage({
               preliminary
             </span>
           )}
-          {activeRun ? (
-            <span className="badge medium">Deep Check in progress</span>
-          ) : deepSummary ? (
-            <span className="badge low">Deep Checked</span>
-          ) : (
-            <span className="badge unknown">No Deep Check yet</span>
-          )}
+          <span
+            className={`badge ${
+              deepState.state === "COMPLETE" ||
+              deepState.state === "VERDICT_READY"
+                ? "low"
+                : deepState.state === "NONE"
+                  ? "unknown"
+                  : "medium"
+            }`}
+          >
+            {DEEP_CHECK_STATE_TEXT[deepState.state]}
+          </span>
         </div>
       </div>
       {noticeEntry && (
@@ -296,6 +319,13 @@ export default async function RealEmailPage({
           emailId={email.id}
           summary={deepSummary}
           inProgress={Boolean(activeRun)}
+          incomplete={
+            deepState.state === "INCOMPLETE"
+              ? "verdict"
+              : deepState.state === "DOCS_INCOMPLETE"
+                ? "report"
+                : null
+          }
           source={email.source}
           aiEnabled={Boolean(user?.analysisEnabled) && aiConfigured}
           disabledReason={deepDisabledReason}

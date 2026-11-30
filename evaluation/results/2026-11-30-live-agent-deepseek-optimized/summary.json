@@ -1,0 +1,68 @@
+{
+  "kind": "live-benchmark",
+  "model": "deepseek/deepseek-flash",
+  "promptVersion": "playbook-agent-1.1.0",
+  "tuning": {
+    "name": "optimized",
+    "prefetch": true,
+    "parallelTools": 4,
+    "compactContext": true
+  },
+  "cacheCondition": "cold: a fresh lookup cache, as in the recorded baseline; DeepSeek's provider prompt cache as reported",
+  "failure": "AGENT_PROVIDER_ERROR",
+  "budget": {
+    "capUsd": 0.04,
+    "reserve": "worst case per call: request at 2 chars/token + 4,000 output tokens, peak prices",
+    "largestReserveUsd": 0.008457,
+    "refusedCalls": 1
+  },
+  "playbookDurationMs": 76265,
+  "timeToVerdictMs": 76265,
+  "modelCalls": 14,
+  "inputTokens": 61260,
+  "cachedInputTokens": 38272,
+  "outputTokens": 11241,
+  "playbookCostUsdEstimated": 0.031866,
+  "costBasis": "Estimated at peak cache-miss rates (0.30 in / 1.20 out USD per million tokens), cached tokens priced as uncached.",
+  "externalRequests": {
+    "api.abuseipdb.com": 1,
+    "cloudflare-dns.com": 3,
+    "api.ipinfo.io": 1,
+    "www.virustotal.com": 2,
+    "urlscan.io": 3
+  },
+  "lookupCache": {
+    "hits": 0,
+    "misses": 5,
+    "writes": 5
+  },
+  "verdict": null,
+  "proposedVerdict": null,
+  "securityGaps": [],
+  "unknownEvidence": [],
+  "actionsRecorded": 0,
+  "rejectedCalls": 0,
+  "behavioral": {
+    "measured": false,
+    "reason": "Worst case $0.0162 does not fit the remaining cap."
+  },
+  "balanceBefore": {
+    "available": true,
+    "balances": [
+      {
+        "currency": "USD",
+        "total": "2.03"
+      }
+    ]
+  },
+  "balanceAfter": {
+    "available": true,
+    "balances": [
+      {
+        "currency": "USD",
+        "total": "2.03"
+      }
+    ]
+  },
+  "stages": []
+}

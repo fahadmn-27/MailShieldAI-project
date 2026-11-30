@@ -73,6 +73,11 @@ export type Indicators = {
 
 export type ToolRuntime = {
   context: InvestigationContext;
+  /**
+   * Phase 6.4 compact context: earlier stages' prose summaries are shortened
+   * in what the model sees. Evidence, gaps, and stored records are complete.
+   */
+  compact?: boolean;
   backend: ExternalToolBackend;
   indicators: Indicators;
   /**
@@ -1091,7 +1096,7 @@ tool({
     "All recorded actions, evidence (with keys to cite), and coverage gaps from earlier stages of this investigation.",
   schema: noArgs,
   jsonSchema: NO_ARGS,
-  run: async ({ context }) => ({
+  run: async ({ context, compact }) => ({
     status: "OK",
     data: {
       stages: context.priorStages.map((stage) => ({
@@ -1101,7 +1106,10 @@ tool({
           actionId: action.actionId,
           outcome: action.outcome,
           reason: action.reason ?? null,
-          summary: action.summary,
+          summary:
+            compact && action.summary.length > 160
+              ? `${action.summary.slice(0, 160)}…`
+              : action.summary,
         })),
         evidence: stage.evidence.map((item) => ({
           key: item.dedupKey,

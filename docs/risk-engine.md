@@ -1,4 +1,4 @@
-# Risk Engine (`risk-1.2.0`)
+# Risk Engine (`risk-1.3.0`)
 
 The Risk Engine correlates MailShield's three independent analysis engines into one explainable risk assessment. It is deterministic: the same inputs always give the same score, verdict, and explanation. It uses no model calls.
 
@@ -116,3 +116,7 @@ A user's "not a threat" correction is shown but does not change the score.
 ## Changes in `risk-1.2.0`
 
 A `domain` family (cap 0.6) holds sender and Reply-To domain reputation, used by metadata-only Basic Analysis (`domainrep:<domain>` evidence). A MALICIOUS domain verdict weighs 0.55 and a SUSPICIOUS one 0.35. Like IP reputation, a flagged domain is never CONFIRMED_MALICIOUS, because a domain can be spoofed or shared. Assessments without domain evidence are unchanged.
+
+## Changes in `risk-1.3.0`
+
+The AI Playbook Agent's stance is taken from a run whose validated verdict was published when its verdict stage completed (`PlaybookRun.verdictAt`, Phase 6.4), even while the post-incident documentation stage is still running or after it failed. Every evidence and verdict stage is complete at that point, and the verdict is the same backend-guarded value the finished run records. Runs that fail before their verdict stage are still `NOT_RUN`. Assessments of finished runs are unchanged.

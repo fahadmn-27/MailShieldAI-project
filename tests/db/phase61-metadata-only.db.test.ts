@@ -846,7 +846,7 @@ test(
         none,
         "PLAYBOOK_ONLY",
       );
-      const { run } = await orchestrator.startPlaybookRun(
+      const { run: firstRun } = await orchestrator.startPlaybookRun(
         userId,
         email.id,
         "USER",
@@ -859,47 +859,91 @@ test(
         },
         { authorizationId: live.id },
       );
-      const scripted = new ScriptedAnalystProvider();
-      let modelCalls = 0;
-      const revoking = {
-        provider: scripted.provider,
-        model: scripted.model,
-        rates: scripted.rates,
-        startSession(system: string, tools: unknown[]) {
-          const session = scripted.startSession(system, tools as never);
-          return {
-            async next(input: unknown) {
-              modelCalls++;
-              const step = await session.next(input as never);
-              // Revoke after the first model call of the run.
-              await prisma.deepCheckAuthorization.update({
-                where: { id: live.id },
-                data: { revokedAt: new Date() },
-              });
-              return step;
-            },
-          };
-        },
-      };
-      const executors = createAgentExecutors(
-        PHISHING_PLAYBOOK.stages,
-        revoking,
-        mockBackend(),
+      const { BASELINE_TUNING, OPTIMIZED_TUNING } = await load(
+        "lib/playbook/agent/tuning.ts",
       );
-      const firstStage = await orchestrator.advancePlaybookRun(run.id, {
-        executors,
-      });
-      assert.equal(modelCalls, 1, "no model call after revocation");
-      assert.notEqual(firstStage.state, "STAGE_DONE");
-      const next = await orchestrator.advancePlaybookRun(run.id, {
-        executors,
-        now: () => new Date(Date.now() + 3_600_000),
-      });
-      assert.deepEqual(next, {
-        state: "RUN_FAILED",
-        errorCode: "DEEP_CHECK_AUTHORIZATION_REQUIRED",
-      });
-      assert.equal(modelCalls, 1, "the resumed stage made no model call");
+      for (const tuning of [BASELINE_TUNING, OPTIMIZED_TUNING]) {
+        const auth =
+          tuning === BASELINE_TUNING
+            ? live
+            : await authz.createDeepCheckAuthorization(
+                userId,
+                email.id,
+                none,
+                "PLAYBOOK_ONLY",
+              );
+        const run =
+          tuning === BASELINE_TUNING
+            ? firstRun
+            : (
+                await orchestrator.startPlaybookRun(
+                  userId,
+                  email.id,
+                  "USER",
+                  {
+                    engine: "AI_AGENT",
+                    agentProvider: "scripted",
+                    agentModel: "reference-policy-1",
+                    toolMode: "mock",
+                    reason: "TEST",
+                  },
+                  { authorizationId: auth.id },
+                )
+              ).run;
+        const scripted = new ScriptedAnalystProvider();
+        let modelCalls = 0;
+        const revoking = {
+          provider: scripted.provider,
+          model: scripted.model,
+          rates: scripted.rates,
+          startSession(system: string, tools: unknown[]) {
+            const session = scripted.startSession(system, tools as never);
+            return {
+              async next(input: unknown) {
+                modelCalls++;
+                const step = await session.next(input as never);
+                // Revoke after the first model call of the run.
+                await prisma.deepCheckAuthorization.update({
+                  where: { id: auth.id },
+                  data: { revokedAt: new Date() },
+                });
+                return step;
+              },
+            };
+          },
+        };
+        const executors = createAgentExecutors(
+          PHISHING_PLAYBOOK.stages,
+          revoking,
+          mockBackend(),
+          undefined,
+          tuning,
+        );
+        const firstStage = await orchestrator.advancePlaybookRun(run.id, {
+          executors,
+        });
+        assert.equal(modelCalls, 1, "no model call after revocation");
+        // Baseline: the stage needed more turns and stops. Optimized: the
+        // stage's only turn (records and completion, no tool) was already
+        // made before the revocation, so the stage may finish; the next
+        // stage is refused either way.
+        if (tuning === BASELINE_TUNING)
+          assert.notEqual(firstStage.state, "STAGE_DONE");
+        let next = await orchestrator.advancePlaybookRun(run.id, {
+          executors,
+          now: () => new Date(Date.now() + 3_600_000),
+        });
+        if (next.state === "STAGE_DONE")
+          next = await orchestrator.advancePlaybookRun(run.id, {
+            executors,
+            now: () => new Date(Date.now() + 7_200_000),
+          });
+        assert.deepEqual(next, {
+          state: "RUN_FAILED",
+          errorCode: "DEEP_CHECK_AUTHORIZATION_REQUIRED",
+        });
+        assert.equal(modelCalls, 1, "the resumed stage made no model call");
+      }
     } finally {
       await prisma.user.delete({ where: { id: userId } });
     }

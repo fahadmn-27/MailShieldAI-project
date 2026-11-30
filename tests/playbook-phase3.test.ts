@@ -6,6 +6,8 @@ import { PHISHING_PLAYBOOK, stageByOrdinal } from "../lib/playbook/definition";
 import {
   createAgentExecutors,
   createAgentStageExecutor,
+  AGENT_LIMITS,
+  NO_SUBMISSION_CONSENT,
 } from "../lib/playbook/agent/executor";
 import { runInvestigationInMemory } from "../lib/playbook/agent/in-memory";
 import type {
@@ -26,6 +28,7 @@ import {
 import { selectedAnalysisProvider } from "../lib/analysis/provider-config";
 import { permittedDataTools } from "../lib/playbook/agent/toolbox";
 import { AGENT_SYSTEM_PROMPT } from "../lib/playbook/agent/prompt";
+import { BASELINE_TUNING } from "../lib/playbook/agent/tuning";
 import {
   configuredBackend,
   mockBackend,
@@ -63,7 +66,11 @@ test("the agent provider is configured separately from the Behavioral engine and
     [provider.provider, provider.model],
     ["deepseek", "deepseek-flash"],
   );
-  assert.deepEqual(provider.rates, { input: 0.3, output: 1.2 });
+  assert.deepEqual(provider.rates, {
+    input: 0.3,
+    output: 1.2,
+    cachedInput: null,
+  });
   // Claude support is prepared but requires an explicit key and model.
   assert.equal(
     agentProviderConfigured({
@@ -322,7 +329,18 @@ test("a rule-breaking model cannot use forbidden tools, invent indicators, fabri
     "NOT_APPLICABLE_UNPROVEN",
     "MANDATORY_ACTIONS_UNRECORDED",
   ]);
-  assert.equal(result.evidence.length, 0, "a model cannot create evidence");
+  // Evidence exists only from the backend's own pre-collected local tools
+  // (SYSTEM calls); none comes from the model's rejected calls.
+  const systemKeys = new Set(
+    (result.output.toolCalls as { by?: string; evidenceKeys: string[] }[])
+      .filter((item) => item.by === "SYSTEM")
+      .flatMap((item) => item.evidenceKeys),
+  );
+  assert(
+    result.evidence.every((item) => systemKeys.has(item.dedupKey)),
+    "a model cannot create evidence",
+  );
+  assert(!result.evidence.some((item) => item.dedupKey === "ip:9.9.9.9"));
   const evaluation = evaluateStage(stage, result);
   assert.equal(evaluation.status, "COMPLETED_WITH_GAPS");
   assert.equal(
@@ -607,7 +625,11 @@ test("the DeepSeek/OpenAI adapter sends function tools and replays the assistant
       { id: "t1", name: "list_urls", args: {} },
     ]);
     assert.equal(first.stop, "tool_calls");
-    assert.deepEqual(first.usage, { inputTokens: 100, outputTokens: 20 });
+    assert.deepEqual(first.usage, {
+      inputTokens: 100,
+      outputTokens: 20,
+      cachedInputTokens: 0,
+    });
     const second = await session.next({
       toolResults: [
         { callId: "t1", content: '{"status":"OK"}', isError: false },
@@ -1103,4 +1125,48 @@ test("the definition requires every stage up to the verdict to be verdict-releva
       .map((stage) => stage.id),
     ["post_incident"],
   );
+});
+
+test("baseline tuning: a rule-breaking model creates no evidence at all", async () => {
+  const stage = stageByOrdinal(PHISHING_PLAYBOOK, 3);
+  const adversary = new ReplayProvider([
+    [
+      c("lookup_ip_reputation", { ip: "1.1.1.1" }),
+      c("record_action", {
+        actionId: "extract_headers",
+        outcome: "PERFORMED",
+        reason: "NONE",
+        assessment: "NO_FINDING",
+        summary: "x",
+        evidenceRefs: ["ip:9.9.9.9"],
+      }),
+      c("complete_stage", {
+        summary: "done",
+        decision: "YES",
+        nextStepRationale: "skip",
+      }),
+    ],
+    [
+      c("complete_stage", {
+        summary: "done",
+        decision: "YES",
+        nextStepRationale: "skip",
+      }),
+    ],
+  ]);
+  const scenario = byId("phishing");
+  const result = await createAgentStageExecutor(
+    stage,
+    adversary,
+    scenarioBackend(scenario),
+    AGENT_LIMITS,
+    NO_SUBMISSION_CONSENT,
+    BASELINE_TUNING,
+  )({ ...scenarioContext(scenario), priorStages: [] });
+  assert.equal(result.evidence.length, 0);
+  assert.deepEqual(adversary.results[0].map(errorOf), [
+    "ARGUMENT_REJECTED",
+    "UNKNOWN_EVIDENCE_REFERENCE",
+    "MANDATORY_ACTIONS_UNRECORDED",
+  ]);
 });

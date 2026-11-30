@@ -19,7 +19,7 @@ export class OpenAICompatibleProvider implements AgentModelProvider {
     readonly provider: "deepseek" | "openai",
     readonly model: string,
     apiKey: string,
-    readonly rates: { input: number | null; output: number | null },
+    readonly rates: AgentModelProvider["rates"],
     baseURL?: string,
     private maxTokens = 4000,
   ) {
@@ -73,6 +73,10 @@ export class OpenAICompatibleProvider implements AgentModelProvider {
           return [{ id: call.id, name: call.function.name, args }];
         });
         const finish = choice.finish_reason;
+        // Measured by length only: reasoning text is never stored or logged.
+        const reasoning = (
+          choice.message as { reasoning_content?: string | null }
+        ).reasoning_content;
         return {
           text: choice.message.content ?? "",
           toolCalls,
@@ -87,7 +91,26 @@ export class OpenAICompatibleProvider implements AgentModelProvider {
           usage: {
             inputTokens: response.usage?.prompt_tokens ?? 0,
             outputTokens: response.usage?.completion_tokens ?? 0,
+            // DeepSeek reports prompt_cache_hit_tokens; OpenAI reports
+            // prompt_tokens_details.cached_tokens.
+            cachedInputTokens:
+              (
+                response.usage as
+                  { prompt_cache_hit_tokens?: number } | undefined
+              )?.prompt_cache_hit_tokens ??
+              response.usage?.prompt_tokens_details?.cached_tokens ??
+              0,
+            // Only when the provider reports it (otherwise unknown, not 0).
+            ...(typeof response.usage?.completion_tokens_details
+              ?.reasoning_tokens === "number"
+              ? {
+                  reasoningTokens:
+                    response.usage.completion_tokens_details.reasoning_tokens,
+                }
+              : {}),
           },
+          // Length only: reasoning text is never stored or logged.
+          ...(reasoning ? { reasoningChars: reasoning.length } : {}),
         };
       },
     };

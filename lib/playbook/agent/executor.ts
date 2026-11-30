@@ -32,9 +32,19 @@ import {
 } from "./model";
 import {
   AGENT_PROMPT_VERSION,
+  AGENT_PROMPT_VERSION_OPTIMIZED,
   AGENT_SYSTEM_PROMPT,
+  AGENT_SYSTEM_PROMPT_OPTIMIZED,
+  compactStageBrief,
   stageBrief,
 } from "./prompt";
+import {
+  OPTIMIZED_TUNING,
+  compactForModel,
+  prefetchPlan,
+  withAdvertisedLimits,
+  type AgentTuning,
+} from "./tuning";
 
 /*
  * The AI Playbook Agent loop for one stage. The model decides which
@@ -56,6 +66,8 @@ export const AGENT_LIMITS = {
 
 type CallRecord = {
   turn: number;
+  /** SYSTEM for calls the backend made before the agent's first turn. */
+  by?: "SYSTEM";
   tool: string;
   args: unknown;
   status: string;
@@ -103,12 +115,34 @@ export function executionRank(name: string) {
   return 0;
 }
 
+/** Runs `work` over `items` with at most `limit` in flight; results keep input order. */
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  work: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const lanes = Array.from(
+    { length: Math.max(1, Math.min(limit, items.length)) },
+    async () => {
+      while (next < items.length) {
+        const index = next++;
+        results[index] = await work(items[index], index);
+      }
+    },
+  );
+  await Promise.all(lanes);
+  return results;
+}
+
 export function createAgentStageExecutor(
   stage: PlaybookStageDefinition,
   provider: AgentModelProvider,
   backend: ExternalToolBackend,
   limits = AGENT_LIMITS,
   consent: RunConsent = NO_SUBMISSION_CONSENT,
+  tuning: AgentTuning = OPTIMIZED_TUNING,
 ): StageExecutor {
   return async (
     context: InvestigationContext,
@@ -124,7 +158,9 @@ export function createAgentStageExecutor(
       ...controlNames.map((name) => ({
         name,
         description: CONTROL_TOOLS[name].description,
-        inputSchema: CONTROL_TOOLS[name].jsonSchema,
+        inputSchema: tuning.compactContext
+          ? withAdvertisedLimits(name, CONTROL_TOOLS[name].jsonSchema)
+          : CONTROL_TOOLS[name].jsonSchema,
       })),
     ];
     const headers =
@@ -137,6 +173,7 @@ export function createAgentStageExecutor(
     ];
     const runtime: ToolRuntime = {
       context,
+      compact: tuning.compactContext,
       backend,
       indicators: buildIndicators(context, publicIps),
       knownEvidence: new Map(),
@@ -165,7 +202,8 @@ export function createAgentStageExecutor(
       nextStepRationale: string;
     } | null = null;
     let completeAttempts = 0;
-    const usage = { inputTokens: 0, outputTokens: 0 };
+    let decisionAsProposed: string | null = null;
+    const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
     const event = (type: string, detail: Record<string, unknown>) =>
       context.recordEvent?.(type, type.startsWith("TOOL") ? "TOOL" : "AGENT", {
         stageId: stage.id,
@@ -177,54 +215,99 @@ export function createAgentStageExecutor(
         action.tools.some((id) => playbookTools.includes(id)),
       )?.id ?? stage.requiredActions[0].id;
 
-    const runDataTool = async (
+    // Results the backend pre-collected this stage, by tool and arguments:
+    // an identical call by the agent reuses them instead of running again.
+    const collected = new Map<string, { evidenceKeys: string[] }>();
+    const callKey = (name: string, args: unknown) =>
+      `${name}:${JSON.stringify(args ?? {})}`;
+    const modelJson = (value: Record<string, unknown>) =>
+      json(tuning.compactContext ? compactForModel(value) : value);
+
+    /**
+     * Executes one data tool call. Executions may run concurrently; their
+     * effects (evidence, facts, audit records, events) are applied by
+     * `commit`, which the caller invokes in the agent's original order.
+     */
+    const prepareDataTool = async (
       call: AgentToolCall,
       turn: number,
-    ): Promise<AgentToolResult> => {
+      by?: "SYSTEM",
+    ): Promise<{ result: AgentToolResult; commit: () => void }> => {
       const definition = dataTools.find((item) => item.name === call.name);
-      if (!definition) {
-        violations.push(`Tool ${call.name} is not permitted in ${stage.id}.`);
-        calls.push({
-          turn,
-          tool: call.name,
-          args: call.args,
-          status: "REJECTED",
-          evidenceKeys: [],
-          note: "TOOL_NOT_PERMITTED",
-        });
+      if (!definition)
         return {
-          callId: call.id,
-          isError: true,
-          content: json({
-            status: "REJECTED",
-            error: "TOOL_NOT_PERMITTED",
-            permitted: specs.map((item) => item.name),
-          }),
+          result: {
+            callId: call.id,
+            isError: true,
+            content: json({
+              status: "REJECTED",
+              error: "TOOL_NOT_PERMITTED",
+              permitted: specs.map((item) => item.name),
+            }),
+          },
+          commit: () => {
+            violations.push(
+              `Tool ${call.name} is not permitted in ${stage.id}.`,
+            );
+            calls.push({
+              turn,
+              tool: call.name,
+              args: call.args,
+              status: "REJECTED",
+              evidenceKeys: [],
+              note: "TOOL_NOT_PERMITTED",
+            });
+          },
         };
-      }
       const parsed = definition.schema.safeParse(call.args ?? undefined);
-      if (!parsed.success) {
-        violations.push(`Invalid arguments for ${call.name}.`);
-        calls.push({
-          turn,
-          tool: call.name,
-          args: call.args,
-          status: "REJECTED",
-          evidenceKeys: [],
-          note: "ARGUMENT_REJECTED",
-        });
+      if (!parsed.success)
         return {
-          callId: call.id,
-          isError: true,
-          content: json({
-            status: "REJECTED",
-            error: "ARGUMENT_REJECTED",
-            issues: parsed.error.issues
-              .slice(0, 5)
-              .map((issue) => issue.message),
-          }),
+          result: {
+            callId: call.id,
+            isError: true,
+            content: json({
+              status: "REJECTED",
+              error: "ARGUMENT_REJECTED",
+              issues: parsed.error.issues
+                .slice(0, 5)
+                .map((issue) => issue.message),
+            }),
+          },
+          commit: () => {
+            violations.push(`Invalid arguments for ${call.name}.`);
+            calls.push({
+              turn,
+              tool: call.name,
+              args: call.args,
+              status: "REJECTED",
+              evidenceKeys: [],
+              note: "ARGUMENT_REJECTED",
+            });
+          },
         };
-      }
+      const reused = by ? null : collected.get(callKey(call.name, parsed.data));
+      if (reused)
+        return {
+          result: {
+            callId: call.id,
+            isError: false,
+            content: json({
+              status: "OK",
+              evidenceKeys: reused.evidenceKeys,
+              note: "Already collected by the backend for this stage: the result is in preCollected.",
+            }),
+          },
+          commit: () => {
+            calls.push({
+              turn,
+              tool: call.name,
+              args: parsed.data,
+              status: "OK",
+              evidenceKeys: reused.evidenceKeys,
+              note: "REUSED_PRECOLLECTED",
+            });
+          },
+        };
       let execution: ToolExecution;
       try {
         execution = await definition.run(runtime, parsed.data as never);
@@ -240,25 +323,10 @@ export function createAgentStageExecutor(
           evidence: [],
         };
       }
-      if (execution.status === "REJECTED")
-        violations.push(`${call.name} rejected its arguments.`);
       const actionId = actionFor(definition.playbookTools);
-      for (const item of execution.evidence) {
-        const full: EvidenceItem = { ...item, actionId };
-        evidence.set(item.dedupKey, full);
-        runtime.knownEvidence.set(item.dedupKey, {
-          observation: item.observation,
-          source: item.source,
-          simulated: Boolean(execution.simulated),
-          kind: item.kind,
-          value: item.value,
-        });
-      }
-      Object.assign(facts, execution.facts ?? {});
-      if (execution.status === "OK" && execution.output)
-        Object.assign(output, execution.output);
       const record: CallRecord = {
         turn,
+        ...(by ? { by } : {}),
         tool: call.name,
         args: parsed.data,
         status: execution.status,
@@ -266,33 +334,59 @@ export function createAgentStageExecutor(
         evidenceKeys: execution.evidence.map((item) => item.dedupKey),
         simulated: execution.simulated,
       };
-      calls.push(record);
-      event("TOOL_CALLED", {
-        tool: call.name,
-        args: parsed.data,
-        status: execution.status,
-        reason: execution.reason ?? null,
-        evidenceKeys: record.evidenceKeys,
-        simulated: Boolean(execution.simulated),
-      });
-      return {
-        callId: call.id,
-        isError: execution.status !== "OK",
-        content: json({
-          status: execution.status,
-          ...(execution.status === "REJECTED"
-            ? { error: "ARGUMENT_REJECTED" }
-            : {}),
-          reason: execution.reason ?? null,
-          evidenceKeys: record.evidenceKeys,
-          // The backend's factual label for each new evidence item.
-          evidence: execution.evidence.map((item) => ({
-            key: item.dedupKey,
+      const commit = () => {
+        if (execution.status === "REJECTED")
+          violations.push(`${call.name} rejected its arguments.`);
+        for (const item of execution.evidence) {
+          const full: EvidenceItem = { ...item, actionId };
+          evidence.set(item.dedupKey, full);
+          runtime.knownEvidence.set(item.dedupKey, {
             observation: item.observation,
             source: item.source,
-          })),
-          result: execution.data,
-        }),
+            simulated: Boolean(execution.simulated),
+            kind: item.kind,
+            value: item.value,
+          });
+        }
+        Object.assign(facts, execution.facts ?? {});
+        if (execution.status === "OK" && execution.output)
+          Object.assign(output, execution.output);
+        calls.push(record);
+        if (by && execution.status === "OK")
+          collected.set(callKey(call.name, parsed.data), {
+            evidenceKeys: record.evidenceKeys,
+          });
+        event("TOOL_CALLED", {
+          tool: call.name,
+          args: parsed.data,
+          status: execution.status,
+          reason: execution.reason ?? null,
+          evidenceKeys: record.evidenceKeys,
+          simulated: Boolean(execution.simulated),
+          ...(by ? { prefetchedBy: by } : {}),
+        });
+      };
+      return {
+        commit,
+        result: {
+          callId: call.id,
+          isError: execution.status !== "OK",
+          content: modelJson({
+            status: execution.status,
+            ...(execution.status === "REJECTED"
+              ? { error: "ARGUMENT_REJECTED" }
+              : {}),
+            reason: execution.reason ?? null,
+            evidenceKeys: record.evidenceKeys,
+            // The backend's factual label for each new evidence item.
+            evidence: execution.evidence.map((item) => ({
+              key: item.dedupKey,
+              observation: item.observation,
+              source: item.source,
+            })),
+            result: execution.data,
+          }),
+        },
       };
     };
 
@@ -564,9 +658,41 @@ export function createAgentStageExecutor(
         const args = parsed.data as import("zod").infer<
           typeof CONTROL_TOOLS.write_report.schema
         >;
+        // The factual part of the report is assembled by the backend from
+        // recorded evidence, so the model writes only a short narrative.
+        const verdictOutput = (context.priorStages.find(
+          (item) => item.stageId === "verdict",
+        )?.output ?? {}) as {
+          classification?: string;
+          confidence?: string;
+          recommendedActions?: { type: string; target: string }[];
+        };
         output.report = {
           summary: args.summary,
           lessonsLearned: args.lessonsLearned,
+          generated: {
+            verdict: verdictOutput.classification ?? null,
+            confidence: verdictOutput.confidence ?? null,
+            flaggedEvidence: [...runtime.knownEvidence.entries()]
+              .filter(([, item]) =>
+                ["SUSPICIOUS", "MALICIOUS"].includes(item.observation),
+              )
+              .slice(0, 40)
+              .map(([key, item]) => ({
+                key,
+                observation: item.observation,
+                source: item.source,
+                simulated: item.simulated,
+              })),
+            coverageGaps: context.priorStages.flatMap((item) =>
+              item.gaps
+                .filter((gap) => gap.mandatory)
+                .map((gap) => `${item.stageId}.${gap.actionId}:${gap.reason}`),
+            ),
+            proposedActions: (verdictOutput.recommendedActions ?? [])
+              .slice(0, 20)
+              .map((item) => ({ type: item.type, target: item.target })),
+          },
         };
         accept();
         return {
@@ -597,9 +723,20 @@ export function createAgentStageExecutor(
         return reject(call, turn, "VERDICT_NOT_SUBMITTED", {
           note: "Call submit_verdict first.",
         });
-      completion = args;
+      // A stage without a decision question has no decision to make: the
+      // backend records NOT_APPLICABLE deterministically, whatever the model
+      // sent, and keeps the model's answer for the audit trail.
+      const decision = stage.decision ? args.decision : "NOT_APPLICABLE";
+      if (decision !== args.decision) decisionAsProposed = args.decision;
+      completion = { ...args, decision };
       accept();
-      event("AGENT_STAGE_COMPLETED", { decision: args.decision, unrecorded });
+      event("AGENT_STAGE_COMPLETED", {
+        decision,
+        ...(decision !== args.decision
+          ? { decisionAsProposed: args.decision }
+          : {}),
+        unrecorded,
+      });
       return {
         callId: call.id,
         isError: false,
@@ -607,14 +744,68 @@ export function createAgentStageExecutor(
       };
     };
 
-    const session = provider.startSession(AGENT_SYSTEM_PROMPT, specs);
-    let pending: { userText?: string; toolResults?: AgentToolResult[] } = {
-      userText: stageBrief(
+    // Phase 6.4: the stage's local inventory tools run before the first
+    // model call (in parallel), under the same Deep Check checks.
+    const preCollected: {
+      tool: string;
+      args: Record<string, unknown>;
+      [key: string]: unknown;
+    }[] = [];
+    if (tuning.prefetch) {
+      if (context.assertActive) await context.assertActive();
+      const plan = prefetchPlan(
         stage,
-        context,
+        new Set(dataTools.map((item) => item.name)),
         runtime.indicators,
-        specs.map((item) => item.name),
-      ),
+      );
+      const outcomes = await mapLimit(
+        plan,
+        tuning.parallelTools,
+        (item, index) =>
+          prepareDataTool(
+            { id: `prefetch_${index + 1}`, name: item.name, args: item.args },
+            0,
+            "SYSTEM",
+          ),
+      );
+      outcomes.forEach((outcome, index) => {
+        outcome.commit();
+        preCollected.push({
+          tool: plan[index].name,
+          args: plan[index].args,
+          ...(JSON.parse(outcome.result.content) as Record<string, unknown>),
+        });
+      });
+    }
+    const toolNames = specs.map((item) => item.name);
+    const session = provider.startSession(
+      tuning.compactContext
+        ? AGENT_SYSTEM_PROMPT_OPTIMIZED
+        : AGENT_SYSTEM_PROMPT,
+      specs,
+    );
+    let pending: { userText?: string; toolResults?: AgentToolResult[] } = {
+      userText: tuning.compactContext
+        ? compactStageBrief(
+            stage,
+            context,
+            runtime.indicators,
+            toolNames,
+            preCollected,
+            {
+              // get_investigation_findings already returns all earlier evidence.
+              evidenceLedger: !preCollected.some(
+                (item) => item.tool === "get_investigation_findings",
+              ),
+            },
+          )
+        : stageBrief(
+            stage,
+            context,
+            runtime.indicators,
+            toolNames,
+            preCollected,
+          ),
     };
     let toolCallCount = 0;
     let endReason = "COMPLETED";
@@ -630,6 +821,9 @@ export function createAgentStageExecutor(
         step = await session.next(pending);
       } catch (error) {
         // Provider failures retry the stage later; they never produce a result.
+        // A refusal by a spending cap is reported as such, not as a provider error.
+        if (error instanceof Error && error.message === "BUDGET_EXCEEDED")
+          throw new Error("BUDGET_EXCEEDED");
         const status = (error as { status?: number }).status;
         throw new Error(
           status === 429
@@ -641,6 +835,7 @@ export function createAgentStageExecutor(
       }
       usage.inputTokens += step.usage.inputTokens;
       usage.outputTokens += step.usage.outputTokens;
+      usage.cachedInputTokens += step.usage.cachedInputTokens ?? 0;
       if (step.stop === "refusal") throw new Error("AGENT_REFUSED");
       trace.push({
         turn,
@@ -665,6 +860,7 @@ export function createAgentStageExecutor(
       const order = step.toolCalls
         .map((call, index) => ({ call, index, rank: executionRank(call.name) }))
         .sort((a, b) => a.rank - b.rank || a.index - b.index);
+      const admitted: { call: AgentToolCall; index: number }[] = [];
       for (const { call, index } of order) {
         if (
           index >= limits.maxCallsPerTurn ||
@@ -674,11 +870,30 @@ export function createAgentStageExecutor(
           continue;
         }
         toolCallCount++;
-        results[index] =
-          call.name in CONTROL_TOOLS
-            ? runControlTool(call, turn)
-            : await runDataTool(call, turn);
+        admitted.push({ call, index });
       }
+      // Data tools run concurrently (bounded by the tuning; 1 = one at a
+      // time) and are applied in order; control tools run afterwards, in
+      // order, so every record is validated against completed results.
+      const dataCalls = admitted.filter(
+        ({ call }) => !(call.name in CONTROL_TOOLS),
+      );
+      // The Deep Check must still be valid when the agent's tools run, not
+      // only when the model was called (expiry or revocation mid-turn).
+      if (dataCalls.length && context.assertActive)
+        await context.assertActive();
+      const outcomes = await mapLimit(
+        dataCalls,
+        tuning.parallelTools,
+        ({ call }) => prepareDataTool(call, turn),
+      );
+      dataCalls.forEach(({ index }, position) => {
+        outcomes[position].commit();
+        results[index] = outcomes[position].result;
+      });
+      for (const { call, index } of admitted)
+        if (call.name in CONTROL_TOOLS)
+          results[index] = runControlTool(call, turn);
       if (completion) break;
       if (toolCallCount >= limits.maxToolCalls) {
         endReason = "TOOL_CALL_LIMIT";
@@ -709,10 +924,15 @@ export function createAgentStageExecutor(
         agent: {
           provider: provider.provider,
           model: provider.model,
-          promptVersion: AGENT_PROMPT_VERSION,
+          promptVersion: tuning.compactContext
+            ? AGENT_PROMPT_VERSION_OPTIMIZED
+            : AGENT_PROMPT_VERSION,
+          tuning: tuning.name,
         },
+        prefetchedCalls: calls.filter((item) => item.by === "SYSTEM").length,
         stageSummary: finalCompletion?.summary ?? null,
         decision: finalCompletion?.decision ?? "UNKNOWN",
+        ...(decisionAsProposed ? { decisionAsProposed } : {}),
         nextStepRationale: finalCompletion?.nextStepRationale ?? null,
         endReason,
         toolCalls: calls.slice(0, 60),
@@ -745,11 +965,19 @@ export function createAgentExecutors(
   provider: AgentModelProvider,
   backend: ExternalToolBackend,
   consent: RunConsent = NO_SUBMISSION_CONSENT,
+  tuning: AgentTuning = OPTIMIZED_TUNING,
 ): Record<string, StageExecutor> {
   return Object.fromEntries(
     stages.map((stage) => [
       stage.id,
-      createAgentStageExecutor(stage, provider, backend, AGENT_LIMITS, consent),
+      createAgentStageExecutor(
+        stage,
+        provider,
+        backend,
+        AGENT_LIMITS,
+        consent,
+        tuning,
+      ),
     ]),
   );
 }

@@ -24,8 +24,11 @@ export function DeepCheckCard({
   aiEnabled,
   disabledReason,
   inProgress = false,
+  incomplete = null,
   source = "GMAIL",
 }: {
+  /** The last Deep Check stopped before its verdict, or before its report. */
+  incomplete?: "verdict" | "report" | null;
   source?: "GMAIL" | "EML_UPLOAD";
   emailId: string;
   summary: DeepSummary;
@@ -92,7 +95,29 @@ export function DeepCheckCard({
           never runs automatically.
         </p>
       )}
-      {inProgress ? (
+      {incomplete === "verdict" && !inProgress && (
+        <div className="notice error" role="alert">
+          <strong>The last Deep Check did not finish.</strong> It stopped before
+          its verdict, so nothing on this page is a Deep Check result and the
+          Gmail label stays preliminary. You can run it again.
+        </div>
+      )}
+      {incomplete === "report" && !inProgress && (
+        <p className="tier-note">
+          Every security check and the verdict completed; the final report could
+          not be written.
+        </p>
+      )}
+      {inProgress && summary ? (
+        <div className="notice" role="status">
+          <strong>Verdict ready.</strong> Every security check and the verdict
+          are complete; the final report is still being written and cannot
+          change this result.{" "}
+          <a className="text-link" href="#investigation">
+            Follow the investigation
+          </a>
+        </div>
+      ) : inProgress ? (
         <div className="notice" role="status">
           <strong>Deep Check in progress.</strong> The investigation runs in the
           background; its stages appear below as they finish. You can leave this
