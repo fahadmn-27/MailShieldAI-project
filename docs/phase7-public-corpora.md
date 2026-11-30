@@ -48,3 +48,52 @@ The public corpora have only two or three labels. Mapping: phishing → PHISHING
 - Phishing validation emails dataset: <https://zenodo.org/records/13474746>, <https://research.utwente.nl/en/datasets/phishing-validation-emails-dataset/>
 - IWSPA-AP 2018: <https://dasavisha.github.io/IWSPA-sharedtask>, NDA: <https://www2.cs.uh.edu/~rmverma/NDA.pdf>
 - English/Arabic parallel corpus: <https://salford-repository.worktribe.com/output/1732444/a-new-englisharabic-parallel-corpus-for-phishing-emails>
+
+## Verification of the recommended dataset (2026-11-30, read-only)
+
+With zenodo.org allowed for read-only checks, the record's metadata was read through Zenodo's public API (`https://zenodo.org/api/records/8339691`). **No data file was downloaded or opened.**
+
+| Point                           | Verified result                                                                                                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Record                          | "Phishing Email Curated Datasets", DOI 10.5281/zenodo.8339691, published 2023-09-13 (last updated 2024-09-25); the only version (concept record 8339690)                                                                                                            |
+| Creator                         | Arifa Islam Champa; citation requested for Champa, Rabbi, Zibran (ISDFS 2024; IEEE ICMI 2024, DOI 10.1109/ICMI60790.2024.10585821)                                                                                                                                  |
+| **License**                     | **CC BY 4.0, confirmed in the record's own license field** (`cc-by-4.0`), open access. Use requires attribution (cite the record and the two papers).                                                                                                               |
+| Provenance                      | The description says only "We have curated 11 datasets spanning from 1995 to 2022". It gives no collection method, no list of upstream licenses, and no anonymization statement                                                                                     |
+| Files (11 CSV, 449 MB in total) | Nigerian_5 (18.3 MB), Enron (44.8 MB), SpamAssasin (14.9 MB), TREC_07 (100.2 MB), TREC_05 (123.1 MB), CEAS_08 (67.9 MB), Nazario (7.8 MB), Ling (9.3 MB), Nazario_5 (11.8 MB), TREC_06 (41.9 MB), Nigerian_Fraud (9.2 MB); MD5 checksums are recorded on the record |
+| Use                             | 64,308 downloads; widely used in research                                                                                                                                                                                                                           |
+
+### Class distribution
+
+The record does not state counts. The authors' paper reports 203,176 emails in total; the per-file counts below come from papers and projects that reuse the files, and **they disagree**:
+
+- **CEAS_08:** about 39,154 rows, roughly 17,300 label 0 and 21,800 label 1.
+- **SpamAssassin:** about 5,800 rows, roughly 4,090 label 0 and 1,700 label 1.
+- **Nazario and Nigerian_Fraud:** about 1,550 and 3,300 rows, all label 1.
+- **Nazario_5 and Nigerian_5:** reported as mixed sets, for example about 1,470 phishing with 1,480 legitimate emails, and 1,590 fraud with 2,970 legitimate emails.
+
+Exact counts can only be established from the files; that would be a local count of the label column after approval.
+
+### Findings that affect suitability
+
+1. **Label meaning differs by file.** CEAS 2008, TREC 2005–2007, SpamAssassin and Ling-Spam are **spam** corpora, so their label 1 means spam, not phishing. Under MailShield's definitions those emails are SPAM_BULK, not positives. Only Nazario, Nazario_5, Nigerian_Fraud and Nigerian_5 provide phishing and fraud positives. Counting spam as phishing would inflate recall and distort precision.
+2. **Upstream terms.** CC BY 4.0 is the compiler's license; it cannot remove the original corpora's own terms. TREC public spam corpora are distributed by their organizers under research-use terms. Keep TREC out unless those terms are checked.
+3. **Privacy.**
+   - Enron and SpamAssassin hold real people's names, addresses and personal messages, and no anonymization is stated.
+   - Phishing corpora contain live malicious links and may contain victims' addresses.
+   - Use stays local, aggregate-only and never redistributed. No real email content goes to any external AI provider or security service (your instruction).
+4. **Missing headers.** The CSVs reportedly hold sender, receiver, date, subject, body, URL and label fields, not full headers (this is a third-party claim, to be confirmed from the column names only). Basic Analysis would then lack its authentication and Received-chain inputs, so a real-corpus result for Basic Analysis would understate it. The Indicator Engine (subject, body, links) is the meaningful free engine on this data. The AI engines are excluded, because real content must not be sent to AI providers.
+5. **Language and age.** The files are English only and date from 1995–2022, so they cannot measure Arabic, OAuth consent, QR or recent business-email-compromise styles.
+
+### Recommended use, if you approve the import
+
+- **Files:**
+  - Positives: Nazario, Nazario_5 (phishing rows), Nigerian_Fraud, Nigerian_5 (fraud rows).
+  - Negatives: Enron (legitimate) and SpamAssassin (legitimate and spam, with spam as SPAM_BULK).
+  - CEAS_08 may be added as SPAM_BULK negatives.
+  - TREC and Ling are excluded.
+- **Sample:** a fixed-seed stratified sample, for example 1,000 positives, 1,000 legitimate and 500 spam, de-duplicated, with the seed, file MD5s and row hashes recorded.
+- **Evaluation:** once, with the free engines only (Indicator Engine and Risk Engine; Basic Analysis reported with the missing-headers caveat). Reported separately from all synthetic results.
+- **Handling:** stored outside the repository in an ignored folder and deleted afterwards. Reports carry aggregate metrics only.
+- **Download:** each needed CSV comes from zenodo.org (already allowed), and the published MD5 is checked before use.
+
+**Approval needed before any download:** the file selection above, the privacy handling, and the local-only, free-engine-only use.
