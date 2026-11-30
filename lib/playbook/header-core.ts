@@ -1,3 +1,4 @@
+import { firstAddress } from "../address";
 import { isIP } from "node:net";
 import { headerValues } from "../headers-core";
 
@@ -129,12 +130,11 @@ export function originIp(hops: ReceivedHop[]) {
   return null;
 }
 
+/** Domain of the first address in a header value (linear time; see lib/address.ts). */
 export function addressDomain(value: string | null | undefined) {
-  if (!value) return null;
-  const address =
-    value.match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/)?.[1] ||
-    value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
-  return address?.split("@")[1]?.toLowerCase().replace(/\.$/, "") || null;
+  return (
+    firstAddress(value)?.split("@")[1]?.toLowerCase().replace(/\.$/, "") || null
+  );
 }
 
 export function defangUrl(url: string) {

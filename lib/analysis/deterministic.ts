@@ -1,3 +1,4 @@
+import { firstAddress } from "../address";
 import {
   CHECK_VERSION,
   type AnalysisEmail,
@@ -63,11 +64,9 @@ function finding(
   };
 }
 
+/** First address in a header value, lowercase (linear time; see lib/address.ts). */
 function mailbox(value: string | null) {
-  if (!value) return null;
-  const bracketed = value.match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/);
-  const plain = value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  return (bracketed?.[1] || plain?.[0] || "").toLowerCase() || null;
+  return firstAddress(value)?.toLowerCase() || null;
 }
 
 function displayName(value: string | null) {
