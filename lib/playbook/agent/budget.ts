@@ -37,6 +37,8 @@ export class BudgetedProvider implements AgentModelProvider {
     toolCalls: number;
     /** Tool names requested in the call (no arguments). */
     tools: string[];
+    /** When the call completed (ISO), for time-of-day pricing. */
+    at: string;
   }[] = [];
   /** Largest reserve computed for a call that was allowed (worst-case mode). */
   largestReserveMicros = 0;
@@ -117,6 +119,7 @@ export class BudgetedProvider implements AgentModelProvider {
             .length,
           toolCalls: step.toolCalls.length,
           tools: step.toolCalls.map((call) => call.name),
+          at: new Date().toISOString(),
         });
         this.spentMicros += estimateCostMicros(step.usage, this.rates) ?? 0;
         conversationChars =

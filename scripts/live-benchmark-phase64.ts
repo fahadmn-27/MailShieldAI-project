@@ -87,18 +87,45 @@ const outDir = flag("out");
 /** Conservative pre-call basis: every input token at the cache-miss price. */
 const RATES = { input: 0.3, output: 1.2 };
 /**
- * Official prices (USD per million tokens), passed explicitly after they
- * were verified on DeepSeek's pricing page. Used only to account for the
- * actual reported usage afterwards; budget enforcement stays conservative.
+ * Official DeepSeek prices for deepseek-flash (DeepSeek-V4.1-Flash-1017), USD
+ * per million tokens, verified by the project owner on 2026-11-30 at
+ * https://api-docs.deepseek.com/quick_start/pricing/ . Used only to account
+ * for the actual reported usage afterwards; budget enforcement before each
+ * call stays at the peak cache-miss price for every input token.
  */
-const official = {
-  cacheHit: Number(flag("price-cache-hit")),
-  cacheMiss: Number(flag("price-cache-miss")),
-  output: Number(flag("price-output")),
+const OFFICIAL_PRICES = {
+  source: "https://api-docs.deepseek.com/quick_start/pricing/",
+  peak: { cacheHit: 0.006, cacheMiss: 0.3, output: 1.2 },
+  offPeak: { cacheHit: 0.003, cacheMiss: 0.15, output: 0.6 },
+  peakHoursUtc:
+    "01:00-04:00 and 06:00-10:00, Monday-Friday (Chinese public holidays not modelled: a holiday would make the off-peak figure apply where peak is assumed)",
 };
-const officialKnown = Object.values(official).every(
-  (value) => Number.isFinite(value) && value >= 0,
-);
+/** Peak: Monday-Friday, 01:00-04:00 or 06:00-10:00 UTC. */
+function isPeak(at: Date) {
+  const day = at.getUTCDay();
+  const hour = at.getUTCHours();
+  return (
+    day >= 1 &&
+    day <= 5 &&
+    ((hour >= 1 && hour < 4) || (hour >= 6 && hour < 10))
+  );
+}
+function callCostMicros(
+  call: {
+    inputTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+  },
+  prices: { cacheHit: number; cacheMiss: number; output: number },
+) {
+  const hits = Math.min(call.cachedInputTokens, call.inputTokens);
+  return (
+    (call.inputTokens - hits) * prices.cacheMiss +
+    hits * prices.cacheHit +
+    call.outputTokens * prices.output
+  );
+}
+
 const AGENT_MAX_OUTPUT = 4000;
 const BEHAVIORAL_MAX_OUTPUT = 6000;
 
@@ -457,17 +484,37 @@ const summary = {
   playbookCostUsdEstimated: playbookCostMicros / 1e6,
   reasoningTokens: model.reasoningTokens,
   reasoningChars: model.reasoningChars,
-  playbookCostUsdFromReportedUsage: officialKnown
-    ? Number(
-        (
-          ((model.inputTokens - model.cachedInputTokens) * official.cacheMiss +
-            model.cachedInputTokens * official.cacheHit +
-            model.outputTokens * official.output) /
-          1e6
-        ).toFixed(6),
-      )
-    : null,
-  officialPrices: officialKnown ? official : "not supplied (not verified)",
+  costFromReportedUsage: {
+    prices: OFFICIAL_PRICES,
+    peakCalls: model.callLog.filter((call) => isPeak(new Date(call.at))).length,
+    offPeakCalls: model.callLog.filter((call) => !isPeak(new Date(call.at)))
+      .length,
+    /** Each call at the official price of its own time period. */
+    actualUsd: Number(
+      (
+        model.callLog.reduce(
+          (total, call) =>
+            total +
+            callCostMicros(
+              call,
+              isPeak(new Date(call.at))
+                ? OFFICIAL_PRICES.peak
+                : OFFICIAL_PRICES.offPeak,
+            ),
+          0,
+        ) / 1e6
+      ).toFixed(6),
+    ),
+    /** Upper bound: every call at peak prices (cache hits at the hit price). */
+    atPeakUsd: Number(
+      (
+        model.callLog.reduce(
+          (total, call) => total + callCostMicros(call, OFFICIAL_PRICES.peak),
+          0,
+        ) / 1e6
+      ).toFixed(6),
+    ),
+  },
   callLog: model.callLog,
   costBasis:
     "Estimated at peak cache-miss rates (0.30 in / 1.20 out USD per million tokens), cached tokens priced as uncached.",

@@ -614,3 +614,133 @@ test("optimized schemas advertise short text limits while the enforced limits st
     }).success,
   );
 });
+
+test("DeepSeek thinking mode: reasoning_content is replayed to the provider but never stored, logged, or shown; usage is recorded", async () => {
+  const { createServer } = await import("node:http");
+  const { OpenAICompatibleProvider } =
+    await import("../lib/playbook/agent/providers/openai-compatible");
+  const { BudgetedProvider } = await import("../lib/playbook/agent/budget");
+  const CANARY = "SECRET-REASONING-CANARY-7f3a";
+  const bodies: any[] = [];
+  let turn = 0;
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => (raw += chunk));
+    req.on("end", () => {
+      bodies.push(JSON.parse(raw));
+      const first = turn++ === 0;
+      res.setHeader("content-type", "application/json");
+      res.end(
+        JSON.stringify({
+          id: String(turn),
+          object: "chat.completion",
+          created: 0,
+          model: "deepseek-flash",
+          choices: [
+            {
+              index: 0,
+              finish_reason: "tool_calls",
+              message: {
+                role: "assistant",
+                content: first ? "Recording." : "Completing.",
+                reasoning_content: `${CANARY} turn ${turn}`,
+                tool_calls: [
+                  first
+                    ? {
+                        id: "r1",
+                        type: "function",
+                        function: {
+                          name: "record_action",
+                          arguments: JSON.stringify({
+                            actionId: "load_metadata",
+                            outcome: "PERFORMED",
+                            reason: "NONE",
+                            assessment: "NO_FINDING",
+                            summary: "Metadata captured.",
+                            evidenceRefs: [],
+                          }),
+                        },
+                      }
+                    : {
+                        id: "c1",
+                        type: "function",
+                        function: {
+                          name: "complete_stage",
+                          arguments: JSON.stringify({
+                            summary: "Done.",
+                            decision: "NOT_APPLICABLE",
+                            nextStepRationale: "Intake recorded.",
+                          }),
+                        },
+                      },
+                ],
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: 1000,
+            completion_tokens: 300,
+            total_tokens: 1300,
+            prompt_cache_hit_tokens: 600,
+            prompt_cache_miss_tokens: 400,
+            completion_tokens_details: { reasoning_tokens: 220 },
+          },
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const url = `http://127.0.0.1:${(server.address() as any).port}`;
+  try {
+    const model = new BudgetedProvider(
+      new OpenAICompatibleProvider(
+        "deepseek",
+        "deepseek-flash",
+        "test-key",
+        { input: 0.3, output: 1.2 },
+        url,
+      ),
+      60_000,
+      { maxOutputTokens: 4000, charsPerToken: 2 },
+    );
+    const events: unknown[] = [];
+    const scenario = byId("phishing");
+    const result = await createAgentStageExecutor(
+      stageByOrdinal(PHISHING_PLAYBOOK, 1),
+      model,
+      scenarioBackend(scenario),
+    )({
+      ...scenarioContext(scenario),
+      priorStages: [],
+      recordEvent: (type, actor, detail) =>
+        events.push({ type, actor, detail }),
+    });
+    // Replayed within the stage, as DeepSeek requires for tool calling.
+    // (The first completion is rejected: two mandatory intake actions were
+    // not recorded, so the agent gets one more turn.)
+    assert(bodies.length >= 2);
+    for (let index = 1; index < bodies.length; index++) {
+      const replayed = bodies[index].messages
+        .filter((message: any) => message.role === "assistant")
+        .map((message: any) => message.reasoning_content);
+      assert.deepEqual(
+        replayed,
+        Array.from({ length: index }, (_, n) => `${CANARY} turn ${n + 1}`),
+      );
+    }
+    // The default thinking configuration is used (nothing overridden).
+    for (const body of bodies) {
+      assert.equal("thinking" in body, false);
+      assert.equal("reasoning_effort" in body, false);
+    }
+    // Never in the stage output, audit events, or the usage log.
+    for (const stored of [result, events, model.callLog])
+      assert(!JSON.stringify(stored).includes(CANARY), "reasoning not kept");
+    assert.equal(model.reasoningTokens, 220 * bodies.length);
+    assert.equal(model.cachedInputTokens, 600 * bodies.length);
+    assert.equal(model.callLog[0].reasoningTokens, 220);
+    assert.equal(model.callLog[0].reasoningChars, `${CANARY} turn 1`.length);
+  } finally {
+    server.close();
+  }
+});
