@@ -18,6 +18,8 @@ import {
 type EmailRow = Omit<StoredEmail, "plainTextBody" | "extractedLinks"> & {
   attachments: EmailAttachment[];
   reports: AnalysisReport[];
+  basicAssessments: { classification: string; score: number; level: string }[];
+  playbookRuns: { id: string }[];
 };
 
 type NotificationRow = Notification & {
@@ -37,6 +39,16 @@ const notices: Record<string, string> = {
   "monitoring-enabled":
     "Near-real-time Gmail monitoring enabled. Notifications and analysis may be delayed.",
   "monitoring-renewed": "Gmail watch renewed.",
+  "lookups-enabled":
+    "Reputation lookups are on: only sender IP addresses and domain names are sent, never email content.",
+  "lookups-disabled":
+    "Reputation lookups are off. Those checks are shown as not performed, never as safe.",
+  "labels-enabled":
+    "MailShield labels are on. They are applied automatically to new results.",
+  "labels-disabled":
+    "MailShield labels are off. Existing labels stay in Gmail until you remove them.",
+  "labels-removed":
+    "MailShield labels are off and are being removed from your messages. Your own labels are not touched.",
   "monitoring-disabled":
     "Automatic monitoring disabled. Sync now remains available.",
   "gmail-connected":
@@ -124,13 +136,18 @@ export function RealWorkspace({
   aiConfigured,
   monitoringActivity,
   monitoring,
+  labelStatus,
   notice,
 }: {
   session: Session;
   connection: GmailConnection | null;
   emails: EmailRow[];
   total: number;
-  userSettings: { analysisEnabled: boolean; dailyAnalysisLimit: number };
+  userSettings: {
+    analysisEnabled: boolean;
+    dailyAnalysisLimit: number;
+    threatIntelLookupsEnabled: boolean;
+  };
   stats: { analyzed: number; pending: number; failed: number; flagged: number };
   notifications: NotificationRow[];
   usage: { daily: UsageSums; total: UsageSums };
@@ -140,6 +157,13 @@ export function RealWorkspace({
     push: { status: string; at: string } | null;
   };
   monitoring: { health: { status: string; message: string }; backlog: number };
+  labelStatus: {
+    enabled: boolean;
+    permission: boolean;
+    connected: boolean;
+    lastLabelAt: string | null;
+    counts: Record<string, number>;
+  };
   notice?: string;
 }) {
   const serializedEmails = emails.map((email) => ({
@@ -159,6 +183,19 @@ export function RealWorkspace({
           classification: email.reports[0].classification,
         }
       : null,
+    basic: email.basicAssessments[0]
+      ? {
+          classification: email.basicAssessments[0].classification,
+          score: email.basicAssessments[0].score,
+          level: email.basicAssessments[0].level,
+        }
+      : null,
+    deepChecked: email.reports.length > 0 || email.playbookRuns.length > 0,
+    labelKeys: Array.isArray(email.gmailLabelKeys)
+      ? email.gmailLabelKeys.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [],
   }));
   const serializedNotifications: RealNotification[] = notifications.map(
     (item) => ({
@@ -229,6 +266,7 @@ export function RealWorkspace({
       aiConfigured={aiConfigured}
       monitoringActivity={monitoringActivity}
       pubsubConfigured={monitoringConfig().configured}
+      labelStatus={labelStatus}
       notice={noticeText(notice)}
       signOutControl={
         <form

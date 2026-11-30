@@ -23,6 +23,11 @@ import { computeRiskAssessment } from "@/lib/risk/service";
 import { integrationStatus } from "@/lib/playbook/integrations/config";
 import { presentRun, type EngineSummaries } from "@/lib/investigation/view";
 import Investigation from "@/components/investigation/investigation";
+import { BasicAnalysisCard } from "@/components/two-tier/basic-card";
+import {
+  DeepCheckCard,
+  type DeepSummary,
+} from "@/components/two-tier/deep-card";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +54,12 @@ export default async function RealEmailPage({
       include: {
         attachments: true,
         basicAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
+        gmailConnection: { select: { status: true, labelsEnabled: true } },
+        playbookRuns: {
+          where: { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+          take: 1,
+          select: { id: true },
+        },
         reports: {
           orderBy: { version: "desc" },
           include: {
@@ -95,8 +106,83 @@ export default async function RealEmailPage({
   const displayedFindings = report?.findings || deterministic.findings;
   const correction = report?.corrections.find((item) => !item.revertedAt);
   const notice = (await searchParams).notice;
-  const statusLabel = email.processingStatus.replaceAll("_", " ").toLowerCase();
   const aiConfigured = analysisProviderConfigured();
+  // Deep Check summary: only content-analyzed assessments count.
+  const riskResult = await computeRiskAssessment(
+    session.user.id,
+    email.id,
+  ).catch(() => null);
+  const deepRisk =
+    riskResult?.assessment.coverage === "CONTENT_ANALYZED"
+      ? riskResult.assessment
+      : null;
+  const deepSummary: DeepSummary = deepRisk
+    ? {
+        verdict: deepRisk.verdict,
+        level: deepRisk.level,
+        score: deepRisk.score,
+        confirmedMalicious: deepRisk.evidence.some(
+          (item) => item.class === "CONFIRMED_MALICIOUS" && !item.simulated,
+        ),
+        completeness: deepRisk.completeness.level,
+      }
+    : null;
+  const reconnect = email.gmailConnection?.status === "RECONNECT_REQUIRED";
+  const activeRun = await prisma.playbookRun.findFirst({
+    where: {
+      storedEmailId: email.id,
+      userId: session.user.id,
+      activeKey: { not: null },
+    },
+    select: { id: true },
+  });
+  const deepDisabledReason =
+    email.source === "GMAIL" && email.gmailConnection?.status !== "CONNECTED"
+      ? "Reconnect Gmail to read this email's content."
+      : null;
+  const NOTICES: Record<string, { text: string; error?: boolean }> = {
+    "analysis-complete": {
+      text: `AI analysis completed (Deep Check) and version ${report?.version} was stored.`,
+    },
+    "deep-check-started": {
+      text: "Deep Check started. The investigation continues in the background; this page shows each stage as it finishes.",
+    },
+    "deep-check-complete": {
+      text: "Deep Check completed. The full investigation is below.",
+    },
+    "deep-check-no-ai": {
+      text: "Deep Check completed without AI processing, which is off in your settings. Every other check ran.",
+    },
+    "deep-check-ai-failed": {
+      text: "The Deep Check ran, but the AI analysis failed. You can run it again.",
+      error: true,
+    },
+    "gmail-not-connected": {
+      text: "Gmail is not connected, so this email's content cannot be read. Reconnect Gmail and try again.",
+      error: true,
+    },
+    "email-content-unavailable": {
+      text: "This email's content is no longer available in Gmail.",
+      error: true,
+    },
+    "playbook-active-limit-reached": {
+      text: "You already have the maximum number of investigations running. Try again when one finishes.",
+      error: true,
+    },
+    "playbook-daily-limit-reached": {
+      text: "The daily investigation limit was reached. Try again tomorrow.",
+      error: true,
+    },
+    "operation-failed": {
+      text: "The Deep Check could not be completed. Nothing was sent anywhere. Try again.",
+      error: true,
+    },
+    "correction-saved": {
+      text: "Marked as not a threat. The original report remains unchanged.",
+    },
+    "correction-undone": { text: "The user correction was undone." },
+  };
+  const noticeEntry = notice ? NOTICES[notice] : undefined;
   // The correlated investigation is shown only where the Playbook is enabled.
   const investigation = playbookEnabled()
     ? await (async () => {
@@ -144,117 +230,81 @@ export default async function RealEmailPage({
       <div className="page-heading report-heading">
         <div>
           <p className="eyebrow">
-            {email.source === "EML_UPLOAD" ? "EML UPLOAD" : "REAL GMAIL IMPORT"}{" "}
-            · PHASE 3
+            {email.source === "EML_UPLOAD" ? "EML UPLOAD" : "GMAIL"} · TWO-TIER
+            ANALYSIS
           </p>
           <h1>{email.subject || "(No subject)"}</h1>
           <p>
+            {email.sender || "Unknown sender"} ·{" "}
             {email.receivedAt?.toLocaleString("en-GB", { timeZone: "UTC" }) ||
               "Received time unavailable"}{" "}
             UTC
           </p>
         </div>
-        {report ? (
-          <span className={`badge ${report.severity.toLowerCase()}`}>
-            {report.finalScore} / 100 · {report.severity}
-          </span>
-        ) : (
-          <span className="badge unknown">{statusLabel}</span>
-        )}
+        <div className="tier-badges">
+          {basic && (
+            <span className="badge unknown">
+              Basic: {basic.classification.replaceAll("_", " ").toLowerCase()} ·
+              preliminary
+            </span>
+          )}
+          {activeRun ? (
+            <span className="badge medium">Deep Check in progress</span>
+          ) : deepSummary ? (
+            <span className="badge low">Deep Checked</span>
+          ) : (
+            <span className="badge unknown">No Deep Check yet</span>
+          )}
+        </div>
       </div>
-      {notice === "analysis-complete" && (
-        <div className="notice" role="status">
-          Analysis completed and version {report?.version} was stored.
+      {noticeEntry && (
+        <div
+          className={`notice${noticeEntry.error ? " error" : ""}`}
+          role={noticeEntry.error ? "alert" : "status"}
+        >
+          {noticeEntry.text}
         </div>
       )}
-      {notice === "deep-check-started" && (
-        <div className="notice" role="status">
-          Deep Check started for this email. Results appear below as each engine
-          finishes.
+      {reconnect && (
+        <div className="notice error" role="alert">
+          Gmail access expired or was revoked. Monitoring, labels, and Deep
+          Checks of Gmail messages are paused.{" "}
+          <a className="text-link" href="/api/gmail/connect">
+            Reconnect Gmail
+          </a>
         </div>
       )}
-      {notice === "correction-saved" && (
-        <div className="notice" role="status">
-          Marked as not a threat. The original report remains unchanged.
-        </div>
-      )}
-      {notice === "correction-undone" && (
-        <div className="notice" role="status">
-          The user correction was undone.
-        </div>
-      )}
-      {email.contentTruncated && (
+      {email.contentTruncated && content && (
         <div className="notice error">
           This message was only partially stored. {email.parseNote}
         </div>
       )}
 
-      <section className="panel report-section" aria-labelledby="basic-title">
-        <div className="report-topline">
-          <div>
-            <p className="eyebrow">
-              BASIC ANALYSIS · METADATA ONLY · PRELIMINARY
-            </p>
-            <h2 id="basic-title">
-              {basic
-                ? basic.classification.replace("_", " ").toLowerCase()
-                : "Not analyzed yet"}
-            </h2>
-          </div>
-          {basic && (
-            <span className={`badge ${basic.level.toLowerCase()}`}>
-              {basic.score} / 100 · preliminary
-            </span>
-          )}
-        </div>
-        {basic ? (
-          <>
-            {basic.explanation.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-            <p className="section-caption">
-              Not checked: {basic.notChecked.join("; ")}.
-            </p>
-          </>
-        ) : (
-          <p>
-            Basic Analysis runs automatically on new mail using metadata only.
-          </p>
-        )}
-        <form
-          className="deep-check-form"
-          action={`/api/deep-check/${email.id}`}
-          method="post"
-        >
-          <p className="section-caption">
-            A Deep Check reads this email&apos;s body, links, and attachments,
-            sends the content to the AI provider (with your AI consent), and
-            runs the full investigation. It runs only when you start it.
-          </p>
-          <label className="toggle-row">
-            <input type="checkbox" name="allowUrlSubmission" />
-            Also submit links for private scanning (urlscan.io)
-          </label>
-          <button className="button primary" type="submit">
-            <BrainCircuit size={16} />
-            Run Deep Check
-          </button>
-        </form>
-      </section>
+      <div className="tier-grid">
+        <BasicAnalysisCard
+          basic={basic ?? null}
+          label={{
+            source: email.source,
+            status: email.gmailLabelStatus,
+            keys: Array.isArray(email.gmailLabelKeys)
+              ? (email.gmailLabelKeys as string[])
+              : [],
+            basis: email.gmailLabelBasis,
+            enabled: Boolean(email.gmailConnection?.labelsEnabled),
+          }}
+        />
+        <DeepCheckCard
+          emailId={email.id}
+          summary={deepSummary}
+          inProgress={Boolean(activeRun)}
+          source={email.source}
+          aiEnabled={Boolean(user?.analysisEnabled) && aiConfigured}
+          disabledReason={deepDisabledReason}
+        />
+      </div>
 
       <div className="action-row report-actions">
-        {!report && email.processingStatus === "FAILED" ? (
-          <form action={`/api/analysis/${email.id}`} method="post">
-            <button
-              className="button primary"
-              type="submit"
-              disabled={!user?.analysisEnabled || !aiConfigured}
-            >
-              <BrainCircuit size={16} />
-              Retry analysis now
-            </button>
-          </form>
-        ) : report ? (
+        {report ? (
           <form action={`/api/analysis/${email.id}`} method="post">
             <input type="hidden" name="mode" value="reanalyze" />
             <button
@@ -262,15 +312,15 @@ export default async function RealEmailPage({
               type="submit"
               disabled={!user?.analysisEnabled || !aiConfigured}
             >
-              Reanalyze with current version
+              <BrainCircuit size={16} />
+              Re-run AI analysis only
             </button>
           </form>
         ) : (
           <span className="badge unknown">
-            {email.processingStatus === "QUEUED" ||
-            email.processingStatus === "ANALYZING"
+            {email.processingStatus === "ANALYZING"
               ? "AI analysis in progress"
-              : "No AI analysis yet: run a Deep Check"}
+              : "No AI analysis yet"}
           </span>
         )}
         {report && (
@@ -299,18 +349,7 @@ export default async function RealEmailPage({
           </form>
         )}
       </div>
-      {!aiConfigured && (
-        <div className="notice error">
-          AI analysis is not configured. The deterministic findings below are
-          available without an API call.
-        </div>
-      )}
-      {!user?.analysisEnabled && (
-        <div className="notice error">
-          Enable explicit AI analysis consent on the workspace before analyzing
-          this message.
-        </div>
-      )}
+
       {correction && (
         <div className="notice">
           User correction: marked as not a threat. This annotation does not
@@ -318,7 +357,10 @@ export default async function RealEmailPage({
         </div>
       )}
 
-      {investigation && (
+      {investigation && (investigation.run || deepSummary) && (
+        <div id="investigation" />
+      )}
+      {investigation && (investigation.run || deepSummary) && (
         <Investigation
           emailId={email.id}
           initialRun={investigation.run}

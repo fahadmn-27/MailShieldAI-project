@@ -64,11 +64,41 @@ export async function POST(
         behavioralError: result.behavioralError,
         playbookRunId: result.playbookRunId,
       });
+    const notice = result.playbookRunId
+      ? "deep-check-started"
+      : result.behavioral === "SKIPPED_NO_CONSENT"
+        ? "deep-check-no-ai"
+        : result.behavioral === "FAILED"
+          ? "deep-check-ai-failed"
+          : "deep-check-complete";
     return NextResponse.redirect(
-      new URL(`/emails/${emailId}?notice=deep-check-started`, appOrigin()),
+      new URL(`/emails/${emailId}?notice=${notice}`, appOrigin()),
       303,
     );
   } catch (error) {
+    // Form posts return to the email page with a clear, safe reason.
+    const { emailId } = await context.params;
+    const code = error instanceof Error ? error.message : "";
+    const known = [
+      "GMAIL_NOT_CONNECTED",
+      "EMAIL_CONTENT_UNAVAILABLE",
+      "PLAYBOOK_ACTIVE_LIMIT_REACHED",
+      "PLAYBOOK_DAILY_LIMIT_REACHED",
+    ];
+    if (
+      /^[a-z0-9]{10,40}$/i.test(emailId) &&
+      !request.headers.get("content-type")?.includes("application/json") &&
+      code !== "AUTH_REQUIRED" &&
+      code !== "INVALID_ORIGIN" &&
+      code !== "EMAIL_NOT_FOUND"
+    )
+      return NextResponse.redirect(
+        new URL(
+          `/emails/${emailId}?notice=${known.includes(code) ? code.toLowerCase().replaceAll("_", "-") : "operation-failed"}`,
+          appOrigin(),
+        ),
+        303,
+      );
     return operationError(request, error);
   }
 }

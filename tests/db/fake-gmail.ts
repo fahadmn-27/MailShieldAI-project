@@ -18,6 +18,8 @@ export type Seen = {
 export type FakeGmailOptions = {
   canary: string;
   headers: { name: string; value: string }[];
+  /** Per-message headers (default: `headers`). */
+  headersById?: Record<string, { name: string; value: string }[]>;
   /** Override the status of users.history.list (e.g. 401, 404, 429). */
   historyStatus?: number;
   historyRetryAfter?: string;
@@ -165,7 +167,7 @@ export function fakeGmail(options: FakeGmailOptions) {
           payload: {
             mimeType: "multipart/mixed",
             headers: [
-              ...options.headers,
+              ...(options.headersById?.[message[1]] ?? options.headers),
               { name: "X-Body-Leak", value: options.canary },
             ],
             body: { data: b64(`${options.canary} body`) },
