@@ -79,15 +79,10 @@ export default async function Page({
           select: { classification: true, score: true, level: true },
         },
         playbookRuns: {
-          // Finished, or with its validated verdict already published.
-          where: {
-            OR: [
-              { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
-              { verdictAt: { not: null } },
-            ],
-          },
-          take: 1,
-          select: { id: true },
+          // Newest first, for the Deep Check state (lib/deep-check-state).
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { status: true, verdictAt: true, activeKey: true },
         },
       },
     }),

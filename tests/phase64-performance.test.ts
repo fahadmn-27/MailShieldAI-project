@@ -398,3 +398,99 @@ test("risk-1.3.0: a published Playbook verdict counts while documentation is pen
   assert.equal(stance(playbook("FAILED")), "NOT_RUN");
   assert.equal(stance(playbook("COMPLETED")), "MALICIOUS");
 });
+
+test("Deep Check state: only a validated verdict (or a Behavioral-only Deep Check) counts as Deep Checked", async () => {
+  const { deepCheckState } = await import("../lib/deep-check-state");
+  const run = (status: string, verdictAt: Date | null, active = false) => ({
+    status,
+    verdictAt,
+    activeKey: active ? "email-1" : null,
+  });
+  const now = new Date();
+  const cases: [Parameters<typeof deepCheckState>, string, boolean][] = [
+    [[[], false], "NONE", false],
+    [[[], true], "COMPLETE", true], // Playbook not enabled: Behavioral-only
+    [[[run("RUNNING", null, true)], true], "IN_PROGRESS", false],
+    [[[run("FAILED", null)], true], "INCOMPLETE", false],
+    [[[run("CANCELLED", null)], true], "INCOMPLETE", false],
+    [[[run("RUNNING", now, true)], false], "VERDICT_READY", true],
+    [[[run("FAILED", now)], false], "DOCS_INCOMPLETE", true],
+    [[[run("COMPLETED", now)], false], "COMPLETE", true],
+    [[[run("COMPLETED_WITH_GAPS", null)], false], "COMPLETE", true],
+    // A newer failed run does not erase an earlier complete Deep Check ...
+    [[[run("FAILED", null), run("COMPLETED", now)], false], "COMPLETE", true],
+    // ... and a re-run in progress shows as in progress, keeping the result.
+    [
+      [[run("RUNNING", null, true), run("COMPLETED", now)], false],
+      "IN_PROGRESS",
+      true,
+    ],
+  ];
+  for (const [args, state, deepChecked] of cases)
+    assert.deepEqual(
+      deepCheckState(...args),
+      { state, deepChecked },
+      JSON.stringify(args),
+    );
+});
+
+test("worst-case budget reserve: the cap holds even if every call uses its full output limit", async () => {
+  const { BudgetedProvider } = await import("../lib/playbook/agent/budget");
+  const rates = { input: 0.3, output: 1.2 };
+  // A provider whose every reply uses the full 4,000 output tokens and whose
+  // input token count matches 3 characters per token of the real request.
+  let seen = 0;
+  const greedy: AgentModelProvider = {
+    provider: "x",
+    model: "x",
+    rates,
+    startSession: (system, tools) => {
+      let chars = system.length + JSON.stringify(tools).length;
+      return {
+        next: async (input) => {
+          chars +=
+            (input.userText?.length ?? 0) +
+            (input.toolResults ?? []).reduce((t, r) => t + r.content.length, 0);
+          seen++;
+          const reply = "y".repeat(500);
+          const step = {
+            text: reply,
+            toolCalls: [],
+            stop: "end" as const,
+            usage: { inputTokens: Math.ceil(chars / 3), outputTokens: 4000 },
+          };
+          chars += reply.length;
+          return step;
+        },
+      };
+    },
+  };
+  const cap = 40_000; // $0.04
+  const budget = new BudgetedProvider(greedy, cap, {
+    maxOutputTokens: 4000,
+    charsPerToken: 2,
+  });
+  const session = budget.startSession("s".repeat(4000), []);
+  let refused = false;
+  for (let turn = 0; turn < 50 && !refused; turn++) {
+    try {
+      await session.next({ userText: "u".repeat(20_000) });
+    } catch (error) {
+      assert.equal((error as Error).message, "BUDGET_EXCEEDED");
+      refused = true;
+    }
+  }
+  assert(refused, "the cap stops further calls");
+  assert(budget.spentMicros <= cap, `${budget.spentMicros} <= ${cap}`);
+  assert.equal(budget.calls, seen, "refused calls never reach the provider");
+  // A cap below one call's worst case refuses the very first call.
+  const tiny = new BudgetedProvider(greedy, 1_000, {
+    maxOutputTokens: 4000,
+    charsPerToken: 2,
+  });
+  await assert.rejects(
+    () => tiny.startSession("s", []).next({ userText: "hi" }),
+    /BUDGET_EXCEEDED/,
+  );
+  assert.equal(tiny.calls, 0);
+});

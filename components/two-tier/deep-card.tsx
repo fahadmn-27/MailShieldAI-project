@@ -24,8 +24,11 @@ export function DeepCheckCard({
   aiEnabled,
   disabledReason,
   inProgress = false,
+  incomplete = null,
   source = "GMAIL",
 }: {
+  /** The last Deep Check stopped before its verdict, or before its report. */
+  incomplete?: "verdict" | "report" | null;
   source?: "GMAIL" | "EML_UPLOAD";
   emailId: string;
   summary: DeepSummary;
@@ -90,6 +93,19 @@ export function DeepCheckCard({
           Basic Analysis never reads the body, links, or attachments. Run a Deep
           Check for a full investigation of this email with every engine. It
           never runs automatically.
+        </p>
+      )}
+      {incomplete === "verdict" && !inProgress && (
+        <div className="notice error" role="alert">
+          <strong>The last Deep Check did not finish.</strong> It stopped before
+          its verdict, so nothing on this page is a Deep Check result and the
+          Gmail label stays preliminary. You can run it again.
+        </div>
+      )}
+      {incomplete === "report" && !inProgress && (
+        <p className="tier-note">
+          Every security check and the verdict completed; the final report could
+          not be written.
         </p>
       )}
       {inProgress && summary ? (

@@ -1,4 +1,5 @@
 import "server-only";
+import { deepCheckState } from "../deep-check-state";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
@@ -130,11 +131,25 @@ export async function ensureMailShieldLabels(
   return { ids, legacy };
 }
 
-/** The Deep Check result used for labels: content-analyzed assessments only. */
+/**
+ * The Deep Check result used for labels: content-analyzed assessments only,
+ * and only once a Deep Check reached its validated verdict (a run in
+ * progress or one that failed before its verdict keeps the Basic label).
+ */
 async function deepResult(
   userId: string,
   emailId: string,
 ): Promise<DeepInputForLabel> {
+  const [runs, reports] = await Promise.all([
+    prisma.playbookRun.findMany({
+      where: { userId, storedEmailId: emailId },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { status: true, verdictAt: true, activeKey: true },
+    }),
+    prisma.analysisReport.count({ where: { userId, storedEmailId: emailId } }),
+  ]);
+  if (!deepCheckState(runs, reports > 0).deepChecked) return null;
   const computed = await computeRiskAssessment(userId, emailId).catch(
     () => null,
   );

@@ -767,3 +767,91 @@ test(
     }
   },
 );
+
+/* ---------- Phase 6.4 review: early verdict and Deep Check state ---------- */
+
+test(
+  "a Deep Check in progress or stopped before its verdict never gives 'Deep Checked'; a published verdict does",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    const ctx = await setup(m);
+    try {
+      await m.monitor.processMailbox(ctx.userId, "PUSH");
+      const email = await m.prisma.storedEmail.findFirst({
+        where: { userId: ctx.userId },
+      });
+      // The Behavioral AI finished (content analyzed) ...
+      await m.prisma.analysisReport.create({
+        data: {
+          storedEmailId: email.id,
+          userId: ctx.userId,
+          version: 1,
+          classification: "PHISHING",
+          aiScore: 90,
+          deterministicContribution: 10,
+          finalScore: 95,
+          severity: "HIGH",
+          confidence: "HIGH",
+          overview: "Synthetic test report.",
+          interpretations: [],
+          suspiciousLocations: [],
+          attackMethod: "credential phishing",
+          recommendedActions: [],
+          limitations: [],
+          checkVersion: "test",
+          promptVersion: "test",
+          scoringVersion: "test",
+          modelIdentifier: "test/none",
+        },
+      });
+      // ... but the Playbook investigation is still running, without a verdict.
+      const run = await seedDeepCheck(m, ctx.userId, email.id);
+      const set = (data: Record<string, unknown>) =>
+        m.prisma.playbookRun.update({ where: { id: run.id }, data });
+      const labelled = async () => {
+        await m.labels.markLabelPending(email.id);
+        assert.equal(
+          await m.labels.syncEmailLabel(ctx.userId, email.id),
+          "APPLIED",
+        );
+        return m.prisma.storedEmail.findUnique({ where: { id: email.id } });
+      };
+      await set({
+        status: "RUNNING",
+        activeKey: email.id,
+        verdict: null,
+        verdictAt: null,
+        completedAt: null,
+      });
+      let row = await labelled();
+      assert.deepEqual(row.gmailLabelKeys, ["HIGH_RISK"], "in progress");
+      assert.equal(row.gmailLabelBasis, "BASIC");
+
+      // Failed before its verdict: still only the preliminary Basic label.
+      await set({ status: "FAILED", activeKey: null, verdict: "INCOMPLETE" });
+      row = await labelled();
+      assert.deepEqual(row.gmailLabelKeys, ["HIGH_RISK"], "failed pre-verdict");
+      assert.equal(row.gmailLabelBasis, "BASIC");
+
+      // Verdict published, documentation still running: Deep Checked.
+      await set({
+        status: "RUNNING",
+        activeKey: email.id,
+        verdict: "MALICIOUS_PHISHING",
+        verdictAt: new Date(),
+      });
+      row = await labelled();
+      assert(row.gmailLabelKeys.includes("DEEP_CHECKED"), "verdict ready");
+      assert.equal(row.gmailLabelBasis, "DEEP_CHECK");
+
+      // Documentation failed after the verdict: the verdict stands.
+      await set({ status: "FAILED", activeKey: null });
+      row = await labelled();
+      assert(row.gmailLabelKeys.includes("DEEP_CHECKED"), "report failed");
+      assertMetadataOnly(ctx.fake.seen);
+    } finally {
+      await cleanup(m, ctx);
+    }
+  },
+);
