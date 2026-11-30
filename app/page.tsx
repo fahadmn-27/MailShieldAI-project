@@ -4,6 +4,7 @@ import { missingConfiguration } from "@/lib/server-env";
 import { prisma } from "@/lib/db";
 import { SetupRequired } from "@/components/setup-required";
 import { RealWorkspace } from "@/components/real-workspace";
+import { monitoringStatusFor } from "@/lib/gmail/monitor";
 import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
 
 export const dynamic = "force-dynamic";
@@ -159,6 +160,7 @@ export default async function Page({
       notifications={notifications}
       usage={{ daily: dailyUsage._sum, total: totalUsage._sum }}
       aiConfigured={analysisProviderConfigured()}
+      monitoring={await monitoringStatusFor(session.user.id)}
       monitoringActivity={{
         run: latestSyncRun
           ? {

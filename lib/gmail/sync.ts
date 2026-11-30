@@ -9,8 +9,9 @@ import {
   type MetadataMessage,
 } from "./metadata-core";
 import { uniqueMessageIds } from "./sync-core";
-import { addedMessageIds } from "./monitor-core";
+import { addedMessageIds, classifyGmailError } from "./monitor-core";
 export { cursorAfterPage, uniqueMessageIds } from "./sync-core";
+import { laterHistoryId } from "./sync-core";
 
 const RETENTION_DAYS = 30;
 const HISTORY_MESSAGE_LIMIT = 50;
@@ -90,18 +91,32 @@ async function persistMessage(
   }
 }
 
-/** Fetches metadata for new message IDs and stores them. Returns the stored email IDs. */
+/**
+ * Fetches metadata for new message IDs and stores them. A message deleted
+ * before it could be read (404) is skipped; any other error stops the batch
+ * without advancing the checkpoint, so nothing is skipped by mistake. Stops
+ * early at the deadline or if the mailbox is disconnected meanwhile.
+ */
 async function importIds(
   userId: string,
   connectionId: string,
   gmail: MetadataGmail,
   ids: string[],
   requireInbox: boolean,
+  options: SyncOptions = {},
 ) {
   let imported = 0,
-    duplicate = 0;
+    duplicate = 0,
+    deleted = 0,
+    processed = 0;
   const emailIds: string[] = [];
   for (const id of ids) {
+    if (options.deadline && Date.now() > options.deadline) break;
+    const still = await prisma.gmailConnection.findUnique({
+      where: { id: connectionId },
+      select: { status: true },
+    });
+    if (still?.status !== "CONNECTED") throw new Error("GMAIL_NOT_CONNECTED");
     const existed = await prisma.storedEmail.findUnique({
       where: {
         gmailConnectionId_gmailMessageId: {
@@ -113,67 +128,113 @@ async function importIds(
     });
     if (existed) {
       duplicate++;
+      processed++;
       continue;
     }
-    const { message } = await gmail.getMetadata(id);
+    let message;
+    try {
+      ({ message } = await gmail.getMetadata(id));
+    } catch (error) {
+      if (classifyGmailError(error).code === "GMAIL_NOT_FOUND") {
+        deleted++;
+        processed++;
+        continue;
+      }
+      throw error;
+    }
+    processed++;
     if (requireInbox && !message.labelIds.includes("INBOX")) continue;
     const stored = await persistMessage(userId, connectionId, message);
     emailIds.push(stored.id);
     imported++;
   }
-  return { imported, duplicate, emailIds };
+  return { imported, duplicate, deleted, processed, emailIds };
 }
 
-async function locked<T>(
-  userId: string,
-  work: (connection: Awaited<ReturnType<typeof connectionFor>>) => Promise<T>,
-) {
-  const connection = await connectionFor(userId);
-  if (connection.status !== "CONNECTED") throw new Error("GMAIL_NOT_CONNECTED");
+export type SyncOptions = {
+  /** Stop starting new work after this time (ms); unprocessed IDs stay pending. */
+  deadline?: number;
+};
+
+type Locked = {
+  connection: Awaited<ReturnType<typeof connectionFor>>;
+  /** Writes sync state only while this worker still holds the lock. */
+  commit: (
+    data: Prisma.GmailConnectionUpdateManyMutationInput,
+  ) => Promise<void>;
+};
+
+/**
+ * One sync per mailbox at a time. The connection is re-read after the lock is
+ * taken, so work never starts from a stale checkpoint, and every state write
+ * is fenced by the lock token: a worker whose lock expired cannot overwrite
+ * the checkpoint written by the next one.
+ */
+async function locked<T>(userId: string, work: (locked: Locked) => Promise<T>) {
+  const initial = await connectionFor(userId);
+  if (initial.status !== "CONNECTED") throw new Error("GMAIL_NOT_CONNECTED");
+  const token = new Date(
+    Date.now() + 5 * 60_000 + Math.floor(Math.random() * 1000),
+  );
   const acquired = await prisma.gmailConnection.updateMany({
     where: {
-      id: connection.id,
+      id: initial.id,
       userId,
       OR: [{ syncInProgress: false }, { syncLockUntil: { lt: new Date() } }],
       status: "CONNECTED",
     },
     data: {
       syncInProgress: true,
-      syncLockUntil: new Date(Date.now() + 5 * 60_000),
+      syncLockUntil: token,
       lastErrorCode: null,
       lastErrorMessage: null,
     },
   });
   if (!acquired.count) throw new Error("SYNC_ALREADY_RUNNING");
+  const connection = await connectionFor(userId);
+  const commit = async (
+    data: Prisma.GmailConnectionUpdateManyMutationInput,
+  ) => {
+    const written = await prisma.gmailConnection.updateMany({
+      where: { id: connection.id, syncLockUntil: token, status: "CONNECTED" },
+      data,
+    });
+    if (!written.count) throw new Error("SYNC_LOCK_LOST");
+  };
   try {
-    return await work(connection);
+    return await work({ connection, commit });
   } catch (error) {
     await recordSyncError(connection.id, error);
     throw error;
   } finally {
     await prisma.gmailConnection.updateMany({
-      where: { id: connection.id, userId },
+      where: { id: connection.id, userId, syncLockUntil: token },
       data: { syncInProgress: false, syncLockUntil: null },
     });
   }
 }
-function errorStatus(error: unknown) {
-  const value = error as { code?: number; response?: { status?: number } };
-  return value.code || value.response?.status;
-}
+
 async function recordSyncError(id: string, error: unknown) {
-  const status = errorStatus(error);
+  const { code: gmail } = classifyGmailError(error);
   const code = error instanceof Error ? error.message : "";
-  const reconnect = status === 401;
-  const permission = status === 403;
-  const rate = status === 429;
+  const reconnect = gmail === "GMAIL_AUTH";
+  const permission = gmail === "GMAIL_PERMISSION";
+  const rate = gmail === "GMAIL_RATE_LIMIT";
   const parsing = code === "EMAIL_PARSE_FAILED";
   const database = code === "DATABASE_WRITE_FAILED";
   await prisma.gmailConnection
     .update({
       where: { id },
       data: {
-        status: reconnect ? "RECONNECT_REQUIRED" : undefined,
+        // An expired or revoked token also stops monitoring until the user
+        // reconnects; nothing keeps retrying with it.
+        ...(reconnect
+          ? {
+              status: "RECONNECT_REQUIRED" as const,
+              monitoringEnabled: false,
+              watchExpiresAt: null,
+            }
+          : {}),
         lastErrorCode: reconnect
           ? "GMAIL_AUTH"
           : permission
@@ -188,33 +249,30 @@ async function recordSyncError(id: string, error: unknown) {
         lastErrorMessage: reconnect
           ? "Gmail access expired or was revoked. Reconnect Gmail."
           : permission
-            ? "Google denied the required Gmail read permission. Reconnect Gmail and approve read-only access."
+            ? "Google denied the required Gmail permission. Reconnect Gmail and approve access."
             : rate
-              ? "Google temporarily rate-limited this mailbox. Try again later."
+              ? "Google temporarily rate-limited this mailbox. MailShield retries automatically."
               : parsing
-                ? "A Gmail message could not be parsed. No sync cursor was advanced; retry is safe."
+                ? "A Gmail message could not be read. No sync checkpoint was advanced; retry is safe."
                 : database
-                  ? "An email could not be saved to PostgreSQL. No sync cursor was advanced; check the database and retry."
-                  : "Synchronization did not finish. The saved cursor was not advanced.",
+                  ? "An email could not be saved. No sync checkpoint was advanced; retry is safe."
+                  : "Synchronization did not finish. The saved checkpoint was not advanced.",
       },
     })
     .catch(() => {});
 }
 
 export async function importLatest20(userId: string): Promise<SyncResult> {
-  return locked(userId, async (connection) => {
+  return locked(userId, async ({ connection, commit }) => {
     const gmail = await metadataGmailFor(connection);
     const ids = uniqueMessageIds(
       await gmail.listMessageIds({ labelIds: ["INBOX"], maxResults: 20 }),
     );
     const result = await importIds(userId, connection.id, gmail, ids, false);
-    await prisma.gmailConnection.update({
-      where: { id: connection.id },
-      data: {
-        lastSyncAt: new Date(),
-        lastErrorCode: null,
-        lastErrorMessage: null,
-      },
+    await commit({
+      lastSyncAt: new Date(),
+      lastErrorCode: null,
+      lastErrorMessage: null,
     });
     return {
       imported: result.imported,
@@ -226,42 +284,70 @@ export async function importLatest20(userId: string): Promise<SyncResult> {
   });
 }
 
+/** Pages checked when Gmail's history cursor has expired (up to 200 messages). */
+const RECOVERY_PAGES = 4;
+
+/**
+ * Recovery after an expired history ID: re-lists recent inbox messages
+ * (metadata only), newest first, until a whole page is already stored or
+ * RECOVERY_PAGES pages have been read, then saves the mailbox's history ID,
+ * read before listing, as the new checkpoint.
+ */
 async function recoverySync(
   userId: string,
-  connection: Awaited<ReturnType<typeof connectionFor>>,
+  { connection, commit }: Locked,
+  options: SyncOptions,
 ): Promise<SyncResult> {
   const gmail = await metadataGmailFor(connection);
-  const ids = uniqueMessageIds(
-    await gmail.listMessageIds({
+  // Taken before listing, so mail arriving during recovery is still covered
+  // by the next history sync.
+  const profile = await gmail.getProfile();
+  let pageToken: string | undefined;
+  let imported = 0,
+    duplicate = 0,
+    pages = 0;
+  const emailIds: string[] = [];
+  do {
+    const page = await gmail.listMessagePage({
       labelIds: ["INBOX"],
       maxResults: HISTORY_MESSAGE_LIMIT,
-    }),
-  );
-  const result = await importIds(userId, connection.id, gmail, ids, false);
-  const profile = await gmail.getProfile();
-  await prisma.gmailConnection.update({
-    where: { id: connection.id },
-    data: {
-      historyId: profile.historyId || connection.historyId,
-      pendingHistoryId: null,
-      pendingMessageIds: [] as Prisma.InputJsonValue,
-      continuationPageToken: null,
-      lastSyncAt: new Date(),
-      lastErrorCode: "HISTORY_RECOVERED",
-      lastErrorMessage: `The Gmail history cursor expired. MailShield checked the latest ${HISTORY_MESSAGE_LIMIT} inbox messages and re-established the baseline.`,
-    },
+      pageToken,
+    });
+    const ids = uniqueMessageIds(page.ids);
+    const result = await importIds(
+      userId,
+      connection.id,
+      gmail,
+      ids,
+      false,
+      options,
+    );
+    imported += result.imported;
+    duplicate += result.duplicate;
+    emailIds.push(...result.emailIds);
+    pages++;
+    if (result.processed < ids.length) break; // deadline reached
+    if (ids.length && result.duplicate === ids.length) break; // caught up
+    pageToken = page.nextPageToken ?? undefined;
+  } while (pageToken && pages < RECOVERY_PAGES);
+  await commit({
+    historyId: laterHistoryId(profile.historyId, connection.historyId),
+    pendingHistoryId: null,
+    pendingMessageIds: [] as Prisma.InputJsonValue,
+    continuationPageToken: null,
+    lastSyncAt: new Date(),
+    lastErrorCode: "HISTORY_RECOVERED",
+    lastErrorMessage: `The Gmail history cursor expired. MailShield checked up to ${RECOVERY_PAGES * HISTORY_MESSAGE_LIMIT} recent inbox messages and set a new checkpoint. Older mail from the gap can be imported manually.`,
   });
-  return {
-    imported: result.imported,
-    duplicate: result.duplicate,
-    emailIds: result.emailIds,
-    hasMore: false,
-    recovered: true,
-  };
+  return { imported, duplicate, emailIds, hasMore: false, recovered: true };
 }
 
-export async function syncNewMail(userId: string): Promise<SyncResult> {
-  return locked(userId, async (connection) => {
+export async function syncNewMail(
+  userId: string,
+  options: SyncOptions = {},
+): Promise<SyncResult> {
+  return locked(userId, async (lockedState) => {
+    const { connection, commit } = lockedState;
     if (!connection.historyId) throw new Error("SYNC_BASELINE_MISSING");
     const gmail = await metadataGmailFor(connection);
     let ids = Array.isArray(connection.pendingMessageIds)
@@ -280,43 +366,53 @@ export async function syncNewMail(userId: string): Promise<SyncResult> {
           labelId: "INBOX",
         });
       } catch (error) {
-        if (errorStatus(error) === 404) return recoverySync(userId, connection);
+        if (classifyGmailError(error).code === "GMAIL_NOT_FOUND")
+          return recoverySync(userId, lockedState, options);
         throw error;
       }
       ids = addedMessageIds(response.history || []);
       pageToken = response.nextPageToken || null;
-      pendingHistoryId = response.historyId || pendingHistoryId;
+      pendingHistoryId = laterHistoryId(
+        response.historyId || null,
+        pendingHistoryId,
+      );
     }
     const batch = ids.slice(0, HISTORY_MESSAGE_LIMIT);
-    const remaining = ids.slice(HISTORY_MESSAGE_LIMIT);
-    const { imported, duplicate, emailIds } = await importIds(
+    const { imported, duplicate, processed, emailIds } = await importIds(
       userId,
       connection.id,
       gmail,
       batch,
       true,
+      options,
     );
+    // Anything not processed (deadline) stays pending, in order.
+    const remaining = [
+      ...batch.slice(processed),
+      ...ids.slice(HISTORY_MESSAGE_LIMIT),
+    ];
     const hasMore = remaining.length > 0 || Boolean(pageToken);
-    const data = hasMore
-      ? {
-          pendingMessageIds: remaining as Prisma.InputJsonValue,
-          continuationPageToken: pageToken,
-          pendingHistoryId,
-          lastSyncAt: new Date(),
-          lastErrorCode: "SYNC_PARTIAL",
-          lastErrorMessage:
-            "More Gmail history remains. Choose Continue sync to process the next bounded batch.",
-        }
-      : {
-          historyId: pendingHistoryId || connection.historyId,
-          pendingMessageIds: [] as Prisma.InputJsonValue,
-          continuationPageToken: null,
-          pendingHistoryId: null,
-          lastSyncAt: new Date(),
-          lastErrorCode: null,
-          lastErrorMessage: null,
-        };
-    await prisma.gmailConnection.update({ where: { id: connection.id }, data });
+    await commit(
+      hasMore
+        ? {
+            pendingMessageIds: remaining as Prisma.InputJsonValue,
+            continuationPageToken: pageToken,
+            pendingHistoryId,
+            lastSyncAt: new Date(),
+            lastErrorCode: "SYNC_PARTIAL",
+            lastErrorMessage:
+              "More Gmail history remains; it is processed by the next sync.",
+          }
+        : {
+            historyId: laterHistoryId(pendingHistoryId, connection.historyId),
+            pendingMessageIds: [] as Prisma.InputJsonValue,
+            continuationPageToken: null,
+            pendingHistoryId: null,
+            lastSyncAt: new Date(),
+            lastErrorCode: null,
+            lastErrorMessage: null,
+          },
+    );
     return { imported, duplicate, emailIds, hasMore, recovered: false };
   });
 }

@@ -126,6 +126,7 @@ test("the metadata client cannot read content, delete, trash, send, or touch non
     "labelIdsOf",
     "listLabels",
     "listMessageIds",
+    "listMessagePage",
     "modifyMailShieldLabels",
     "stop",
     "watch",

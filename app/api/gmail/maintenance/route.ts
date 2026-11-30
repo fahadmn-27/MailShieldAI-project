@@ -1,7 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { processMailbox, renewWatch } from "@/lib/gmail/monitor";
+import { processMailbox, renewWatch, safeCode } from "@/lib/gmail/monitor";
 import { recoveryDue, watchNeedsRenewal } from "@/lib/gmail/monitor-core";
+import { verifyGoogleOidc } from "@/lib/gmail/push-auth";
+import { runBasicBatch } from "@/lib/basic/service";
+import { runBasic } from "@/lib/tier-context";
 import { cleanupExpiredEmails } from "@/lib/cleanup";
 import {
   playbookEnabled,
@@ -11,7 +14,18 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-function authorized(header: string | null) {
+/*
+ * Scheduled maintenance (Cloud Scheduler, every 15 minutes):
+ * watch renewal, recovery of missed pushes and expired history, Basic
+ * Analysis retries, retention cleanup, and resumption of user-started
+ * Playbook runs (each under its own Deep Check authorization).
+ *
+ * Authentication: either a Google-signed OIDC token from the configured
+ * scheduler service account (preferred; no shared secret stored in Google
+ * Cloud), or the shared MONITORING_CRON_SECRET bearer token.
+ */
+
+function sharedSecretMatches(header: string | null) {
   const secret = process.env.MONITORING_CRON_SECRET;
   if (!secret || secret.length < 32 || !header?.startsWith("Bearer "))
     return false;
@@ -22,13 +36,29 @@ function authorized(header: string | null) {
   );
 }
 
+async function authorized(header: string | null) {
+  if (sharedSecretMatches(header)) return true;
+  const account = process.env.MONITORING_SCHEDULER_SERVICE_ACCOUNT || "";
+  const audience = process.env.MONITORING_SCHEDULER_AUDIENCE || "";
+  if (!account || !/^https:\/\//.test(audience)) return false;
+  try {
+    await verifyGoogleOidc(header, audience, account);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const TIME_BUDGET_MS = 240_000;
+
 export async function POST(request: Request) {
-  if (!authorized(request.headers.get("authorization")))
+  if (!(await authorized(request.headers.get("authorization"))))
     return new Response(null, { status: 401 });
   const now = new Date();
   const startedAt = Date.now();
+  const inBudget = () => Date.now() - startedAt < TIME_BUDGET_MS;
   // Retention runs on every maintenance tick as well as the daily cron, so
-  // expired emails and encrypted raw messages are removed promptly.
+  // expired emails and encrypted content are removed promptly.
   let cleaned = { count: 0, rawMessages: 0 };
   try {
     cleaned = await cleanupExpiredEmails(now);
@@ -39,6 +69,8 @@ export async function POST(request: Request) {
     5,
     Math.min(1440, Number(process.env.MONITORING_RECOVERY_MINUTES || 15) || 15),
   );
+  // Connections in backoff are skipped until their retry time; there is no
+  // permanent stop (after repeated failures the backoff becomes 6 hours).
   const connections = await prisma.gmailConnection.findMany({
     where: {
       monitoringEnabled: true,
@@ -48,24 +80,38 @@ export async function POST(request: Request) {
     select: {
       userId: true,
       watchExpiresAt: true,
+      watchRenewedAt: true,
       lastAutomaticSyncAt: true,
       continuationPageToken: true,
       pendingMessageIds: true,
-      retryCount: true,
     },
+    orderBy: { lastAutomaticSyncAt: { sort: "asc", nulls: "first" } },
     take: 20,
   });
   let renewed = 0,
     synced = 0,
-    failed = 0;
+    analyzed = 0,
+    failed = 0,
+    skipped = 0;
+  const errors: string[] = [];
   for (const connection of connections) {
-    if (connection.retryCount >= 5) continue;
-    if (watchNeedsRenewal(connection.watchExpiresAt, now)) {
+    if (!inBudget()) {
+      skipped++;
+      continue;
+    }
+    if (
+      watchNeedsRenewal(
+        connection.watchExpiresAt,
+        now,
+        connection.watchRenewedAt,
+      )
+    ) {
       try {
         await renewWatch(connection.userId);
         renewed++;
-      } catch {
+      } catch (error) {
         failed++;
+        errors.push(safeCode(error));
       }
     }
     if (
@@ -79,17 +125,34 @@ export async function POST(request: Request) {
       )
     ) {
       try {
-        await processMailbox(connection.userId, "RECOVERY");
+        await processMailbox(connection.userId, "RECOVERY", {
+          deadline: startedAt + TIME_BUDGET_MS,
+        });
         synced++;
-      } catch {
+      } catch (error) {
         failed++;
+        errors.push(safeCode(error));
       }
+    }
+    // Retry Basic Analysis for messages whose earlier attempt failed.
+    try {
+      analyzed += (
+        await runBasic(() =>
+          runBasicBatch(connection.userId, undefined, undefined, {
+            deadline: startedAt + TIME_BUDGET_MS,
+          }),
+        )
+      ).completed;
+    } catch (error) {
+      failed++;
+      errors.push(safeCode(error));
     }
   }
   // Resume queued, retrying, and interrupted Playbook investigations with the
-  // time left in this invocation. Disabled unless PLAYBOOK_ENABLED is "true".
+  // time left. Disabled unless PLAYBOOK_ENABLED is "true". Each run executes
+  // only under its own valid Deep Check authorization.
   let playbookRuns: { runId: string; state: string }[] = [];
-  if (playbookEnabled()) {
+  if (playbookEnabled() && inBudget()) {
     try {
       playbookRuns = await processDuePlaybookRuns({
         limit: 10,
@@ -100,11 +163,14 @@ export async function POST(request: Request) {
     }
   }
   return Response.json({
-    playbookRunsAdvanced: playbookRuns.length,
     checked: connections.length,
     renewed,
     synced,
+    basicAnalyzed: analyzed,
     failed,
+    skippedForTime: skipped,
+    errorCodes: [...new Set(errors)],
+    playbookRunsAdvanced: playbookRuns.length,
     expiredEmailsDeleted: cleaned.count,
     expiredRawMessagesDeleted: cleaned.rawMessages,
   });

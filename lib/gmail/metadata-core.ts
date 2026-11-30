@@ -193,14 +193,25 @@ export function createMetadataGmail(api: { users: GmailUsers }) {
         historyId: data.historyId ?? null,
       };
     },
-    async listMessageIds(params: { labelIds: string[]; maxResults: number }) {
+    async listMessagePage(params: {
+      labelIds: string[];
+      maxResults: number;
+      pageToken?: string;
+    }) {
       const { data } = await users.messages.list({
         userId: "me",
         labelIds: params.labelIds,
         maxResults: params.maxResults,
+        pageToken: params.pageToken,
         fields: "messages/id,nextPageToken",
       });
-      return (data.messages ?? []).map((item) => item.id ?? "").filter(Boolean);
+      return {
+        ids: (data.messages ?? []).map((item) => item.id ?? "").filter(Boolean),
+        nextPageToken: data.nextPageToken ?? null,
+      };
+    },
+    async listMessageIds(params: { labelIds: string[]; maxResults: number }) {
+      return (await this.listMessagePage(params)).ids;
     },
     async historyAdded(params: {
       startHistoryId: string;

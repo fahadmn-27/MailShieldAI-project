@@ -1,5 +1,20 @@
 # MailShield AI — Phase 4
 
+## Phase 6.2: automatic Gmail monitoring
+
+New Gmail messages are detected through Gmail Watch and a Pub/Sub push subscription and get an automatic, metadata-only Basic Analysis. Setup for Google Cloud (topic, push subscription, Cloud Scheduler, IAM, environment variables, and costs): [`docs/gmail-monitoring-setup.md`](docs/gmail-monitoring-setup.md). Nothing has been configured in Google Cloud or Vercel. **Deployment prerequisites (unresolved):** the real Google OAuth permission test and a live Google Cloud integration test with a test account.
+
+- **Webhook security:** `/api/gmail/pubsub` accepts only a Google-signed OIDC token for its own URL and the configured service account, from the configured subscription, with a 16 KB body limit and strict payload validation.
+- **Acknowledgements:** every outcome a retry would not change is acknowledged; transient failures return 503 so Pub/Sub retries.
+- **No lost messages:** syncs read from the saved history checkpoint, never from the push, so lost, late, duplicate, or replayed pushes lose nothing.
+- **Duplicates:** duplicate Pub/Sub messages, older history IDs, and pushes older than 7 days are acknowledged without calling Gmail. Emails and Basic results are unique per message.
+- **Recovery:** missed pushes are caught up by a scheduled recovery sync. An expired history ID (404) triggers a metadata-only re-list of the latest 50 inbox messages and a new checkpoint.
+- **Watch renewal:** daily (Google's recommendation), and whenever the watch is missing or expires within 48 hours.
+- **Retries and rate limits:** exponential backoff (2–60 minutes, then every 6 hours; monitoring never stops for good). Google's `Retry-After` is respected. Pushes during a backoff are deferred and caught up afterwards. Failed Basic Analyses retry with backoff, up to 6 attempts.
+- **Expired or revoked tokens:** HTTP 401 or `invalid_grant` turns monitoring off and asks the user to reconnect; nothing keeps retrying with the token. Disabling monitoring or disconnecting calls Gmail `stop`, and later pushes are ignored.
+- **Status:** the workspace and `/api/gmail/diagnostics` show one monitoring status (active, backing off, suspended, renewal due, degraded, reconnect required, disabled, not configured) with the reason, the retry time, and the Basic Analysis backlog.
+- **Scheduler:** `/api/gmail/maintenance` accepts a Cloud Scheduler OIDC token (preferred) or the shared `MONITORING_CRON_SECRET`.
+
 ## Phase 6.1: privacy-first two-tier analysis
 
 Automatic analysis is now **metadata-only**. New Gmail messages get a **Basic Analysis** from the sender, recipients, subject, dates, and selected headers, plus sender IP and domain reputation when the user has consented to lookups. It is deterministic, makes no AI calls, and gives a preliminary result that never says an email is safe. Bodies, snippets, links, and attachments are read only in a **Deep Check**, which the user starts for one email (`POST /api/deep-check/{emailId}`); it runs the Behavioral AI, the Indicator rules, the AI Playbook Agent, and the Risk Engine under the existing consent controls. Nothing escalates automatically.

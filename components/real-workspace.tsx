@@ -123,6 +123,7 @@ export function RealWorkspace({
   usage,
   aiConfigured,
   monitoringActivity,
+  monitoring,
   notice,
 }: {
   session: Session;
@@ -138,6 +139,7 @@ export function RealWorkspace({
     run: { status: string; source: string; at: string } | null;
     push: { status: string; at: string } | null;
   };
+  monitoring: { health: { status: string; message: string }; backlog: number };
   notice?: string;
 }) {
   const serializedEmails = emails.map((email) => ({
@@ -200,6 +202,8 @@ export function RealWorkspace({
               lastAnalysisAt: connection.lastAnalysisAt?.toISOString() ?? null,
               lastLabelAt: connection.lastLabelAt?.toISOString() ?? null,
               monitoringError: connection.monitoringError,
+              health: monitoring.health,
+              basicBacklog: monitoring.backlog,
             }
           : null
       }

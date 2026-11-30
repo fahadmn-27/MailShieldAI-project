@@ -160,6 +160,9 @@ test("authenticated push validates signed audience, issuer, and service identity
     getPayload: () => payload,
   });
   const base = {
+    // Real Google ID tokens always carry the audience claim (checked since Phase 6.2).
+    aud: "https://demo.example/api/gmail/pubsub",
+    exp: Math.floor(Date.now() / 1000) + 3600,
     email: "push@demo.iam.gserviceaccount.com",
     email_verified: true,
     iss: "https://accounts.google.com",
