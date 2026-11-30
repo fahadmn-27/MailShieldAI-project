@@ -55,7 +55,7 @@ export const LABELS: Record<
       { backgroundColor: "#cc3a21", textColor: "#ffffff" },
     ],
     description:
-      "A Deep Check found confirmed malicious evidence (for example a file or link flagged by a reputation service).",
+      "A Deep Check found independently verified malicious evidence (for example a file or link flagged by a reputation service or a verified local check).",
   },
   INCONCLUSIVE: {
     name: `${LABEL_PARENT}/Inconclusive`,
@@ -84,12 +84,40 @@ export const LEGACY_LABEL_NAMES = [
   "MailShield - High Risk",
 ];
 
+/**
+ * Malicious label policy: evidence qualifies when it is confirmed malicious
+ * and independently verified, whether by a live external service (tier
+ * EXTERNAL) or a reliable local verification mechanism (VERIFIED or
+ * LOCAL_ANALYSIS, e.g. a verified hash match). It never qualifies when it
+ * is mocked or simulated (the Risk service marks evidence from mock sources
+ * and from runs that used simulated tools as simulated), or when it is only a reported header or a
+ * heuristic rule match.
+ */
+export const MALICIOUS_QUALIFYING_TIERS = [
+  "EXTERNAL",
+  "VERIFIED",
+  "LOCAL_ANALYSIS",
+] as const;
+
+export function qualifiesForMaliciousLabel(item: {
+  class: string;
+  tier: string | null;
+  simulated: boolean;
+}) {
+  return (
+    item.class === "CONFIRMED_MALICIOUS" &&
+    !item.simulated &&
+    item.tier !== null &&
+    (MALICIOUS_QUALIFYING_TIERS as readonly string[]).includes(item.tier)
+  );
+}
+
 export type BasicInputForLabel = {
   classification: "HIGH_RISK" | "SUSPICIOUS" | "LOW_RISK" | "INCONCLUSIVE";
 } | null;
 export type DeepInputForLabel = {
   verdict: "MALICIOUS" | "SUSPICIOUS" | "SPAM_BULK" | "BENIGN" | "INCONCLUSIVE";
-  /** True only when the assessment has real (non-simulated) confirmed malicious evidence. */
+  /** True only with evidence that passes `qualifiesForMaliciousLabel`. */
   confirmedMalicious: boolean;
 } | null;
 
@@ -97,7 +125,8 @@ export type DeepInputForLabel = {
  * Which labels an email should carry.
  * - A Deep Check result always takes precedence over Basic Analysis, so a
  *   stale or newer metadata-only result can never overwrite it.
- * - Malicious requires confirmed malicious evidence from a Deep Check.
+ * - Malicious requires independently verified malicious evidence from a
+ *   Deep Check (see qualifiesForMaliciousLabel); never mocked or simulated.
  *   Basic Analysis is never Malicious, and never "safe": its best case is
  *   Low Risk.
  * - "Not a threat" marked by the user removes the severity label only.
@@ -164,3 +193,13 @@ export function labelPlan(
     allowed: [...ours],
   };
 }
+
+/**
+ * The update that queues a label sync. Every writer of a newer assessment
+ * uses it, so an in-flight sync of an older decision becomes STALE.
+ */
+export const LABEL_PENDING_UPDATE = {
+  gmailLabelStatus: "PENDING",
+  gmailLabelRetries: 0,
+  gmailLabelGeneration: { increment: 1 },
+} as const;

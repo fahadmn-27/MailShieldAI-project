@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { qualifiesForMaliciousLabel } from "@/lib/gmail/label-core";
 import {
   ArrowLeft,
   Paperclip,
@@ -121,9 +122,7 @@ export default async function RealEmailPage({
         verdict: deepRisk.verdict,
         level: deepRisk.level,
         score: deepRisk.score,
-        confirmedMalicious: deepRisk.evidence.some(
-          (item) => item.class === "CONFIRMED_MALICIOUS" && !item.simulated,
-        ),
+        confirmedMalicious: deepRisk.evidence.some(qualifiesForMaliciousLabel),
         completeness: deepRisk.completeness.level,
       }
     : null;

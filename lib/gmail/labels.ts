@@ -14,6 +14,8 @@ import {
   LEGACY_LABEL_NAMES,
   desiredLabels,
   labelPlan,
+  qualifiesForMaliciousLabel,
+  LABEL_PENDING_UPDATE,
   type DeepInputForLabel,
   type LabelKey,
 } from "./label-core";
@@ -40,6 +42,8 @@ export type LabelStatus =
   | "NOT_REQUIRED";
 
 export const LABEL_MAX_RETRIES = 4;
+/** Longer than the worst-case Gmail work under one lock (30 s per request). */
+const LABEL_LOCK_MS = 5 * 60_000;
 
 const httpStatus = (error: unknown) =>
   (error as { response?: { status?: number } }).response?.status;
@@ -138,16 +142,59 @@ async function deepResult(
   if (!assessment || assessment.coverage !== "CONTENT_ANALYZED") return null;
   return {
     verdict: assessment.verdict,
-    confirmedMalicious: assessment.evidence.some(
-      (item) => item.class === "CONFIRMED_MALICIOUS" && !item.simulated,
-    ),
+    confirmedMalicious: assessment.evidence.some(qualifiesForMaliciousLabel),
   };
+}
+
+class LabelWriteBlocked extends Error {
+  constructor(
+    readonly reason:
+      | "STALE"
+      | "LOCK_LOST"
+      | "DISABLED"
+      | "RECONNECT_REQUIRED"
+      | "PERMISSION_REQUIRED",
+  ) {
+    super(`LABEL_WRITE_BLOCKED_${reason}`);
+  }
+}
+
+/**
+ * Re-validated immediately before every Gmail label write, so an opt-out,
+ * a disconnect, a revoked permission, a lost lock, or a newer assessment
+ * that happened while the labels were being resolved stops the write.
+ */
+async function recheckBeforeWrite(
+  emailId: string,
+  connectionId: string,
+  token: Date,
+  generation: number,
+) {
+  const [email, connection] = await Promise.all([
+    prisma.storedEmail.findUnique({
+      where: { id: emailId },
+      select: { gmailLabelLockUntil: true, gmailLabelGeneration: true },
+    }),
+    prisma.gmailConnection.findUnique({
+      where: { id: connectionId },
+      select: { status: true, labelsEnabled: true, grantedScopes: true },
+    }),
+  ]);
+  if (!email || email.gmailLabelLockUntil?.getTime() !== token.getTime())
+    throw new LabelWriteBlocked("LOCK_LOST");
+  if (!connection || connection.status !== "CONNECTED")
+    throw new LabelWriteBlocked("RECONNECT_REQUIRED");
+  if (!connection.labelsEnabled) throw new LabelWriteBlocked("DISABLED");
+  if (!hasModifyScope(connection.grantedScopes))
+    throw new LabelWriteBlocked("PERMISSION_REQUIRED");
+  if (email.gmailLabelGeneration !== generation)
+    throw new LabelWriteBlocked("STALE");
 }
 
 export async function syncEmailLabel(userId: string, emailId: string) {
   const now = new Date();
   const token = new Date(
-    now.getTime() + 2 * 60_000 + Math.floor(Math.random() * 1000),
+    now.getTime() + LABEL_LOCK_MS + Math.floor(Math.random() * 1000),
   );
   const acquired = await prisma.storedEmail.updateMany({
     where: {
@@ -159,7 +206,14 @@ export async function syncEmailLabel(userId: string, emailId: string) {
   });
   if (!acquired.count) return "LOCKED" as const;
   try {
-    return await syncEmailLabelLocked(userId, emailId, token);
+    // A newer assessment arriving while this sync runs bumps the generation;
+    // the sync then recomputes from the newer decision (bounded), and
+    // otherwise leaves the email PENDING for the next sync.
+    for (let pass = 0; pass < 3; pass++) {
+      const status = await syncEmailLabelLocked(userId, emailId, token);
+      if (status !== "STALE") return status;
+    }
+    return "PENDING" as const;
   } finally {
     await prisma.storedEmail.updateMany({
       where: { id: emailId, userId, gmailLabelLockUntil: token },
@@ -172,7 +226,7 @@ async function syncEmailLabelLocked(
   userId: string,
   emailId: string,
   token: Date,
-): Promise<LabelStatus> {
+): Promise<LabelStatus | "STALE"> {
   const email = await prisma.storedEmail.findFirst({
     where: { id: emailId, userId },
     omit: CONTENT_COLUMNS_OMIT,
@@ -187,16 +241,23 @@ async function syncEmailLabelLocked(
     },
   });
   if (!email) return "NOT_REQUIRED";
+  const generation = email.gmailLabelGeneration;
   const save = async (
     status: LabelStatus,
     extra: Prisma.StoredEmailUpdateManyMutationInput = {},
-  ) => {
-    // Fenced: only the current lock holder writes the label state.
-    await prisma.storedEmail.updateMany({
-      where: { id: email.id, gmailLabelLockUntil: token },
+  ): Promise<LabelStatus | "STALE"> => {
+    // Fenced by the lock token AND the generation read above: a sync whose
+    // decision was superseded by a newer assessment never records itself
+    // as current; it reports STALE and the caller recomputes.
+    const written = await prisma.storedEmail.updateMany({
+      where: {
+        id: email.id,
+        gmailLabelLockUntil: token,
+        gmailLabelGeneration: generation,
+      },
       data: { gmailLabelStatus: status, ...extra },
     });
-    return status;
+    return written.count ? status : "STALE";
   };
   const connection = email.gmailConnection;
   if (!connection || !email.gmailMessageId) return save("NOT_REQUIRED");
@@ -225,6 +286,8 @@ async function syncEmailLabelLocked(
       );
       const current = await gmail.labelIdsOf(email.gmailMessageId!);
       const plan = labelPlan(current, ids, legacy, desired);
+      if (plan.addLabelIds.length || plan.removeLabelIds.length)
+        await recheckBeforeWrite(email.id, connection.id, token, generation);
       await gmail.modifyMailShieldLabels(
         email.gmailMessageId!,
         { addLabelIds: plan.addLabelIds, removeLabelIds: plan.removeLabelIds },
@@ -246,14 +309,24 @@ async function syncEmailLabelLocked(
       where: { id: connection.id },
       data: { lastLabelAt: at },
     });
-    return save("APPLIED", {
-      gmailLabelKeys: plan.keys as Prisma.InputJsonValue,
-      gmailLabelBasis: desired.basis,
-      gmailLabelError: null,
-      gmailLabelAt: at,
-      gmailLabelRetries: 0,
+    // What is now in Gmail is recorded even if a newer assessment arrived
+    // meanwhile (so removal and the UI stay accurate); the APPLIED status
+    // is recorded only if this decision is still the newest.
+    await prisma.storedEmail.updateMany({
+      where: { id: email.id, gmailLabelLockUntil: token },
+      data: {
+        gmailLabelKeys: plan.keys as Prisma.InputJsonValue,
+        gmailLabelBasis: desired.basis,
+        gmailLabelAt: at,
+      },
     });
+    return save("APPLIED", { gmailLabelError: null, gmailLabelRetries: 0 });
   } catch (error) {
+    if (error instanceof LabelWriteBlocked) {
+      if (error.reason === "STALE") return "STALE";
+      if (error.reason === "LOCK_LOST") return "PENDING";
+      return save(error.reason);
+    }
     const code = classifyGmailError(error).code;
     if (code === "GMAIL_AUTH") {
       await prisma.gmailConnection.update({
@@ -290,7 +363,7 @@ export async function markLabelPending(emailId: string) {
       gmailConnectionId: { not: null },
       gmailMessageId: { not: null },
     },
-    data: { gmailLabelStatus: "PENDING", gmailLabelRetries: 0 },
+    data: LABEL_PENDING_UPDATE,
   });
 }
 
@@ -412,6 +485,27 @@ export async function removeMailShieldLabels(
   let removed = 0;
   for (const email of emails) {
     if (options.deadline && Date.now() > options.deadline) break;
+    // The user may have turned labels back on meanwhile: stop removing.
+    const fresh = await prisma.gmailConnection.findUnique({
+      where: { id: connection.id },
+      select: { labelsEnabled: true, status: true },
+    });
+    if (!fresh || fresh.labelsEnabled || fresh.status !== "CONNECTED") break;
+    // Same per-email lock as label syncs, so a sync in flight cannot re-add
+    // a label after it was removed.
+    const now = new Date();
+    const token = new Date(now.getTime() + LABEL_LOCK_MS);
+    const locked = await prisma.storedEmail.updateMany({
+      where: {
+        id: email.id,
+        OR: [
+          { gmailLabelLockUntil: null },
+          { gmailLabelLockUntil: { lt: now } },
+        ],
+      },
+      data: { gmailLabelLockUntil: token },
+    });
+    if (!locked.count) continue;
     try {
       const current = await gmail.labelIdsOf(email.gmailMessageId!);
       const plan = labelPlan(current, ids, legacy, {
@@ -424,14 +518,21 @@ export async function removeMailShieldLabels(
         plan.allowed,
       );
     } catch (error) {
-      if (classifyGmailError(error).code !== "GMAIL_NOT_FOUND") continue;
+      if (classifyGmailError(error).code !== "GMAIL_NOT_FOUND") {
+        await prisma.storedEmail.updateMany({
+          where: { id: email.id, gmailLabelLockUntil: token },
+          data: { gmailLabelLockUntil: null },
+        });
+        continue;
+      }
     }
-    await prisma.storedEmail.update({
-      where: { id: email.id },
+    await prisma.storedEmail.updateMany({
+      where: { id: email.id, gmailLabelLockUntil: token },
       data: {
         gmailLabelKeys: [] as Prisma.InputJsonValue,
         gmailLabelBasis: null,
         gmailLabelStatus: "DISABLED",
+        gmailLabelLockUntil: null,
       },
     });
     removed++;

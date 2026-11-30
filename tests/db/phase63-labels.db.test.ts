@@ -443,3 +443,327 @@ test(
     }
   },
 );
+
+/* ---------- Final review (PR #9): concurrency, opt-out, disconnect, policy ---------- */
+
+/** A finished Deep Check with one reputation result for the email. */
+async function seedDeepCheck(
+  m: any,
+  userId: string,
+  emailId: string,
+  options: {
+    source?: string;
+    simulated?: boolean;
+    runSimulated?: boolean;
+  } = {},
+) {
+  const run = await m.prisma.playbookRun.create({
+    data: {
+      userId,
+      storedEmailId: emailId,
+      playbookId: "phishing-analysis",
+      playbookVersion: "1.2.0",
+      status: "COMPLETED",
+      verdict: "MALICIOUS_PHISHING",
+      trigger: "USER",
+      completedAt: new Date(),
+      simulated: options.runSimulated ?? false,
+      stages: {
+        create: [
+          {
+            stageId: "attachment_analysis",
+            ordinal: 5,
+            maxAttempts: 3,
+            status: "COMPLETED",
+          },
+        ],
+      },
+    },
+    include: { stages: true },
+  });
+  await m.prisma.playbookEvidence.create({
+    data: {
+      runId: run.id,
+      stageRunId: run.stages[0].id,
+      stageId: "attachment_analysis",
+      actionId: "hash_reputation",
+      kind: "filerep",
+      dedupKey: `filerep:${"b".repeat(64)}`,
+      value: "MALICIOUS",
+      observation: "MALICIOUS",
+      source: options.source ?? "virustotal",
+      detail: { simulated: options.simulated ?? false },
+    },
+  });
+  return run;
+}
+
+/** Fake-Gmail hook that runs `work` once, on the first matching request. */
+function onceOn(match: (seen: any) => boolean) {
+  const hook: { work: null | (() => Promise<void>); fired: boolean } = {
+    work: null,
+    fired: false,
+  };
+  return {
+    hook,
+    onRequest: async (seen: any) => {
+      if (!hook.fired && hook.work && match(seen)) {
+        hook.fired = true;
+        await hook.work();
+      }
+    },
+  };
+}
+const isLabelRead = (seen: any) =>
+  seen.method === "GET" &&
+  seen.path.endsWith("/messages/msg-1") &&
+  seen.query.format?.[0] === "minimal";
+const isModify = (seen: any) => seen.path.endsWith("/modify");
+
+test(
+  "a Deep Check finishing while a Basic label sync is in flight is never overwritten",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    for (const moment of [isLabelRead, isModify]) {
+      const trigger = onceOn(moment);
+      const ctx = await setup(m, {
+        labelOptions: { onRequest: trigger.onRequest },
+      });
+      try {
+        // The Deep Check completes (and queues its label) in the middle of
+        // the Basic label sync: before the Gmail write, or right after it.
+        trigger.hook.work = async () => {
+          const email = await m.prisma.storedEmail.findFirst({
+            where: { userId: ctx.userId },
+          });
+          await seedDeepCheck(m, ctx.userId, email.id);
+          await m.labels.markLabelPending(email.id);
+          // The Deep Check's own label sync finds the email locked.
+          assert.equal(
+            await m.labels.syncEmailLabel(ctx.userId, email.id),
+            "LOCKED",
+          );
+        };
+        await m.monitor.processMailbox(ctx.userId, "PUSH");
+        assert(trigger.hook.fired);
+        const email = await m.prisma.storedEmail.findFirst({
+          where: { userId: ctx.userId },
+        });
+        // The in-flight sync noticed the newer decision and applied it.
+        assert.deepEqual(labelsOn(ctx.fake), [
+          "INBOX",
+          "MailShield/Deep Checked",
+          "MailShield/Malicious",
+          "Work",
+        ]);
+        assert.equal(email.gmailLabelStatus, "APPLIED");
+        assert.equal(email.gmailLabelBasis, "DEEP_CHECK");
+        assert.deepEqual(email.gmailLabelKeys, ["MALICIOUS", "DEEP_CHECKED"]);
+        assertMetadataOnly(ctx.fake.seen);
+      } finally {
+        await cleanup(m, ctx);
+      }
+    }
+  },
+);
+
+test(
+  "a stale sync cannot mark a newer assessment as applied (generation fence)",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    const ctx = await setup(m);
+    try {
+      await m.monitor.processMailbox(ctx.userId, "PUSH");
+      const email = await m.prisma.storedEmail.findFirst({
+        where: { userId: ctx.userId },
+      });
+      // Every pass sees a newer assessment: after three passes the email is
+      // left PENDING for the next sync instead of being marked applied.
+      let bumps = 0;
+      {
+        const original = m.prisma.storedEmail.findFirst.bind(
+          m.prisma.storedEmail,
+        );
+        m.prisma.storedEmail.findFirst = async (args: any) => {
+          const row = await original(args);
+          if (args?.where?.id === email.id && args?.include?.basicAssessments) {
+            bumps++;
+            await m.labels.markLabelPending(email.id);
+          }
+          return row;
+        };
+        try {
+          const status = await m.labels.syncEmailLabel(ctx.userId, email.id);
+          assert.equal(status, "PENDING");
+        } finally {
+          m.prisma.storedEmail.findFirst = original;
+        }
+      }
+      assert.equal(bumps, 3);
+      const row = await m.prisma.storedEmail.findUnique({
+        where: { id: email.id },
+      });
+      assert.equal(row.gmailLabelStatus, "PENDING");
+      assert.equal(row.gmailLabelLockUntil, null, "lock released");
+      // The next sync applies it.
+      assert.equal(
+        await m.labels.syncEmailLabel(ctx.userId, email.id),
+        "APPLIED",
+      );
+    } finally {
+      await cleanup(m, ctx);
+    }
+  },
+);
+
+test(
+  "opting out or disconnecting during a sync stops the Gmail write and later queued updates",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    const { disconnectedCredentialState } = await (
+      await loadServerModules()
+    ).load("lib/data-controls.ts");
+    for (const action of ["opt-out", "disconnect"] as const) {
+      const trigger = onceOn(isLabelRead);
+      const ctx = await setup(m, {
+        labelOptions: { onRequest: trigger.onRequest },
+      });
+      try {
+        trigger.hook.work = async () => {
+          await m.prisma.gmailConnection.update({
+            where: { userId: ctx.userId },
+            data:
+              action === "opt-out"
+                ? { labelsEnabled: false }
+                : disconnectedCredentialState(),
+          });
+        };
+        await m.monitor.processMailbox(ctx.userId, "PUSH");
+        assert(trigger.hook.fired, action);
+        assert.equal(
+          ctx.fake.seen.filter(isModify).length,
+          0,
+          `${action}: no label written`,
+        );
+        assert.deepEqual(labelsOn(ctx.fake), ["INBOX", "Work"]);
+        const email = await m.prisma.storedEmail.findFirst({
+          where: { userId: ctx.userId },
+        });
+        assert.equal(
+          email.gmailLabelStatus,
+          action === "opt-out" ? "DISABLED" : "RECONNECT_REQUIRED",
+        );
+        // Queued updates (a new assessment, retries, maintenance) do nothing.
+        const before = ctx.fake.seen.length;
+        await m.labels.markLabelPending(email.id);
+        await m.labels.syncPendingLabels(ctx.userId);
+        await m.labels.syncEmailLabel(ctx.userId, email.id);
+        assert.equal(ctx.fake.seen.length, before, `${action}: no Gmail call`);
+        if (action === "disconnect") {
+          const connection = await m.prisma.gmailConnection.findUnique({
+            where: { userId: ctx.userId },
+          });
+          assert.equal(connection.labelsEnabled, false, "consent ends");
+          assert.deepEqual(connection.mailshieldLabelIds, {});
+        }
+      } finally {
+        await cleanup(m, ctx);
+      }
+    }
+  },
+);
+
+test(
+  "evidence from a simulated run or a mock source never gives the Malicious label",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    for (const variant of [
+      { runSimulated: true },
+      { source: "mock.virustotal" },
+      { simulated: true },
+    ]) {
+      const ctx = await setup(m);
+      try {
+        await m.monitor.processMailbox(ctx.userId, "PUSH");
+        const email = await m.prisma.storedEmail.findFirst({
+          where: { userId: ctx.userId },
+        });
+        await seedDeepCheck(m, ctx.userId, email.id, variant);
+        await m.labels.markLabelPending(email.id);
+        assert.equal(
+          await m.labels.syncEmailLabel(ctx.userId, email.id),
+          "APPLIED",
+        );
+        const row = await m.prisma.storedEmail.findUnique({
+          where: { id: email.id },
+        });
+        assert(
+          !row.gmailLabelKeys.includes("MALICIOUS"),
+          JSON.stringify(variant),
+        );
+        assert(row.gmailLabelKeys.includes("DEEP_CHECKED"));
+      } finally {
+        await cleanup(m, ctx);
+      }
+    }
+  },
+);
+
+test(
+  "label removal respects the per-email lock and stops if labels are turned back on",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    const ctx = await setup(m);
+    try {
+      await m.monitor.processMailbox(ctx.userId, "PUSH");
+      const email = await m.prisma.storedEmail.findFirst({
+        where: { userId: ctx.userId },
+      });
+      await m.prisma.gmailConnection.update({
+        where: { userId: ctx.userId },
+        data: { labelsEnabled: false },
+      });
+      // A sync holds the lock: removal skips the email for now.
+      await m.prisma.storedEmail.update({
+        where: { id: email.id },
+        data: { gmailLabelLockUntil: new Date(Date.now() + 60_000) },
+      });
+      assert.equal(
+        (await m.labels.removeMailShieldLabels(ctx.userId)).removed,
+        0,
+      );
+      assert(labelsOn(ctx.fake).includes("MailShield/High Risk"));
+      await m.prisma.storedEmail.update({
+        where: { id: email.id },
+        data: { gmailLabelLockUntil: null },
+      });
+      // Turned back on before removal ran: nothing is removed.
+      await m.prisma.gmailConnection.update({
+        where: { userId: ctx.userId },
+        data: { labelsEnabled: true },
+      });
+      assert.equal(
+        (await m.labels.removeMailShieldLabels(ctx.userId)).removed,
+        0,
+      );
+      assert(labelsOn(ctx.fake).includes("MailShield/High Risk"));
+      await m.prisma.gmailConnection.update({
+        where: { userId: ctx.userId },
+        data: { labelsEnabled: false },
+      });
+      assert.equal(
+        (await m.labels.removeMailShieldLabels(ctx.userId)).removed,
+        1,
+      );
+      assert.deepEqual(labelsOn(ctx.fake), ["INBOX", "Work"]);
+      assertMetadataOnly(ctx.fake.seen);
+    } finally {
+      await cleanup(m, ctx);
+    }
+  },
+);

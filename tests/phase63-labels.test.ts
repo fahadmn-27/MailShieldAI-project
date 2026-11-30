@@ -6,6 +6,8 @@ import {
   LABEL_KEYS,
   desiredLabels,
   labelPlan,
+  qualifiesForMaliciousLabel,
+  LABEL_PENDING_UPDATE,
 } from "../lib/gmail/label-core";
 
 test("the six MailShield labels exist with Gmail palette colours and a parent", () => {
@@ -138,4 +140,42 @@ test("label changes touch only MailShield labels, replace outdated ones, and are
     deepChecked: false,
   });
   assert.deepEqual(removal.removeLabelIds.sort(), ["L4", "L6"]);
+});
+
+test("Malicious label policy: verified evidence qualifies from external or reliable local verification, never mocked", () => {
+  const item = (over: Record<string, unknown>) =>
+    ({
+      class: "CONFIRMED_MALICIOUS",
+      tier: "EXTERNAL",
+      simulated: false,
+      ...over,
+    }) as any;
+  assert.equal(qualifiesForMaliciousLabel(item({})), true, "live service");
+  assert.equal(
+    qualifiesForMaliciousLabel(item({ tier: "VERIFIED" })),
+    true,
+    "independently verified locally",
+  );
+  assert.equal(
+    qualifiesForMaliciousLabel(item({ tier: "LOCAL_ANALYSIS" })),
+    true,
+    "reliable local analysis",
+  );
+  assert.equal(qualifiesForMaliciousLabel(item({ simulated: true })), false);
+  assert.equal(
+    qualifiesForMaliciousLabel(item({ tier: "VERIFIED", simulated: true })),
+    false,
+    "simulated local evidence never qualifies",
+  );
+  for (const tier of ["REPORTED", "RULE", null])
+    assert.equal(qualifiesForMaliciousLabel(item({ tier })), false, `${tier}`);
+  for (const cls of ["SUSPICIOUS", "UNKNOWN", "MISSING_CHECK"])
+    assert.equal(qualifiesForMaliciousLabel(item({ class: cls })), false);
+});
+
+test("queuing a label update always bumps the generation", () => {
+  assert.equal(LABEL_PENDING_UPDATE.gmailLabelStatus, "PENDING");
+  assert.deepEqual(LABEL_PENDING_UPDATE.gmailLabelGeneration, {
+    increment: 1,
+  });
 });

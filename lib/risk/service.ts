@@ -155,9 +155,12 @@ export async function loadRiskInput(
         value: item.value,
         observation: item.observation,
         source: item.source,
-        simulated: Boolean(
-          (item.detail as { simulated?: boolean } | null)?.simulated,
-        ),
+        // Mocked or simulated evidence is flagged whatever its detail says:
+        // from a mock source, or from a run that used simulated tools.
+        simulated:
+          run.simulated ||
+          /^mock[.:]/i.test(item.source) ||
+          Boolean((item.detail as { simulated?: boolean } | null)?.simulated),
       })),
       securityGaps: coverage.securityGaps.map(
         (gap) => `${gap.stageId}.${gap.actionId}:${gap.reason}`,

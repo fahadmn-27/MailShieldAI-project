@@ -15,4 +15,4 @@ Captured by the browser test `npm run test:e2e` (`tests/e2e/two-tier.e2e.ts`) in
 | `09-mobile-basic-analysis.png`     | Mobile: Basic Analysis and Deep Check cards stacked                                                                 |
 | `10-mobile-privacy-consents.png`   | Mobile: privacy consents                                                                                            |
 
-The seeded Deep Check uses simulated reputation evidence, so its verdict is malicious but the Gmail label stays **High Risk**: MailShield / Malicious is applied only with confirmed evidence from a live reputation service.
+The seeded Deep Check uses simulated reputation evidence, so its verdict is malicious but the Gmail label stays **High Risk**: MailShield / Malicious needs independently verified malicious evidence (a live service or a reliable local verification); mocked or simulated evidence never qualifies.

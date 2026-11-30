@@ -593,7 +593,29 @@ async function advanceLocked(
     if (!next) return await finishRun(run.id, workerId, clock());
 
     const definition = stageByOrdinal(PLAYBOOK, next.ordinal);
-    const executors = options.executors ?? executorsFor(run);
+    // Consent is re-read before every stage: withdrawing AI consent stops an
+    // agent run before its next model call, and withdrawing lookup consent
+    // stops reputation lookups from the next stage on. The run's snapshot
+    // can only narrow what the current settings allow, never widen it.
+    const current = await prisma.user.findUnique({
+      where: { id: run.userId },
+      select: { analysisEnabled: true, threatIntelLookupsEnabled: true },
+    });
+    if (run.engine === "AI_AGENT" && !current?.analysisEnabled)
+      return await failRun(
+        run.id,
+        workerId,
+        "ANALYSIS_CONSENT_WITHDRAWN",
+        clock(),
+      );
+    const executors =
+      options.executors ??
+      executorsFor({
+        ...run,
+        allowThreatIntelLookups:
+          run.allowThreatIntelLookups &&
+          Boolean(current?.threatIntelLookupsEnabled),
+      });
     const executor = executors[definition.id];
     if (!executor)
       return await failRun(

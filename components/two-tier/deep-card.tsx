@@ -68,16 +68,17 @@ export function DeepCheckCard({
           </div>
           <p>
             {summary.confirmedMalicious
-              ? "Confirmed malicious evidence was found by a reputation service."
+              ? "Independently verified malicious evidence was found."
               : "The full investigation is below: all engines, evidence, and the unified risk assessment."}
           </p>
           {summary.verdict === "MALICIOUS" &&
             !summary.confirmedMalicious &&
             source === "GMAIL" && (
               <p className="tier-note">
-                The Gmail label stays High Risk: MailShield / Malicious is
-                applied only with confirmed malicious evidence from a live
-                reputation service.
+                The Gmail label stays High Risk: MailShield / Malicious needs
+                independently verified malicious evidence (by a live service or
+                a reliable local check). Mocked or simulated evidence never
+                qualifies.
               </p>
             )}
           <a className="text-link" href="#investigation">

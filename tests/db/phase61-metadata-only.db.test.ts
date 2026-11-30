@@ -791,7 +791,12 @@ test(
     const { PHISHING_PLAYBOOK } = await load("lib/playbook/definition.ts");
     const userId = uniqueId("user");
     await prisma.user.create({
-      data: { id: userId, email: `${userId}@example.test` },
+      // AI consent: the test drives an AI-agent run.
+      data: {
+        id: userId,
+        email: `${userId}@example.test`,
+        analysisEnabled: true,
+      },
     });
     const none = { allowUrlSubmission: false, allowFileUpload: false };
     try {

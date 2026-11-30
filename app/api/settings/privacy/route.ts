@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { removeMailShieldLabels, syncPendingLabels } from "@/lib/gmail/labels";
 import { hasModifyScope } from "@/lib/gmail/monitor-core";
+import { LABEL_PENDING_UPDATE } from "@/lib/gmail/label-core";
 import { runBasic } from "@/lib/tier-context";
 import {
   home,
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
       });
       await prisma.storedEmail.updateMany({
         where: { userId: user.id, gmailMessageId: { not: null } },
-        data: { gmailLabelStatus: "PENDING", gmailLabelRetries: 0 },
+        data: LABEL_PENDING_UPDATE,
       });
       after(async () => {
         try {

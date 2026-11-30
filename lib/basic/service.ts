@@ -1,4 +1,5 @@
 import "server-only";
+import { LABEL_PENDING_UPDATE } from "../gmail/label-core";
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
@@ -252,7 +253,7 @@ export async function runBasicAnalysis(
       gmailConnectionId: { not: null },
       gmailMessageId: { not: null },
     },
-    data: { gmailLabelStatus: "PENDING", gmailLabelRetries: 0 },
+    data: LABEL_PENDING_UPDATE,
   });
   return { id: row.id, result, created: true };
 }
