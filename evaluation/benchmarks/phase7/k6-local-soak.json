@@ -1,0 +1,118 @@
+{
+  "tier": "SIMULATED (local production build and database, one seeded user; no Gmail, model, or network latency)",
+  "tool": "k6 v1.0.0",
+  "profile": "soak: 10 constant virtual users for 10 minutes; 3 read-only requests per iteration",
+  "requests": 15093,
+  "failedRate": 0,
+  "checksPassedRate": 1,
+  "thresholdsPassed": true,
+  "list": {
+    "p50Ms": 64,
+    "p95Ms": 102,
+    "maxMs": 457
+  },
+  "email": {
+    "p50Ms": 109,
+    "p95Ms": 163,
+    "maxMs": 829
+  },
+  "risk": {
+    "p50Ms": 31,
+    "p95Ms": 55,
+    "maxMs": 656
+  },
+  "serverMemory": {
+    "samples": [
+      {
+        "atSeconds": 0,
+        "rssMb": 269
+      },
+      {
+        "atSeconds": 30,
+        "rssMb": 644
+      },
+      {
+        "atSeconds": 60,
+        "rssMb": 645
+      },
+      {
+        "atSeconds": 90,
+        "rssMb": 675
+      },
+      {
+        "atSeconds": 120,
+        "rssMb": 724
+      },
+      {
+        "atSeconds": 150,
+        "rssMb": 675
+      },
+      {
+        "atSeconds": 180,
+        "rssMb": 676
+      },
+      {
+        "atSeconds": 210,
+        "rssMb": 677
+      },
+      {
+        "atSeconds": 240,
+        "rssMb": 677
+      },
+      {
+        "atSeconds": 270,
+        "rssMb": 677
+      },
+      {
+        "atSeconds": 300,
+        "rssMb": 677
+      },
+      {
+        "atSeconds": 330,
+        "rssMb": 677
+      },
+      {
+        "atSeconds": 360,
+        "rssMb": 738
+      },
+      {
+        "atSeconds": 390,
+        "rssMb": 739
+      },
+      {
+        "atSeconds": 420,
+        "rssMb": 740
+      },
+      {
+        "atSeconds": 450,
+        "rssMb": 787
+      },
+      {
+        "atSeconds": 480,
+        "rssMb": 787
+      },
+      {
+        "atSeconds": 510,
+        "rssMb": 787
+      },
+      {
+        "atSeconds": 540,
+        "rssMb": 788
+      },
+      {
+        "atSeconds": 570,
+        "rssMb": 787
+      },
+      {
+        "atSeconds": 600,
+        "rssMb": 788
+      },
+      {
+        "atSeconds": 602,
+        "rssMb": 788
+      }
+    ],
+    "growthPercentAfterWarmup": 22.2
+  },
+  "profileNote": "Label corrected by hand after the run: the harness printed the ramp label because of a bug in the label code (fixed); the measurements are unchanged."
+}

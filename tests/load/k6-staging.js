@@ -15,6 +15,13 @@ import { check, sleep } from "k6";
 const BASE_URL = __ENV.BASE_URL;
 const SESSION = __ENV.SESSION;
 const EMAIL_ID = __ENV.EMAIL_ID;
+// Session cookie name: __Secure-authjs.session-token over HTTPS (staging),
+// authjs.session-token on a local HTTP server.
+const COOKIE = __ENV.COOKIE_NAME || "__Secure-authjs.session-token";
+// LOCAL=1 shortens the ramp for a local run (tests/load/k6-local.ts).
+const LOCAL = __ENV.LOCAL === "1";
+// SOAK=<duration> (local only): constant load for a memory-stability check.
+const SOAK = __ENV.SOAK;
 if (!BASE_URL || !SESSION || !EMAIL_ID)
   throw new Error("BASE_URL, SESSION, and EMAIL_ID are required");
 if (/vercel\.app$|mailshield/i.test(BASE_URL) && !/staging/i.test(BASE_URL))
@@ -22,14 +29,22 @@ if (/vercel\.app$|mailshield/i.test(BASE_URL) && !/staging/i.test(BASE_URL))
 
 export const options = {
   scenarios: {
-    browsing: {
-      executor: "ramping-vus",
-      stages: [
-        { duration: "1m", target: 10 },
-        { duration: "3m", target: 25 },
-        { duration: "1m", target: 0 },
-      ],
-    },
+    browsing: SOAK
+      ? { executor: "constant-vus", vus: 10, duration: SOAK }
+      : {
+          executor: "ramping-vus",
+          stages: LOCAL
+            ? [
+                { duration: "15s", target: 10 },
+                { duration: "45s", target: 25 },
+                { duration: "15s", target: 0 },
+              ]
+            : [
+                { duration: "1m", target: 10 },
+                { duration: "3m", target: 25 },
+                { duration: "1m", target: 0 },
+              ],
+        },
   },
   thresholds: {
     http_req_failed: ["rate<0.01"],
@@ -40,7 +55,7 @@ export const options = {
 };
 
 const params = (tag) => ({
-  headers: { cookie: `__Secure-authjs.session-token=${SESSION}` },
+  headers: { cookie: `${COOKIE}=${SESSION}` },
   tags: tag,
   redirects: 0,
 });

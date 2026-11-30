@@ -1,5 +1,7 @@
 # Gmail permission test (Phase 6.1 verification)
 
+For the exact steps on your own computer (software, commands, permissions, expected results), see [`oauth-permission-test-runbook.md`](oauth-permission-test-runbook.md).
+
 This test shows what Google itself enforces for each Gmail permission (scope), as opposed to what MailShield enforces in its own code. Its results decide whether monitoring and Deep Check use separate tokens (Option A) or one token with application-enforced limits (Option B). Do not assume that adding `gmail.metadata` to a broader token blocks full-content reads; this test is how we find out.
 
 The probe script (`scripts/oauth-scope-probe.ts`) records only HTTP status codes, Google's error reason and message, the token's granted scopes, and yes/no flags for which fields came back. It never prints or saves message content, headers, snippets, addresses, message IDs, or tokens. Results are written to `probe-results/`, which is excluded from git.
