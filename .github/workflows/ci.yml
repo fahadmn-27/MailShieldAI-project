@@ -43,3 +43,25 @@ jobs:
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - run: npm run test:db
       - run: npm run build
+
+  security:
+    # Phase 7: secret scanning over the full history and a production
+    # dependency gate (high/critical advisories fail unless reviewed).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (Gitleaks)
+        # Pinned to the v2.3.9 commit.
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Production dependency gate
+        run: node scripts/audit-gate.mjs
