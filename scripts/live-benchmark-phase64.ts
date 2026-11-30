@@ -46,11 +46,20 @@ import { AGENT_PROMPT_VERSION_OPTIMIZED } from "../lib/playbook/agent/prompt";
 import { OPTIMIZED_TUNING } from "../lib/playbook/agent/tuning";
 import type { StageExecutor } from "../lib/playbook/stages";
 import { liveSyntheticEmail } from "../evaluation/live-synthetic-email";
+import { ScriptedAnalystProvider } from "../lib/playbook/agent/providers/scripted";
+import { mockBackend } from "../lib/playbook/tools/external";
 
 const args = process.argv.slice(2);
 const flag = (name: string) =>
   args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined;
-if (process.env.LIVE_PLAYBOOK_EVAL !== "true") {
+/**
+ * --offline: the scripted reference policy and mock tools, no network and no
+ * spend. Used by the test that proves partial results are persisted when a
+ * run stops (--stop-at <stageId> forces a stop inside that stage).
+ */
+const offline = args.includes("--offline");
+const stopAt = flag("stop-at");
+if (!offline && process.env.LIVE_PLAYBOOK_EVAL !== "true") {
   console.error(
     "This spends model API credits. Set LIVE_PLAYBOOK_EVAL=true to confirm.",
   );
@@ -62,12 +71,34 @@ if (process.env.ANYRUN_API_KEY) {
 }
 const capCheck = args.includes("--cap-check");
 const budgetUsd = Number(flag("budget-usd"));
-if (!Number.isFinite(budgetUsd) || budgetUsd <= 0 || budgetUsd > 0.04) {
-  console.error("--budget-usd must be > 0 and at most the approved 0.04.");
+/** The approved maximum additional spend for this benchmark. */
+const APPROVED_MAX_USD = 0.06;
+if (
+  !Number.isFinite(budgetUsd) ||
+  budgetUsd <= 0 ||
+  budgetUsd > APPROVED_MAX_USD
+) {
+  console.error(
+    `--budget-usd must be > 0 and at most the approved ${APPROVED_MAX_USD}.`,
+  );
   process.exit(1);
 }
 const outDir = flag("out");
+/** Conservative pre-call basis: every input token at the cache-miss price. */
 const RATES = { input: 0.3, output: 1.2 };
+/**
+ * Official prices (USD per million tokens), passed explicitly after they
+ * were verified on DeepSeek's pricing page. Used only to account for the
+ * actual reported usage afterwards; budget enforcement stays conservative.
+ */
+const official = {
+  cacheHit: Number(flag("price-cache-hit")),
+  cacheMiss: Number(flag("price-cache-miss")),
+  output: Number(flag("price-output")),
+};
+const officialKnown = Object.values(official).every(
+  (value) => Number.isFinite(value) && value >= 0,
+);
 const AGENT_MAX_OUTPUT = 4000;
 const BEHAVIORAL_MAX_OUTPUT = 6000;
 
@@ -118,25 +149,39 @@ const cache: LookupCache = {
 
 const config = integrationConfig();
 const cap = Math.round((capCheck ? 0.001 : budgetUsd) * 1_000_000);
-const model = new BudgetedProvider(createAgentProvider(), cap, {
-  maxOutputTokens: AGENT_MAX_OUTPUT,
-  charsPerToken: 2,
-});
-const backend = createLiveBackend({
-  config,
-  cache,
-  limiter: new MemoryRateLimiter(),
-  userId: "live-agent-check",
-  consent: { lookups: true, urlSubmission: true, fileUpload: false },
-  fetchImpl: countingFetch,
-  resolver:
-    config.emailAuth.resolver === "doh"
-      ? dohResolver(config.emailAuth.dohUrl, countingFetch)
-      : systemResolver,
-});
+const model = new BudgetedProvider(
+  offline
+    ? {
+        provider: "scripted",
+        model: "reference-policy-1",
+        rates: RATES,
+        startSession: (system, tools) =>
+          new ScriptedAnalystProvider().startSession(system, tools),
+      }
+    : createAgentProvider(),
+  cap,
+  {
+    maxOutputTokens: AGENT_MAX_OUTPUT,
+    charsPerToken: 2,
+  },
+);
+const backend = offline
+  ? mockBackend()
+  : createLiveBackend({
+      config,
+      cache,
+      limiter: new MemoryRateLimiter(),
+      userId: "live-agent-check",
+      consent: { lookups: true, urlSubmission: true, fileUpload: false },
+      fetchImpl: countingFetch,
+      resolver:
+        config.emailAuth.resolver === "doh"
+          ? dohResolver(config.emailAuth.dohUrl, countingFetch)
+          : systemResolver,
+    });
 const { context, body } = liveSyntheticEmail();
 
-const balanceBefore = await balance();
+const balanceBefore = offline ? { offline: true } : await balance();
 console.log(JSON.stringify({ step: "balance-before", balanceBefore }));
 
 const stageMs: Record<string, number> = {};
@@ -175,6 +220,7 @@ const timed: Record<string, StageExecutor> = Object.fromEntries(
           ...extra,
         });
       try {
+        if (stopAt === id) throw new Error("FORCED_STOP");
         const result = await executor(ctx);
         // Recorded as each stage finishes, so a run that stops part-way
         // still reports every completed stage.
@@ -208,11 +254,13 @@ const timed: Record<string, StageExecutor> = Object.fromEntries(
         });
         if (id === "verdict")
           verdictAtMs = Math.round(performance.now() - started);
+        persistPartial();
         return result;
       } catch (error) {
         record("FAILED", {
           error: error instanceof Error ? error.message : "FAILED",
         });
+        persistPartial();
         throw error;
       } finally {
         stageMs[id] = Math.round(performance.now() - start);
@@ -221,6 +269,33 @@ const timed: Record<string, StageExecutor> = Object.fromEntries(
     },
   ]),
 );
+/** Written after every stage, so a run that stops keeps what it measured. */
+function persistPartial() {
+  if (!outDir) return;
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(
+    `${outDir}/partial.json`,
+    `${JSON.stringify(
+      {
+        note: "Written after each stage; superseded by summary.json when the script completes.",
+        elapsedMs: Math.round(performance.now() - started),
+        timeToVerdictMs: verdictAtMs,
+        modelCalls: model.calls,
+        inputTokens: model.inputTokens,
+        cachedInputTokens: model.cachedInputTokens,
+        outputTokens: model.outputTokens,
+        reasoningTokens: model.reasoningTokens,
+        refusedCalls: model.refusedCalls,
+        externalRequests: requests,
+        lookupCache: cacheStats,
+        stageLog,
+        callLog: model.callLog,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
 let failure: string | null = null;
 let result: Awaited<ReturnType<typeof runInvestigationInMemory>> | null = null;
 try {
@@ -299,7 +374,7 @@ if (args.includes("--behavioral") && !capCheck) {
   }
 }
 
-const balanceAfter = await balance();
+const balanceAfter = offline ? { offline: true } : await balance();
 type Call = {
   by?: string;
   tool: string;
@@ -380,6 +455,20 @@ const summary = {
   cachedInputTokens: model.cachedInputTokens,
   outputTokens: model.outputTokens,
   playbookCostUsdEstimated: playbookCostMicros / 1e6,
+  reasoningTokens: model.reasoningTokens,
+  reasoningChars: model.reasoningChars,
+  playbookCostUsdFromReportedUsage: officialKnown
+    ? Number(
+        (
+          ((model.inputTokens - model.cachedInputTokens) * official.cacheMiss +
+            model.cachedInputTokens * official.cacheHit +
+            model.outputTokens * official.output) /
+          1e6
+        ).toFixed(6),
+      )
+    : null,
+  officialPrices: officialKnown ? official : "not supplied (not verified)",
+  callLog: model.callLog,
   costBasis:
     "Estimated at peak cache-miss rates (0.30 in / 1.20 out USD per million tokens), cached tokens priced as uncached.",
   externalRequests: requests,

@@ -178,3 +178,37 @@ export function compactForModel(
   }
   return value;
 }
+
+/**
+ * Phase 6.4 (second live benchmark): the text limits the model sees in the
+ * control-tool schemas. They match the prompt's short-text rules. The
+ * backend's enforced limits (toolbox schemas) are unchanged and larger, so
+ * slightly longer text is still accepted instead of costing a turn.
+ */
+export const ADVERTISED_TEXT_LIMITS: Record<string, Record<string, number>> = {
+  record_action: { summary: 200 },
+  complete_stage: { summary: 300, nextStepRationale: 150 },
+  submit_verdict: { rationale: 600 },
+  propose_actions: { reason: 200 },
+  write_report: { summary: 600, lessonsLearned: 400 },
+};
+
+/** Returns a copy of a control tool's JSON schema with the advertised limits. */
+export function withAdvertisedLimits<T>(tool: string, schema: T): T {
+  const limits = ADVERTISED_TEXT_LIMITS[tool];
+  if (!limits) return schema;
+  const copy = JSON.parse(JSON.stringify(schema));
+  const visit = (node: Record<string, unknown>) => {
+    const properties = node.properties as
+      Record<string, Record<string, unknown>> | undefined;
+    for (const [key, value] of Object.entries(properties ?? {})) {
+      if (limits[key] && value.type === "string")
+        value.description = `At most ${limits[key]} characters. Be brief and factual; cite evidence keys instead of restating values.`;
+      if (value.type === "object") visit(value);
+      if (value.type === "array" && value.items)
+        visit(value.items as Record<string, unknown>);
+    }
+  };
+  visit(copy);
+  return copy;
+}

@@ -43,7 +43,14 @@ export type AgentStep = {
     outputTokens: number;
     /** Input tokens served from the provider's prompt cache, when reported. */
     cachedInputTokens?: number;
+    /**
+     * Output tokens the provider reports as reasoning (hidden "thinking"),
+     * when it reports them. Already included in outputTokens when present.
+     */
+    reasoningTokens?: number;
   };
+  /** Characters of reasoning text the provider returned, if any (diagnostics only). */
+  reasoningChars?: number;
 };
 
 export interface AgentSession {

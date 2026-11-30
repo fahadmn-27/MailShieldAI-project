@@ -22,6 +22,22 @@ export class BudgetedProvider implements AgentModelProvider {
   inputTokens = 0;
   outputTokens = 0;
   cachedInputTokens = 0;
+  /** Reported reasoning tokens (null until a provider reports them). */
+  reasoningTokens: number | null = null;
+  reasoningChars = 0;
+  /** Per-call usage as reported, for exact cost accounting afterwards. */
+  callLog: {
+    inputTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+    reasoningTokens: number | null;
+    reasoningChars: number;
+    textChars: number;
+    toolCallChars: number;
+    toolCalls: number;
+    /** Tool names requested in the call (no arguments). */
+    tools: string[];
+  }[] = [];
   /** Largest reserve computed for a call that was allowed (worst-case mode). */
   largestReserveMicros = 0;
   refusedCalls = 0;
@@ -86,6 +102,22 @@ export class BudgetedProvider implements AgentModelProvider {
         this.inputTokens += step.usage.inputTokens;
         this.outputTokens += step.usage.outputTokens;
         this.cachedInputTokens += step.usage.cachedInputTokens ?? 0;
+        if (step.usage.reasoningTokens !== undefined)
+          this.reasoningTokens =
+            (this.reasoningTokens ?? 0) + step.usage.reasoningTokens;
+        this.reasoningChars += step.reasoningChars ?? 0;
+        this.callLog.push({
+          inputTokens: step.usage.inputTokens,
+          cachedInputTokens: step.usage.cachedInputTokens ?? 0,
+          outputTokens: step.usage.outputTokens,
+          reasoningTokens: step.usage.reasoningTokens ?? null,
+          reasoningChars: step.reasoningChars ?? 0,
+          textChars: step.text.length,
+          toolCallChars: JSON.stringify(step.toolCalls.map((call) => call.args))
+            .length,
+          toolCalls: step.toolCalls.length,
+          tools: step.toolCalls.map((call) => call.name),
+        });
         this.spentMicros += estimateCostMicros(step.usage, this.rates) ?? 0;
         conversationChars =
           requestChars +

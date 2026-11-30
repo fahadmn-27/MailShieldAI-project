@@ -519,3 +519,98 @@ test("a spending-cap refusal is reported as BUDGET_EXCEEDED, not as a provider e
   );
   assert.equal(capped.calls, 0);
 });
+
+test("the live benchmark script persists every completed stage when a run stops part-way (offline, no spend)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdtempSync, readFileSync, existsSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const out = mkdtempSync(join(tmpdir(), "live-bench-"));
+  const run = spawnSync(
+    process.execPath,
+    [
+      "--require",
+      "./tests/node-user-shim.cjs",
+      "--conditions=react-server",
+      "--import",
+      "tsx",
+      "scripts/live-benchmark-phase64.ts",
+      "--offline",
+      "--budget-usd",
+      "0.06",
+      "--stop-at",
+      "verdict",
+      "--out",
+      out,
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        LIVE_PLAYBOOK_EVAL: "",
+        ANYRUN_API_KEY: "",
+        DEEPSEEK_API_KEY: "",
+      },
+      timeout: 120_000,
+    },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  for (const file of ["partial.json", "summary.json", "transcript.md"])
+    assert(existsSync(join(out, file)), file);
+  const partial = JSON.parse(readFileSync(join(out, "partial.json"), "utf8"));
+  assert.deepEqual(
+    partial.stageLog.map((stage: any) => `${stage.stageId}:${stage.status}`),
+    [
+      "report_intake:COMPLETED",
+      "initial_triage:COMPLETED",
+      "header_analysis:COMPLETED",
+      "url_analysis:COMPLETED",
+      "attachment_analysis:COMPLETED",
+      "verdict:FAILED",
+    ],
+  );
+  assert(partial.stageLog[0].durationMs >= 0);
+  assert(partial.stageLog[0].modelCalls >= 1);
+  assert.equal(partial.timeToVerdictMs, null, "no verdict, no verdict time");
+  assert(partial.callLog.length >= 5, "per-call usage kept");
+  const summary = JSON.parse(readFileSync(join(out, "summary.json"), "utf8"));
+  assert.equal(summary.failure, "FORCED_STOP");
+  assert.equal(summary.verdict, null);
+  assert.equal(summary.stageLog.length, 6);
+  assert.deepEqual(summary.externalRequests, {}, "offline: no network");
+});
+
+test("optimized schemas advertise short text limits while the enforced limits stay unchanged (no new rejections)", async () => {
+  const { CONTROL_TOOLS } = await import("../lib/playbook/agent/toolbox");
+  const { withAdvertisedLimits } = await import("../lib/playbook/agent/tuning");
+  const tight = withAdvertisedLimits(
+    "record_action",
+    CONTROL_TOOLS.record_action.jsonSchema,
+  ) as any;
+  assert.match(tight.properties.summary.description, /At most 200 characters/);
+  assert.match(
+    (CONTROL_TOOLS.record_action.jsonSchema as any).properties.summary
+      .description,
+    /At most 800 characters/,
+    "the original schema object is not modified",
+  );
+  const proposals = withAdvertisedLimits(
+    "propose_actions",
+    CONTROL_TOOLS.propose_actions.jsonSchema,
+  ) as any;
+  assert.match(
+    proposals.properties.actions.items.properties.reason.description,
+    /At most 200/,
+  );
+  // A 500-character summary is still accepted by the backend.
+  assert(
+    CONTROL_TOOLS.record_action.schema.safeParse({
+      actionId: "load_metadata",
+      outcome: "PERFORMED",
+      reason: "NONE",
+      assessment: "NO_FINDING",
+      summary: "x".repeat(500),
+      evidenceRefs: [],
+    }).success,
+  );
+});

@@ -42,6 +42,7 @@ import {
   OPTIMIZED_TUNING,
   compactForModel,
   prefetchPlan,
+  withAdvertisedLimits,
   type AgentTuning,
 } from "./tuning";
 
@@ -157,7 +158,9 @@ export function createAgentStageExecutor(
       ...controlNames.map((name) => ({
         name,
         description: CONTROL_TOOLS[name].description,
-        inputSchema: CONTROL_TOOLS[name].jsonSchema,
+        inputSchema: tuning.compactContext
+          ? withAdvertisedLimits(name, CONTROL_TOOLS[name].jsonSchema)
+          : CONTROL_TOOLS[name].jsonSchema,
       })),
     ];
     const headers =
