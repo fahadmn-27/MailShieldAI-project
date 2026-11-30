@@ -5,7 +5,9 @@
  * DeepSeek agent and the real security integrations (ANY.RUN inactive,
  * file upload disabled, URL submission as in the baseline).
  *
- *   LIVE_PLAYBOOK_EVAL=true node --require ./tests/node-user-shim.cjs \
+ * In a proxied environment, Node's fetch needs NODE_USE_ENV_PROXY=1.
+ *
+ *   NODE_USE_ENV_PROXY=1 LIVE_PLAYBOOK_EVAL=true node --require ./tests/node-user-shim.cjs \
  *     --conditions=react-server --import tsx scripts/live-benchmark-phase64.ts \
  *     --budget-usd 0.04 --out <dir> [--cap-check] [--behavioral]
  *
