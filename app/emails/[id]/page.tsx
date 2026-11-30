@@ -13,6 +13,14 @@ import { normalizeStoredLinks, type AnalysisEmail } from "@/lib/analysis/types";
 import { runDeterministicChecks } from "@/lib/analysis/deterministic";
 import Link from "next/link";
 import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
+import {
+  latestPlaybookRunForEmail,
+  playbookEnabled,
+} from "@/lib/playbook/orchestrator";
+import { computeRiskAssessment } from "@/lib/risk/service";
+import { integrationStatus } from "@/lib/playbook/integrations/config";
+import { presentRun, type EngineSummaries } from "@/lib/investigation/view";
+import Investigation from "@/components/investigation/investigation";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +57,7 @@ export default async function RealEmailPage({
     }),
     prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { analysisEnabled: true },
+      select: { analysisEnabled: true, threatIntelLookupsEnabled: true },
     }),
   ]);
   if (!email) notFound();
@@ -80,6 +88,44 @@ export default async function RealEmailPage({
   const notice = (await searchParams).notice;
   const statusLabel = email.processingStatus.replaceAll("_", " ").toLowerCase();
   const aiConfigured = analysisProviderConfigured();
+  // The correlated investigation is shown only where the Playbook is enabled.
+  const investigation = playbookEnabled()
+    ? await (async () => {
+        const [run, risk] = await Promise.all([
+          latestPlaybookRunForEmail(session.user.id, email.id),
+          computeRiskAssessment(session.user.id, email.id).catch(() => null),
+        ]);
+        const engines: EngineSummaries = {
+          behavioral: report
+            ? {
+                origin: "LIVE",
+                classification: report.classification,
+                aiScore: report.aiScore,
+                confidence: report.confidence,
+                overview: report.overview,
+                evidence: report.evidence.map((item) => ({
+                  label: item.label,
+                  value: item.exactValue,
+                })),
+              }
+            : null,
+          indicator: {
+            origin: "LOCAL",
+            findings: displayedFindings.map((item) => ({
+              checkId: item.checkId,
+              severity: item.severity,
+              explanation: item.explanation,
+              supportingValue: item.supportingValue,
+            })),
+          },
+        };
+        return {
+          run: run ? presentRun(run) : null,
+          risk: risk?.assessment ?? null,
+          engines,
+        };
+      })()
+    : null;
   return (
     <main className="email-detail-shell">
       <Link className="back-link" href="/#emails">
@@ -204,6 +250,17 @@ export default async function RealEmailPage({
           User correction: marked as not a threat. This annotation does not
           overwrite the original report and did not retrain the model.
         </div>
+      )}
+
+      {investigation && (
+        <Investigation
+          emailId={email.id}
+          initialRun={investigation.run}
+          initialRisk={investigation.risk}
+          engines={investigation.engines}
+          integrations={integrationStatus()}
+          threatIntelLookupsEnabled={Boolean(user?.threatIntelLookupsEnabled)}
+        />
       )}
 
       {report && (

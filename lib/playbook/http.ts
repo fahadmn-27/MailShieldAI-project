@@ -14,6 +14,8 @@ const STATUS: Record<string, number> = {
   PLAYBOOK_ACTIVE_LIMIT_REACHED: 429,
   PLAYBOOK_RUN_NOT_RETRYABLE: 409,
   PLAYBOOK_RUN_NOT_ACTIVE: 409,
+  ACTION_NOT_FOUND: 404,
+  ACTION_ALREADY_DECIDED: 409,
 };
 
 /** Signed-in user for Playbook routes; mutations also require a same-origin request. */
