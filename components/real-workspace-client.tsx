@@ -1150,10 +1150,15 @@ function SettingsView({
               method="post"
               encType="multipart/form-data"
             >
+              <label className="sr-only" htmlFor="eml-upload">
+                EML file to analyze
+              </label>
               <input
+                id="eml-upload"
                 type="file"
                 name="eml"
                 accept=".eml,message/rfc822"
+                aria-describedby="eml-upload-help"
                 required
               />
               <button className="button primary" type="submit">
@@ -1161,7 +1166,7 @@ function SettingsView({
                 Parse and store EML
               </button>
             </form>
-            <p className="section-caption">
+            <p className="section-caption" id="eml-upload-help">
               EML only, maximum 5 MB. The original upload is discarded after
               safe text and metadata extraction.
             </p>

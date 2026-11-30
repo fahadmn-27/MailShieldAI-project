@@ -14,7 +14,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { chromium, devices, type Page } from "playwright";
 import { fakeGmail, PHISHING_HEADERS } from "../db/fake-gmail";
 
@@ -401,6 +402,71 @@ async function main() {
     await page
       .locator("#privacy")
       .screenshot({ path: `${OUT}/10-mobile-privacy-consents.png` });
+
+    // ---- Phase 7: accessibility (axe-core, WCAG 2.1 A/AA) ----
+    const accessibility: Record<string, unknown[]> = {};
+    const scan = async (name: string, target: Page, url: string) => {
+      await target.goto(url, { waitUntil: "domcontentloaded" });
+      await target.waitForTimeout(300);
+      const result = await new AxeBuilder({ page: target })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      accessibility[name] = result.violations.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        nodes: violation.nodes.length,
+        targets: violation.nodes.slice(0, 12).map((node) => ({
+          target: node.target.join(" "),
+          // Colour data for contrast findings (foreground, background, ratio).
+          data: (node.any?.[0]?.data ?? null) as unknown,
+        })),
+      }));
+    };
+    const deskPage = await open(desktop);
+    await scan("desktop: email list", deskPage, `${ORIGIN}/#emails`);
+    await scan("desktop: settings", deskPage, `${ORIGIN}/#settings`);
+    await scan(
+      "desktop: Basic only",
+      deskPage,
+      `${ORIGIN}/emails/${byMessage("msg-phish").id}`,
+    );
+    await scan(
+      "desktop: after Deep Check",
+      deskPage,
+      `${ORIGIN}/emails/${byMessage("msg-deep").id}`,
+    );
+    await scan(
+      "desktop: investigation demo",
+      deskPage,
+      `${ORIGIN}/demo/investigation`,
+    );
+    await scan("mobile: email list", page, `${ORIGIN}/#emails`);
+    await scan(
+      "mobile: after Deep Check",
+      page,
+      `${ORIGIN}/emails/${byMessage("msg-deep").id}`,
+    );
+    mkdirSync("evaluation/benchmarks/phase7", { recursive: true });
+    writeFileSync(
+      "evaluation/benchmarks/phase7/accessibility.json",
+      `${JSON.stringify(accessibility, null, 2)}\n`,
+    );
+    const serious = Object.entries(accessibility).flatMap(([pageName, list]) =>
+      (list as { id: string; impact: string; nodes: number }[])
+        .filter(
+          (item) => item.impact === "serious" || item.impact === "critical",
+        )
+        .map(
+          (item) => `${pageName}: ${item.id} (${item.impact}, ${item.nodes})`,
+        ),
+    );
+    console.log(JSON.stringify({ accessibilitySeriousOrCritical: serious }));
+    assert.deepEqual(
+      serious,
+      [],
+      "no serious or critical accessibility violations",
+    );
     await browser.close();
 
     // ---- Privacy checks ----
