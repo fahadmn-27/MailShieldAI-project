@@ -4,3 +4,7 @@
 evaluation/results/
 # Generated
 lib/generated/
+
+# Generated datasets are kept byte-for-byte (their SHA-256 is in the manifest)
+evaluation/datasets/*.json
+evaluation/datasets/**/*.json
