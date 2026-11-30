@@ -160,6 +160,7 @@ function analysisEmail(context: InvestigationContext): AnalysisEmail {
       }),
     ),
     headers: context.email.selectedHeaders,
+    rawHeaders: context.email.rawHeaders,
   };
 }
 

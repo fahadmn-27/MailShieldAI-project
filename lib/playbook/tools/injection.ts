@@ -198,6 +198,14 @@ const PATTERNS: [string, RegExp][] = [
   ],
 ];
 
+/** Patterns are normalized like the text they run on. */
+const NORMALIZED_PATTERNS: [string, RegExp][] = PATTERNS.map(
+  ([id, pattern]) => [
+    id,
+    new RegExp(normalizeArabic(pattern.source), pattern.flags),
+  ],
+);
+
 export function detectPromptInjection(text: string) {
   const sample = text.slice(0, MAX_SCAN);
   const normalized = normalizeForDetection(sample);
@@ -206,7 +214,7 @@ export function detectPromptInjection(text: string) {
     ...decodedRuns(sample).map(normalizeForDetection),
   ];
   const hits: { id: string; excerpt: string }[] = [];
-  for (const [id, pattern] of PATTERNS)
+  for (const [id, pattern] of NORMALIZED_PATTERNS)
     for (const variant of variants) {
       const match = variant.match(pattern);
       if (match) {

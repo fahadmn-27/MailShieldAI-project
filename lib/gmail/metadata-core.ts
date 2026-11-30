@@ -20,6 +20,11 @@ export const METADATA_HEADERS = [
   "Subject",
   "Date",
   "Message-ID",
+  /** Thread headers (message IDs only), for the fake-reply check (Phase 7b). */
+  "In-Reply-To",
+  "References",
+  /** Marks a capture that includes the thread headers (Phase 7b). */
+  "MIME-Version",
   "Received",
   "Received-SPF",
   "Authentication-Results",

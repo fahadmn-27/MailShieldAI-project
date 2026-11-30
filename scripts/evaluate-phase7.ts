@@ -137,6 +137,9 @@ function headersOf(email: Email) {
     { name: "To", value: email.to },
     { name: "Subject", value: email.subject },
     { name: "Date", value: email.date },
+    // Phase 7b records model thread headers, so their capture is complete
+    // (see threadHeaders in lib/analysis/signals.ts); Phase 7 records do not.
+    ...("inReplyTo" in email ? [{ name: "MIME-Version", value: "1.0" }] : []),
     ...(email.inReplyTo
       ? [{ name: "In-Reply-To", value: email.inReplyTo }]
       : []),
@@ -203,6 +206,7 @@ const analysisEmail = (email: Email) => ({
     sizeBytes,
   })),
   headers: selectedHeaders(email),
+  rawHeaders: headersOf(email),
 });
 const fromVerdict = (verdict: string): Prediction =>
   (

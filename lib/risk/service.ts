@@ -1,4 +1,5 @@
 import "server-only";
+import type { CapturedHeaders } from "../headers-core";
 import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
@@ -77,6 +78,7 @@ export async function loadRiskInput(
             string,
             string | null
           >,
+          rawHeaders: (email.rawHeaders ?? null) as CapturedHeaders | null,
         }).findings.map((item) => ({
           checkId: item.checkId,
           severity: item.severity,

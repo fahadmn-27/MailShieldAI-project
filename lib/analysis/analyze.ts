@@ -1,4 +1,5 @@
 import "server-only";
+import type { CapturedHeaders } from "../headers-core";
 import { LABEL_PENDING_UPDATE } from "../gmail/label-core";
 import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { Prisma } from "../generated/prisma/client";
@@ -122,7 +123,11 @@ export async function analyzeStoredEmail(
       })),
       headers: (email.selectedHeaders || {}) as Record<string, string | null>,
     };
-    const deterministic = runDeterministicChecks(normalized);
+    // Headers are used by the rules only; they are not sent to the AI provider.
+    const deterministic = runDeterministicChecks({
+      ...normalized,
+      rawHeaders: (email.rawHeaders ?? null) as CapturedHeaders | null,
+    });
     // Re-checked right before content goes to the AI provider.
     await assertActiveDeepCheck(userId, email.id, "behavioral.provider");
     const provider = options.provider || createAnalysisProvider();
