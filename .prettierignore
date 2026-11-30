@@ -1,0 +1,6 @@
+# Vendored third-party agent skill docs (not maintained in this repo)
+.agents/
+# Recorded evaluation outputs are kept byte-for-byte as produced
+evaluation/results/
+# Generated
+lib/generated/
