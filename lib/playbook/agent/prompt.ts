@@ -1,6 +1,6 @@
 import type { PlaybookStageDefinition } from "../definition";
 import type { InvestigationContext } from "../stages";
-import type { Indicators } from "./toolbox";
+import { untrusted, type Indicators } from "./toolbox";
 
 export const AGENT_PROMPT_VERSION = "playbook-agent-1.0.4";
 /** Phase 6.4: same rules, plus efficiency rules for pre-collected data and batching. */
@@ -221,7 +221,9 @@ export function compactStageBrief(
       publicIpsInReceivedChain: indicators.publicIps.length,
     },
     earlierStages,
-    ...(ledger.size ? { evidenceLedger: [...ledger.values()] } : {}),
+    // Evidence values come from the email: the ledger is wrapped as
+    // untrusted data (Phase 7); its keys stay citable.
+    ...(ledger.size ? { evidenceLedger: untrusted([...ledger.values()]) } : {}),
     ...(preCollected.length ? { preCollected } : {}),
     instruction:
       "Use preCollected results, make any further tool calls this stage needs in one turn, then record every action and call complete_stage as soon as the results allow.",
