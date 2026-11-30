@@ -1,0 +1,695 @@
+{
+  "kind": "live-benchmark",
+  "model": "deepseek/deepseek-flash",
+  "promptVersion": "playbook-agent-1.1.0",
+  "tuning": {
+    "name": "optimized",
+    "prefetch": true,
+    "parallelTools": 4,
+    "compactContext": true
+  },
+  "cacheCondition": "cold: a fresh lookup cache, as in the recorded baseline; DeepSeek's provider prompt cache as reported",
+  "failure": null,
+  "budget": {
+    "capUsd": 0.06,
+    "reserve": "worst case per call: request at 2 chars/token + 4,000 output tokens, peak prices",
+    "largestReserveUsd": 0.007835,
+    "refusedCalls": 0
+  },
+  "playbookDurationMs": 93913,
+  "timeToVerdictMs": 80952,
+  "modelCalls": 14,
+  "inputTokens": 60357,
+  "cachedInputTokens": 40576,
+  "outputTokens": 12536,
+  "playbookCostUsdEstimated": 0.033152,
+  "reasoningTokens": 3819,
+  "reasoningChars": 15426,
+  "costFromReportedUsage": {
+    "prices": {
+      "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+      "peak": {
+        "cacheHit": 0.006,
+        "cacheMiss": 0.3,
+        "output": 1.2
+      },
+      "offPeak": {
+        "cacheHit": 0.003,
+        "cacheMiss": 0.15,
+        "output": 0.6
+      },
+      "peakHoursUtc": "01:00-04:00 and 06:00-10:00, Monday-Friday (Chinese public holidays not modelled: a holiday would make the off-peak figure apply where peak is assumed)"
+    },
+    "peakCalls": 0,
+    "offPeakCalls": 14,
+    "actualUsd": 0.01061,
+    "atPeakUsd": 0.021221
+  },
+  "callLog": [
+    {
+      "inputTokens": 2596,
+      "cachedInputTokens": 1408,
+      "outputTokens": 968,
+      "reasoningTokens": 280,
+      "reasoningChars": 1321,
+      "textChars": 104,
+      "toolCallChars": 1391,
+      "toolCalls": 4,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action",
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:15:05.027Z"
+    },
+    {
+      "inputTokens": 3064,
+      "cachedInputTokens": 1408,
+      "outputTokens": 102,
+      "reasoningTokens": 79,
+      "reasoningChars": 382,
+      "textChars": 0,
+      "toolCallChars": 4,
+      "toolCalls": 1,
+      "tools": [
+        "read_email_content"
+      ],
+      "at": "2026-11-30T17:15:06.476Z"
+    },
+    {
+      "inputTokens": 3285,
+      "cachedInputTokens": 3072,
+      "outputTokens": 990,
+      "reasoningTokens": 371,
+      "reasoningChars": 1725,
+      "textChars": 0,
+      "toolCallChars": 1382,
+      "toolCalls": 4,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action",
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:15:12.176Z"
+    },
+    {
+      "inputTokens": 3601,
+      "cachedInputTokens": 1536,
+      "outputTokens": 127,
+      "reasoningTokens": 48,
+      "reasoningChars": 202,
+      "textChars": 107,
+      "toolCallChars": 21,
+      "toolCalls": 2,
+      "tools": [
+        "verify_email_authentication",
+        "lookup_ip_reputation"
+      ],
+      "at": "2026-11-30T17:15:13.298Z"
+    },
+    {
+      "inputTokens": 4175,
+      "cachedInputTokens": 3712,
+      "outputTokens": 1807,
+      "reasoningTokens": 900,
+      "reasoningChars": 3417,
+      "textChars": 0,
+      "toolCallChars": 1641,
+      "toolCalls": 5,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action",
+        "record_action",
+        "record_action"
+      ],
+      "at": "2026-11-30T17:15:23.268Z"
+    },
+    {
+      "inputTokens": 6168,
+      "cachedInputTokens": 5888,
+      "outputTokens": 199,
+      "reasoningTokens": 0,
+      "reasoningChars": 0,
+      "textChars": 0,
+      "toolCallChars": 563,
+      "toolCalls": 1,
+      "tools": [
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:15:25.024Z"
+    },
+    {
+      "inputTokens": 3475,
+      "cachedInputTokens": 1408,
+      "outputTokens": 101,
+      "reasoningTokens": 59,
+      "reasoningChars": 239,
+      "textChars": 0,
+      "toolCallChars": 16,
+      "toolCalls": 1,
+      "tools": [
+        "check_url_reputation"
+      ],
+      "at": "2026-11-30T17:15:26.209Z"
+    },
+    {
+      "inputTokens": 3704,
+      "cachedInputTokens": 3456,
+      "outputTokens": 834,
+      "reasoningTokens": 318,
+      "reasoningChars": 1282,
+      "textChars": 0,
+      "toolCallChars": 954,
+      "toolCalls": 3,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action"
+      ],
+      "at": "2026-11-30T17:15:57.825Z"
+    },
+    {
+      "inputTokens": 4648,
+      "cachedInputTokens": 3712,
+      "outputTokens": 163,
+      "reasoningTokens": 0,
+      "reasoningChars": 0,
+      "textChars": 0,
+      "toolCallChars": 475,
+      "toolCalls": 1,
+      "tools": [
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:15:59.362Z"
+    },
+    {
+      "inputTokens": 4331,
+      "cachedInputTokens": 1536,
+      "outputTokens": 345,
+      "reasoningTokens": 270,
+      "reasoningChars": 923,
+      "textChars": 0,
+      "toolCallChars": 45,
+      "toolCalls": 2,
+      "tools": [
+        "lookup_file_hash",
+        "submit_to_sandbox"
+      ],
+      "at": "2026-11-30T17:16:01.481Z"
+    },
+    {
+      "inputTokens": 4914,
+      "cachedInputTokens": 4608,
+      "outputTokens": 1248,
+      "reasoningTokens": 207,
+      "reasoningChars": 792,
+      "textChars": 0,
+      "toolCallChars": 1883,
+      "toolCalls": 6,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action",
+        "record_action",
+        "record_action",
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:16:07.073Z"
+    },
+    {
+      "inputTokens": 4971,
+      "cachedInputTokens": 1280,
+      "outputTokens": 3089,
+      "reasoningTokens": 736,
+      "reasoningChars": 2888,
+      "textChars": 0,
+      "toolCallChars": 5721,
+      "toolCalls": 7,
+      "tools": [
+        "record_action",
+        "record_action",
+        "record_action",
+        "record_action",
+        "complete_stage",
+        "submit_verdict",
+        "propose_actions"
+      ],
+      "at": "2026-11-30T17:16:20.980Z"
+    },
+    {
+      "inputTokens": 4718,
+      "cachedInputTokens": 1024,
+      "outputTokens": 1891,
+      "reasoningTokens": 533,
+      "reasoningChars": 2169,
+      "textChars": 0,
+      "toolCallChars": 3505,
+      "toolCalls": 3,
+      "tools": [
+        "record_action",
+        "write_report",
+        "propose_actions"
+      ],
+      "at": "2026-11-30T17:16:30.617Z"
+    },
+    {
+      "inputTokens": 6707,
+      "cachedInputTokens": 6528,
+      "outputTokens": 672,
+      "reasoningTokens": 18,
+      "reasoningChars": 86,
+      "textChars": 0,
+      "toolCallChars": 1446,
+      "toolCalls": 3,
+      "tools": [
+        "record_action",
+        "record_action",
+        "complete_stage"
+      ],
+      "at": "2026-11-30T17:16:33.941Z"
+    }
+  ],
+  "costBasis": "Estimated at peak cache-miss rates (0.30 in / 1.20 out USD per million tokens), cached tokens priced as uncached.",
+  "externalRequests": {
+    "api.abuseipdb.com": 1,
+    "cloudflare-dns.com": 3,
+    "api.ipinfo.io": 1,
+    "www.virustotal.com": 2,
+    "urlscan.io": 5
+  },
+  "lookupCache": {
+    "hits": 0,
+    "misses": 5,
+    "writes": 5
+  },
+  "verdict": "MALICIOUS_PHISHING",
+  "proposedVerdict": "MALICIOUS_PHISHING",
+  "securityGaps": [],
+  "unknownEvidence": [],
+  "actionsRecorded": 26,
+  "rejectedCalls": 0,
+  "behavioral": {
+    "measured": true,
+    "durationMs": 9364,
+    "inputTokens": 1910,
+    "outputTokens": 1441,
+    "costUsd": 0.002302,
+    "classification": "PHISHING",
+    "worstCaseUsd": 0.016218
+  },
+  "stageLog": [
+    {
+      "stageId": "report_intake",
+      "status": "COMPLETED",
+      "durationMs": 4998,
+      "modelCalls": 1,
+      "inputTokens": 2596,
+      "outputTokens": 968,
+      "cachedInputTokens": 1408,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": null,
+      "actionsRecorded": 3,
+      "evidence": 2,
+      "rejected": 0,
+      "agentTools": []
+    },
+    {
+      "stageId": "initial_triage",
+      "status": "COMPLETED",
+      "durationMs": 7147,
+      "modelCalls": 2,
+      "inputTokens": 6349,
+      "outputTokens": 1092,
+      "cachedInputTokens": 4480,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": null,
+      "actionsRecorded": 3,
+      "evidence": 3,
+      "rejected": 0,
+      "agentTools": [
+        "read_email_content -> OK"
+      ]
+    },
+    {
+      "stageId": "header_analysis",
+      "status": "COMPLETED",
+      "durationMs": 12847,
+      "modelCalls": 3,
+      "inputTokens": 13944,
+      "outputTokens": 2133,
+      "cachedInputTokens": 11136,
+      "endReason": "COMPLETED",
+      "decision": "NO",
+      "classification": null,
+      "actionsRecorded": 5,
+      "evidence": 9,
+      "rejected": 0,
+      "agentTools": [
+        "verify_email_authentication -> OK",
+        "lookup_ip_reputation -> OK"
+      ]
+    },
+    {
+      "stageId": "url_analysis",
+      "status": "COMPLETED",
+      "durationMs": 34337,
+      "modelCalls": 3,
+      "inputTokens": 11827,
+      "outputTokens": 1098,
+      "cachedInputTokens": 8576,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": null,
+      "actionsRecorded": 3,
+      "evidence": 3,
+      "rejected": 0,
+      "agentTools": [
+        "check_url_reputation -> OK"
+      ]
+    },
+    {
+      "stageId": "attachment_analysis",
+      "status": "COMPLETED",
+      "durationMs": 7710,
+      "modelCalls": 2,
+      "inputTokens": 9245,
+      "outputTokens": 1593,
+      "cachedInputTokens": 6144,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": null,
+      "actionsRecorded": 5,
+      "evidence": 4,
+      "rejected": 0,
+      "agentTools": [
+        "lookup_file_hash -> OK",
+        "submit_to_sandbox -> UNAVAILABLE"
+      ]
+    },
+    {
+      "stageId": "verdict",
+      "status": "COMPLETED",
+      "durationMs": 13907,
+      "modelCalls": 1,
+      "inputTokens": 4971,
+      "outputTokens": 3089,
+      "cachedInputTokens": 1280,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": "MALICIOUS_PHISHING",
+      "actionsRecorded": 4,
+      "evidence": 0,
+      "rejected": 0,
+      "agentTools": [
+        "submit_verdict -> OK",
+        "propose_actions -> OK"
+      ]
+    },
+    {
+      "stageId": "post_incident",
+      "status": "COMPLETED",
+      "durationMs": 12958,
+      "modelCalls": 2,
+      "inputTokens": 11425,
+      "outputTokens": 2563,
+      "cachedInputTokens": 7552,
+      "endReason": "COMPLETED",
+      "decision": "YES",
+      "classification": null,
+      "actionsRecorded": 3,
+      "evidence": 0,
+      "rejected": 0,
+      "agentTools": [
+        "write_report -> OK",
+        "propose_actions -> OK"
+      ]
+    }
+  ],
+  "balanceBefore": {
+    "available": true,
+    "balances": [
+      {
+        "currency": "USD",
+        "total": "2.02"
+      }
+    ]
+  },
+  "balanceAfter": {
+    "available": true,
+    "balances": [
+      {
+        "currency": "USD",
+        "total": "2.02"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "stageId": "report_intake",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 4998,
+      "modelCalls": 1,
+      "usage": {
+        "inputTokens": 2596,
+        "outputTokens": 968,
+        "cachedInputTokens": 1408,
+        "estimatedCostMicros": 1940
+      },
+      "prefetched": [
+        "get_email_metadata -> OK",
+        "load_original_message -> OK",
+        "get_user_interaction -> OK"
+      ],
+      "agentTools": [],
+      "rejected": [],
+      "evidence": [
+        "sender:example.com = IT Support <it-support@example.com> [OBSERVED] via local.email_metadata",
+        "message:7aac2cbb85e615490c5972f304f7b7e88a29f2bbd558f8c13b668318dc8cdbaa = 7aac2cbb85e615490c5972f304f7b7e88a29f2bbd558f8c13b668318dc8cdbaa [OBSERVED] via local.raw_message"
+      ],
+      "gaps": [],
+      "actions": [
+        "load_metadata: PERFORMED",
+        "preserve_original: PERFORMED",
+        "record_user_interaction: PERFORMED"
+      ],
+      "decision": "YES"
+    },
+    {
+      "stageId": "initial_triage",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 7147,
+      "modelCalls": 2,
+      "usage": {
+        "inputTokens": 6349,
+        "outputTokens": 1092,
+        "cachedInputTokens": 4480,
+        "estimatedCostMicros": 3215
+      },
+      "prefetched": [
+        "get_email_metadata -> OK",
+        "get_user_interaction -> OK",
+        "run_indicator_rules -> OK",
+        "run_indicator_rules -> OK"
+      ],
+      "agentTools": [
+        "read_email_content({}) -> OK"
+      ],
+      "rejected": [],
+      "evidence": [
+        "sender:example.com = IT Support <it-support@example.com> [OBSERVED] via local.email_metadata",
+        "rule:sender.reply_to_domain_mismatch = example.com -> example.org [SUSPICIOUS] via local.indicator_engine",
+        "rule:content.urgency_or_credentials = URGENT [SUSPICIOUS] via local.indicator_engine"
+      ],
+      "gaps": [],
+      "actions": [
+        "sender_identity_check: PERFORMED",
+        "content_pressure_check: PERFORMED",
+        "user_context_check: PERFORMED"
+      ],
+      "decision": "YES"
+    },
+    {
+      "stageId": "header_analysis",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 12848,
+      "modelCalls": 3,
+      "usage": {
+        "inputTokens": 13944,
+        "outputTokens": 2133,
+        "cachedInputTokens": 11136,
+        "estimatedCostMicros": 6743
+      },
+      "prefetched": [
+        "get_headers -> OK",
+        "parse_received_chain -> OK",
+        "get_receiver_auth_results -> OK"
+      ],
+      "agentTools": [
+        "verify_email_authentication({}) -> OK",
+        "lookup_ip_reputation({\"ip\":\"8.8.8.8\"}) -> OK"
+      ],
+      "rejected": [],
+      "evidence": [
+        "ip:8.8.8.8 = 8.8.8.8 [OBSERVED] via local.header_parser",
+        "header:reply_to_domain_mismatch = Reply-To example.org differs from From example.com [SUSPICIOUS] via local.header_parser",
+        "auth:spf = FAIL [SUSPICIOUS] via local.header_parser",
+        "auth:dkim = NONE [OBSERVED] via local.header_parser",
+        "auth:dmarc = FAIL [SUSPICIOUS] via local.header_parser",
+        "authverify:spf = FAIL [SUSPICIOUS] via dns",
+        "authverify:dkim = VERIFIED_ABSENCE [OBSERVED] via dns",
+        "authverify:dmarc = FAIL [SUSPICIOUS] via dns",
+        "iprep:8.8.8.8 = LOW_RISK [OBSERVED] via abuseipdb+ipinfo"
+      ],
+      "gaps": [],
+      "actions": [
+        "extract_headers: PERFORMED",
+        "review_received_chain: PERFORMED",
+        "review_receiver_auth_results: PERFORMED",
+        "verify_authentication: PERFORMED",
+        "ip_reputation: PERFORMED"
+      ],
+      "decision": "NO"
+    },
+    {
+      "stageId": "url_analysis",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 34338,
+      "modelCalls": 3,
+      "usage": {
+        "inputTokens": 11827,
+        "outputTokens": 1098,
+        "cachedInputTokens": 8576,
+        "estimatedCostMicros": 4866
+      },
+      "prefetched": [
+        "list_urls -> OK",
+        "inspect_url -> OK"
+      ],
+      "agentTools": [
+        "check_url_reputation({\"urlId\":\"U1\"}) -> OK"
+      ],
+      "rejected": [],
+      "evidence": [
+        "host:example.com = example.com [OBSERVED] via local.url_extractor",
+        "rule:url.visible_destination_mismatch:example.com = example.com [SUSPICIOUS] via local.indicator_engine",
+        "urlrep:https://example.com/ = CLEAN [CLEAN] via virustotal+urlscan"
+      ],
+      "gaps": [],
+      "actions": [
+        "extract_urls: PERFORMED",
+        "inspect_domains: PERFORMED",
+        "url_reputation: PERFORMED"
+      ],
+      "decision": "YES"
+    },
+    {
+      "stageId": "attachment_analysis",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 7711,
+      "modelCalls": 2,
+      "usage": {
+        "inputTokens": 9245,
+        "outputTokens": 1593,
+        "cachedInputTokens": 6144,
+        "estimatedCostMicros": 4685
+      },
+      "prefetched": [
+        "list_attachments -> OK",
+        "get_attachment_hashes -> OK",
+        "static_scan_attachment -> OK"
+      ],
+      "agentTools": [
+        "lookup_file_hash({\"attachmentId\":\"A1\"}) -> OK",
+        "submit_to_sandbox({\"attachmentId\":\"A1\"}) -> UNAVAILABLE CONSENT_REQUIRED"
+      ],
+      "rejected": [],
+      "evidence": [
+        "sha256:275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f = 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f [OBSERVED] via local.attachment_hash",
+        "static:275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f = text [SUSPICIOUS] via local.static_scan",
+        "static:275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f:type_mismatch = Named .pdf but the content is text. [SUSPICIOUS] via local.static_scan",
+        "filerep:275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f = MALICIOUS [MALICIOUS] via virustotal"
+      ],
+      "gaps": [
+        "sandbox_analysis:CONSENT_REQUIRED (optional)"
+      ],
+      "actions": [
+        "identify_attachments: PERFORMED",
+        "hash_attachments: PERFORMED",
+        "static_analysis: PERFORMED",
+        "hash_reputation: PERFORMED",
+        "sandbox_analysis: NOT_PERFORMED (CONSENT_REQUIRED)"
+      ],
+      "decision": "YES"
+    },
+    {
+      "stageId": "verdict",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 13909,
+      "modelCalls": 1,
+      "usage": {
+        "inputTokens": 4971,
+        "outputTokens": 3089,
+        "cachedInputTokens": 1280,
+        "estimatedCostMicros": 5198
+      },
+      "prefetched": [
+        "get_investigation_findings -> OK",
+        "find_similar_messages -> OK"
+      ],
+      "agentTools": [
+        "submit_verdict({\"classification\":\"MALICIOUS_PHISHING\",\"confidence\":\"HIGH\",\"rationale\":\"Email impersonates IT support with 24-hour mailbox-suspension threat and demands password verification. Authentication fails end) -> OK",
+        "propose_actions({\"actions\":[{\"type\":\"QUARANTINE_MESSAGE\",\"target\":\"message:7aac2cbb85e615490c5972f304f7b7e88a29f2bbd558f8c13b668318dc8cdbaa\",\"reason\":\"Phishing message with malicious attachment; remove from inbox pen) -> OK"
+      ],
+      "rejected": [],
+      "evidence": [],
+      "gaps": [],
+      "actions": [
+        "correlate_findings: PERFORMED",
+        "similar_message_search: PERFORMED",
+        "classify: PERFORMED",
+        "recommend_actions: PERFORMED"
+      ],
+      "decision": "YES"
+    },
+    {
+      "stageId": "post_incident",
+      "status": "COMPLETED",
+      "endReason": "COMPLETED",
+      "durationMs": 12959,
+      "modelCalls": 2,
+      "usage": {
+        "inputTokens": 11425,
+        "outputTokens": 2563,
+        "cachedInputTokens": 7552,
+        "estimatedCostMicros": 6503
+      },
+      "prefetched": [
+        "record_iocs -> OK"
+      ],
+      "agentTools": [
+        "write_report({\"summary\":\"MALICIOUS_PHISHING (HIGH). Spoofed \\\"IT Support\\\" mail: SPF/DMARC FAIL and verified DKIM absence (auth:spf, auth:dmarc, authverify:dkim), Reply-To example.org vs From example.com (header:r) -> OK",
+        "propose_actions({\"actions\":[{\"type\":\"QUARANTINE_MESSAGE\",\"target\":\"message:7aac2cbb85e615490c5972f304f7b7e88a29f2bbd558f8c13b668318dc8cdbaa\",\"reason\":\"Confirmed phishing with lure content and malicious attached file.) -> OK"
+      ],
+      "rejected": [],
+      "evidence": [],
+      "gaps": [],
+      "actions": [
+        "record_iocs: PERFORMED",
+        "write_report: PERFORMED",
+        "propose_blocklist_updates: PERFORMED"
+      ],
+      "decision": "YES"
+    }
+  ]
+}

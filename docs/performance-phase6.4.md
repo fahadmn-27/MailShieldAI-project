@@ -175,3 +175,116 @@ Conditions:
 **Spend.** Conservative upper bound $0.0319. The cumulative upper bound is $0.9739 + $0.0319 = $1.0058, within the approved $1.0139. The exact amount billed is on the DeepSeek usage page.
 
 **Revised live estimate.** Completing stages 6–7 would likely need 2–4 more calls, for roughly 16–18 calls, about 85–95 s, and $0.038–0.045 at peak cache-miss pricing (lower when cache hits are billed at DeepSeek's cache rate). Against the original baseline that is still a clear reduction in calls, tokens and cost. It is **above** the bottom-up estimate in section 4: the live model's verbosity and extra turns were underestimated, and the 20–35 s and $0.01–0.02 targets are not met live.
+
+## 8. Second live benchmark: completed (recorded 2026-11-30 17:15 UTC; approved cap $0.06)
+
+**Outcome: completed with a validated verdict, MALICIOUS_PHISHING (HIGH).** Raw output: [`evaluation/results/2026-11-30-live-agent-deepseek-optimized-2`](../evaluation/results/2026-11-30-live-agent-deepseek-optimized-2/summary.json) (`summary.json`, `partial.json`, `transcript.md`).
+
+Conditions:
+
+- **Same as the baseline:** identical synthetic email; live `deepseek-flash` with DeepSeek's default thinking configuration (thinking on, high effort; unchanged so the comparison holds); live VirusTotal, urlscan.io (private), AbuseIPDB, IPinfo Lite and DNS; **a fresh (cold) lookup cache**; file upload off; ANY.RUN inactive; one run, no retry.
+- **Before the run:** the balance was checked ($2.02) and a free cap check refused the first call (0 calls, $0, no external requests). The full local regression passed.
+
+### Results against the baseline
+
+| Metric                                                         |                                     Recorded baseline |                                              Optimized live (cold lookup cache) | Change |
+| -------------------------------------------------------------- | ----------------------------------------------------: | ------------------------------------------------------------------------------: | -----: |
+| Total Playbook duration                                        |                                               116.5 s |                                                                      **93.9 s** |   −19% |
+| Time to validated verdict                                      |                                  116.5 s (end of run) |                                                                      **81.0 s** |   −30% |
+| Model calls                                                    |                                                    40 |                                                                          **14** |   −65% |
+| Input tokens                                                   |                                               195,921 |                                                                          60,357 |   −69% |
+| of which DeepSeek prompt-cache hits                            |                                          not recorded |                                                                    40,576 (67%) |        |
+| Output tokens                                                  |                                                16,067 |                                                                          12,536 |   −22% |
+| of which reasoning (reported)                                  |                                          not recorded |                                                                     3,819 (30%) |        |
+| Total tokens                                                   |                                               211,988 |                                                                      **72,893** |   −66% |
+| Cost, like-for-like basis (all input at peak cache-miss price) |                                               $0.0781 |                                                                     **$0.0332** |   −58% |
+| Cost from reported usage, official prices, this run (off-peak) |                                                     — |                                                                         $0.0106 |        |
+| Same, if run at peak hours                                     |                                                     — |                                                                         $0.0212 |        |
+| External requests                                              | DNS 3, AbuseIPDB 1, IPinfo 1, VirusTotal 2, urlscan 3 | DNS 3, AbuseIPDB 1, IPinfo 1, VirusTotal 2, urlscan **5** (more result polling) |        |
+| Lookup cache                                                   |                                                  cold |                                                          cold: 5 misses, 0 hits |        |
+| Rejected agent actions                                         |                                                     3 |                                                                           **0** |        |
+| Actions recorded                                               |                                                 26/26 |                                                                           26/26 |        |
+| Evidence                                                       |                                              21 items |                              **identical keys and observations in every stage** |        |
+| Coverage gaps                                                  |                  sandbox (optional, consent required) |                                                                       identical |        |
+| Final verdict                                                  |                             MALICIOUS_PHISHING (HIGH) |                                                       MALICIOUS_PHISHING (HIGH) |        |
+
+How the improvements should be attributed:
+
+- **Agent optimizations:** the like-for-like cost change ($0.0781 → $0.0332) and the reductions in calls and tokens. Both runs started with a cold external lookup cache, so lookup caching contributed nothing here.
+- **Not the agent's doing:**
+  - The lower actual price comes from **off-peak timing** (about half the price).
+  - **DeepSeek's prompt cache** (67% of input at the cache-hit price) is a provider feature. The optimizations' stable prompt prefix helps it, but the baseline's cache-hit share was not recorded, so the saving is not claimed for the agent.
+
+### Per stage
+
+| Stage               |   Duration | Calls |  Input (cached) | Output | Agent tool choices                                                                |
+| ------------------- | ---------: | ----: | --------------: | -----: | --------------------------------------------------------------------------------- |
+| report_intake       |      5.0 s |     1 |   2,596 (1,408) |    968 | none needed (inventory pre-collected)                                             |
+| initial_triage      |      7.1 s |     2 |   6,349 (4,480) |  1,092 | read_email_content                                                                |
+| header_analysis     |     12.8 s |     3 | 13,944 (11,136) |  2,133 | verify_email_authentication + lookup_ip_reputation (one turn)                     |
+| url_analysis        | **34.3 s** |     3 |  11,827 (8,576) |  1,098 | check_url_reputation (**about 31 s waiting for urlscan's private scan result**)   |
+| attachment_analysis |      7.7 s |     2 |   9,245 (6,144) |  1,593 | lookup_file_hash + submit_to_sandbox (one turn; sandbox unavailable, ANY.RUN off) |
+| verdict             |     13.9 s |     1 |   4,971 (1,280) |  3,089 | submit_verdict + propose_actions + all records + completion in one turn           |
+| post_incident       |     13.0 s |     2 |  11,425 (7,552) |  2,563 | write_report + propose_actions                                                    |
+
+### Full Deep Check
+
+The Behavioral AI was measured separately after the Playbook, because its worst case fitted the cap: **9.4 s**, 1,910 input and 1,441 output tokens, classification PHISHING, $0.0012 at the off-peak official price.
+
+The Deep Check now runs it concurrently with the Playbook, so the full Deep Check is derived as max(9.4 s, Playbook):
+
+- time to validated verdict about **81 s**
+- complete about **94 s**
+
+The baseline's Deep Check would have been about 9.4 s + 116.5 s ≈ 126 s, because it ran the two engines one after the other. These Deep Check figures are derived from two measured parts; the engines were not measured running concurrently.
+
+### Why output per call is high (questions 1–2, now answered with reported data)
+
+- **Reasoning:** reasoning tokens are reported and included in `completion_tokens`. They were 3,819 of 12,536 output tokens (30%).
+- **Visible output:** the rest is the tool-call arguments, which are JSON with long natural-language fields (about 2.5 characters per token). The verdict turn alone produced 3,089 tokens (a rationale plus 12 proposed actions) and the report turn 1,891.
+- **Raw reasoning text never kept:** `reasoning_content` (15,426 characters in total) was replayed to DeepSeek within each stage, as its documentation requires for tool calling, and never stored. Only its length is recorded; a test enforces this.
+
+### Remaining unnecessary turns (question 6)
+
+Three of the 14 calls were avoidable:
+
+- **Calls 6 and 9:** the model recorded every action in one turn and called `complete_stage` alone in the next.
+- **Call 14:** in post-incident, the model split its records across two turns.
+
+Together they add about 15k input tokens and roughly 5 s. Every other turn is structurally needed: one per stage, plus one for each stage that waits for an external lookup.
+
+A further option, not implemented and needing your decision: accept an optional completion inside the last `record_action` turn, or normalize decisions for stages without a decision question (the model answered "YES" instead of "NOT_APPLICABLE" for intake, triage and post-incident, which is cosmetic and affects no verdict, gap or label).
+
+### Reasoning effort (documented, not changed for this benchmark)
+
+Reasoning was 30% of output tokens and about $0.0046 at peak prices (about 22% of the peak cost). Since latency follows output length, it is also roughly 10–15 s of the run.
+
+- **Low effort** (`reasoning_effort: "low"`) for the mechanical stages (report_intake, post_incident documentation) is the safest candidate.
+- **Disabling thinking** (`thinking: {type: "disabled"}`) would save more, but it may reduce judgment quality. It should not be applied to the header, URL, attachment, or verdict stages without a controlled comparison.
+- **Stage-specific effort** fits the existing per-stage sessions.
+
+Each needs its own live A/B run (approval required) before adoption.
+
+### Spend
+
+| Item                                       | Basis                                             |  Amount |
+| ------------------------------------------ | ------------------------------------------------- | ------: |
+| Playbook, conservative pre-call basis      | all input at peak cache-miss price                | $0.0332 |
+| Behavioral AI, conservative pre-call basis | all input at peak cache-miss price                | $0.0023 |
+| Combined, conservative (cap $0.06)         |                                                   | $0.0355 |
+| Playbook, actual                           | official off-peak prices with reported cache hits | $0.0106 |
+| Behavioral AI, actual                      | official off-peak prices                          | $0.0012 |
+
+The DeepSeek balance showed $2.02 before and after (2-decimal display).
+
+### Remaining latency
+
+Of the 81 s to verdict, about 31 s is urlscan.io's private scan, which is an external service. Model time is roughly 45–50 s over 13 calls.
+
+**Targets.** Of the targets (20–35 s, 4–8 calls, 40–60k tokens, $0.01–0.02):
+
+- **Met:** cost at actual prices ($0.0106 off-peak; $0.0212 at peak, just above the range).
+- **Close:** tokens (72.9k).
+- **Not met:** calls (14) and latency (81–94 s).
+
+The largest remaining items are the urlscan wait, the three avoidable turns, and the verdict and report output. None was removed by skipping a check.
