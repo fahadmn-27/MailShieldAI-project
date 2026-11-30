@@ -435,8 +435,20 @@ npm run format:check
 
 Automated tests mock or bypass the AI provider and never spend API credits. Live analysis is tested only when a key and explicit live configuration are present.
 
-## Phase boundaries
+## Roadmap and phase boundaries
 
-Implemented through Phase 4: fictional demo, private accounts, PostgreSQL, manual and monitored Gmail sync, EML upload, deterministic checks, consent-gated AI analysis, stored versioned reports, notifications, Gmail labels, usage controls, and evaluation.
+| Phase               | Scope                                                                                                                                                                                                    | Status                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Phases 1–4          | Fictional demo, private accounts, PostgreSQL, manual and monitored Gmail sync, EML upload, deterministic checks, consent-gated AI analysis, versioned reports, notifications, usage controls, evaluation | Completed                                                                                     |
+| Playbook Phases 1–4 | Data capture, workflow orchestration, AI Playbook Agent, external security integrations                                                                                                                  | Completed                                                                                     |
+| Phase 5             | Risk Engine                                                                                                                                                                                              | Completed (PR #5)                                                                             |
+| Phase 6             | Investigation interface                                                                                                                                                                                  | Completed (PR #6)                                                                             |
+| Phase 6.1           | Privacy-first two-tier analysis (metadata-only Basic Analysis, user-started Deep Check)                                                                                                                  | Completed (PR #7)                                                                             |
+| Phase 6.2           | Automatic Gmail monitoring                                                                                                                                                                               | Completed (PR #8)                                                                             |
+| Phase 6.3           | Gmail security labels and two-tier interface                                                                                                                                                             | Completed (PR #9)                                                                             |
+| Phase 6.4           | Performance and cost optimization ([report](docs/performance-phase6.4.md))                                                                                                                               | **Completed** (PR #10). Accepted with the 20–35 s latency target not achieved; see the report |
+| Phase 7             | Not started                                                                                                                                                                                              | Not started                                                                                   |
+
+Deployment prerequisites still open: the real Google OAuth permission test and the live Google Cloud integration test.
 
 Deliberately absent: Gmail extension/sidebar, Outlook integration, Resend alerts, attachment-content malware scanning, and model fine-tuning.
