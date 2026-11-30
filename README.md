@@ -1,5 +1,20 @@
 # MailShield AI — Phase 4
 
+## Phase 6.4: performance and cost optimization
+
+The AI Playbook Agent needs fewer model calls and much less context, without changing the stages, engines, guardrails, or the agent's decisions. Full before-and-after report: [`docs/performance-phase6.4.md`](docs/performance-phase6.4.md). No paid API calls were made.
+
+- **Measured locally** on the 11 evaluation scenarios (same code, same reference policy, mock tools, simulated latency):
+  - model calls 24.7 → 9.7
+  - estimated input tokens 76.7k → 32.8k
+  - estimated cost −50%
+  - time to verdict 39 s → 24 s
+  - identical verdicts, evidence, gaps, and external calls
+- **Estimated live** (projection from the recorded run, not measured): 116.5 s → 33–68 s, 40 → 11–16 calls, 212k → 55–90k tokens, $0.078 → $0.020–0.033.
+- **How:** the backend pre-collects each stage's local inventory before the agent's first turn (external lookups and every decision stay with the agent); independent tool calls in a turn run concurrently; the model gets compact, structured context while storage keeps the full evidence and audit trail; the verdict is published as soon as the verdict stage completes ("Verdict ready · report in progress"); the Playbook and Behavioral AI run concurrently.
+- `PLAYBOOK_AGENT_TUNING=baseline` restores the previous agent behaviour. `npm run benchmark:performance` reproduces the comparison. Migration `20261205000000_playbook_verdict_at` is additive. Risk Engine `risk-1.3.0` accepts a published verdict.
+- A live benchmark needs your approval; see the report for its estimated cost against the remaining budget.
+
 ## Phase 6.3: Gmail security labels and two-tier interface
 
 With the user's label consent, MailShield labels each analyzed Gmail message automatically: **MailShield / Low Risk, Suspicious, High Risk, Malicious, Inconclusive**, plus **MailShield / Deep Checked** as a separate coverage label. Screenshots: [`docs/screenshots/phase6.3`](docs/screenshots/phase6.3/README.md). Rules and failure handling: [`docs/two-tier-architecture.md`](docs/two-tier-architecture.md#gmail-security-labels-phase-63).
@@ -51,7 +66,7 @@ The email page shows one correlated investigation when the Playbook is enabled (
 
 ## Phase 5: Risk Engine
 
-The Risk Engine (`lib/risk`, version `risk-1.2.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+The Risk Engine (`lib/risk`, version `risk-1.3.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
 
 - **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
 - **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.

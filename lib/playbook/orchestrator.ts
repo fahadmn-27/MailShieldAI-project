@@ -1,4 +1,5 @@
 import "server-only";
+import { configuredTuning } from "./agent/tuning";
 import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
@@ -821,6 +822,28 @@ async function advanceLocked(
         },
       });
     });
+    // Phase 6.4: the validated verdict is published as soon as the verdict
+    // stage completes; the documentation stage finishes separately and
+    // cannot change it (only evidence and verdict stages decide it).
+    if (definition.id === "verdict") {
+      const { proposed, coverage, verdict } = await validatedVerdict(run.id);
+      const published = await prisma.$transaction(async (tx) => {
+        await assertLease(tx, run.id, workerId, clock());
+        await tx.playbookRun.update({
+          where: { id: run.id },
+          data: { verdict, verdictAt: clock() },
+        });
+        await event(tx, run.id, "VERDICT_AVAILABLE", "SYSTEM", {
+          proposed,
+          verdict,
+          securityGapCount: coverage.securityGaps.length,
+          unknownSecurityEvidence: coverage.unknownEvidence.slice(0, 50),
+          documentationPending: true,
+        });
+        return true;
+      });
+      if (published) await publishDeepCheckResult(run.id);
+    }
     return {
       state: "STAGE_DONE",
       stageId: definition.id,
@@ -891,6 +914,16 @@ async function failRun(
   errorCode: string,
   now: Date,
 ): Promise<AdvanceResult> {
+  // A verdict already validated and published (all evidence and verdict
+  // stages complete) stands when a later documentation stage fails.
+  const published = await prisma.playbookRun.findUnique({
+    where: { id: runId },
+    select: { verdict: true, verdictAt: true },
+  });
+  const verdict =
+    published?.verdictAt && published.verdict
+      ? published.verdict
+      : "INCOMPLETE";
   await prisma.$transaction(async (tx) => {
     await assertLease(tx, runId, workerId, now);
     await tx.playbookRun.update({
@@ -899,37 +932,37 @@ async function failRun(
         status: "FAILED",
         activeKey: null,
         errorCode,
-        verdict: "INCOMPLETE",
+        verdict,
         completedAt: now,
       },
     });
     await event(tx, runId, "RUN_FAILED", "SYSTEM", {
       errorCode,
-      verdict: "INCOMPLETE",
+      verdict,
+      ...(verdict !== "INCOMPLETE"
+        ? { verdictKeptFrom: "VERDICT_AVAILABLE" }
+        : {}),
     });
   });
   return { state: "RUN_FAILED", errorCode };
 }
 
-async function finishRun(
-  runId: string,
-  workerId: string,
-  now: Date,
-): Promise<AdvanceResult> {
+/**
+ * The validated verdict: the agent's (or collectors') classification after
+ * the backend guard. Only evidence and verdict stages decide whether BENIGN
+ * is justified; post-verdict documentation gaps are reported separately, so
+ * the result is the same whether or not documentation has finished.
+ */
+async function validatedVerdict(runId: string) {
   const stages = await prisma.playbookStageRun.findMany({
     where: { runId },
     orderBy: { ordinal: "asc" },
     include: { evidence: { select: { dedupKey: true, observation: true } } },
   });
-  const status = finalRunStatus(stages);
   const verdictStage = stages.find((stage) => stage.stageId === "verdict");
   const proposed = ((
     verdictStage?.output as { classification?: Verdict } | null
   )?.classification ?? "UNDETERMINED") as Verdict;
-  const gaps = stages.flatMap((stage) => stage.gaps as CoverageGap[]);
-  const mandatoryGapCount = gaps.filter((gap) => gap.mandatory).length;
-  // Only evidence and verdict stages decide whether BENIGN is justified;
-  // post-verdict documentation gaps are reported separately.
   const coverage = securityCoverage(
     stages.map((stage) => ({
       stageId: stage.stageId,
@@ -938,7 +971,49 @@ async function finishRun(
     })),
     verdictRelevantStageIds(PLAYBOOK),
   );
-  const verdict = guardSecurityVerdict(proposed, coverage);
+  return {
+    stages,
+    proposed,
+    coverage,
+    verdict: guardSecurityVerdict(proposed, coverage),
+  };
+}
+
+/** Updates the unified risk assessment and the Gmail label for a run's email. Never throws. */
+async function publishDeepCheckResult(runId: string) {
+  const owner = await prisma.playbookRun
+    .findUnique({
+      where: { id: runId },
+      select: { userId: true, storedEmailId: true },
+    })
+    .catch(() => null);
+  if (!owner) return;
+  try {
+    await computeRiskAssessment(
+      owner.userId,
+      owner.storedEmailId,
+      await readEmailContentForDeepCheck(owner.userId, owner.storedEmailId),
+    );
+  } catch {
+    console.error("Risk assessment could not be computed", { runId });
+  }
+  try {
+    await markLabelPending(owner.storedEmailId);
+    await syncEmailLabel(owner.userId, owner.storedEmailId);
+  } catch {
+    /* retried by the scheduler */
+  }
+}
+
+async function finishRun(
+  runId: string,
+  workerId: string,
+  now: Date,
+): Promise<AdvanceResult> {
+  const { stages, proposed, coverage, verdict } = await validatedVerdict(runId);
+  const status = finalRunStatus(stages);
+  const gaps = stages.flatMap((stage) => stage.gaps as CoverageGap[]);
+  const mandatoryGapCount = gaps.filter((gap) => gap.mandatory).length;
   const coverageDetail = {
     mandatoryGapCount,
     securityGapCount: coverage.securityGaps.length,
@@ -954,6 +1029,13 @@ async function finishRun(
         verdict,
         activeKey: null,
         completedAt: now,
+        verdictAt:
+          (
+            await tx.playbookRun.findUnique({
+              where: { id: runId },
+              select: { verdictAt: true },
+            })
+          )?.verdictAt ?? now,
         mandatoryGapCount,
         optionalGapCount: gaps.length - mandatoryGapCount,
       },
@@ -970,36 +1052,9 @@ async function finishRun(
       ...coverageDetail,
     });
   });
-  // Correlate the finished investigation with the other engines. A failure
-  // here never affects the investigation result.
-  try {
-    const owner = await prisma.playbookRun.findUnique({
-      where: { id: runId },
-      select: { userId: true, storedEmailId: true },
-    });
-    if (owner)
-      await computeRiskAssessment(
-        owner.userId,
-        owner.storedEmailId,
-        await readEmailContentForDeepCheck(owner.userId, owner.storedEmailId),
-      );
-  } catch {
-    console.error("Risk assessment could not be computed", { runId });
-  }
-  // Update the email's Gmail label with the Deep Check result (only with
-  // label consent; failures are retried by the scheduler).
-  try {
-    const owner = await prisma.playbookRun.findUnique({
-      where: { id: runId },
-      select: { userId: true, storedEmailId: true },
-    });
-    if (owner) {
-      await markLabelPending(owner.storedEmailId);
-      await syncEmailLabel(owner.userId, owner.storedEmailId);
-    }
-  } catch {
-    console.error("Gmail label could not be updated", { runId });
-  }
+  // Correlate the finished investigation with the other engines and update
+  // the Gmail label. A failure here never affects the investigation result.
+  await publishDeepCheckResult(runId);
   return { state: "RUN_FINISHED", status };
 }
 
@@ -1190,6 +1245,9 @@ function executorsFor(run: {
         urlSubmission: run.allowUrlSubmission,
         fileUpload: run.allowFileUpload,
       },
+      // Phase 6.4 optimizations; PLAYBOOK_AGENT_TUNING=baseline restores the
+      // previous behaviour.
+      configuredTuning(),
     );
   } catch {
     // Provider configuration was removed after the run started: the stage

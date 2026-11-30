@@ -92,7 +92,16 @@ export function DeepCheckCard({
           never runs automatically.
         </p>
       )}
-      {inProgress ? (
+      {inProgress && summary ? (
+        <div className="notice" role="status">
+          <strong>Verdict ready.</strong> Every security check and the verdict
+          are complete; the final report is still being written and cannot
+          change this result.{" "}
+          <a className="text-link" href="#investigation">
+            Follow the investigation
+          </a>
+        </div>
+      ) : inProgress ? (
         <div className="notice" role="status">
           <strong>Deep Check in progress.</strong> The investigation runs in the
           background; its stages appear below as they finish. You can leave this

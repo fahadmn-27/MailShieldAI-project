@@ -49,6 +49,12 @@ export type IndicatorInput = {
 export type PlaybookInput = {
   runId: string;
   status: string;
+  /**
+   * risk-1.3.0: the run's validated verdict was published when its verdict
+   * stage completed (every evidence and verdict stage done); only the
+   * documentation stage may still be running or may have failed.
+   */
+  verdictPublished?: boolean;
   verdict: string | null;
   confidence: string | null;
   evidence: {
@@ -174,7 +180,11 @@ function indicatorStance(input: IndicatorInput | null): Stance {
     : "NO_FINDINGS";
 }
 function playbookStance(input: PlaybookInput | null): Stance {
-  if (!input || !["COMPLETED", "COMPLETED_WITH_GAPS"].includes(input.status))
+  if (
+    !input ||
+    (!["COMPLETED", "COMPLETED_WITH_GAPS"].includes(input.status) &&
+      !input.verdictPublished)
+  )
     return "NOT_RUN";
   switch (input.verdict) {
     case "MALICIOUS_PHISHING":
@@ -943,6 +953,9 @@ export function assessRisk(input: RiskInput): RiskAssessment {
           ? {
               runId: input.playbook.runId,
               status: input.playbook.status,
+              ...(input.playbook.verdictPublished
+                ? { verdictPublished: true }
+                : {}),
               verdict: input.playbook.verdict,
               confidence: input.playbook.confidence,
               securityGaps: input.playbook.securityGaps,

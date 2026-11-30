@@ -57,7 +57,13 @@ export default async function RealEmailPage({
         basicAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
         gmailConnection: { select: { status: true, labelsEnabled: true } },
         playbookRuns: {
-          where: { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+          // Finished, or with its validated verdict already published.
+          where: {
+            OR: [
+              { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+              { verdictAt: { not: null } },
+            ],
+          },
           take: 1,
           select: { id: true },
         },
@@ -247,7 +253,11 @@ export default async function RealEmailPage({
               preliminary
             </span>
           )}
-          {activeRun ? (
+          {activeRun && deepSummary ? (
+            <span className="badge low">
+              Verdict ready · report in progress
+            </span>
+          ) : activeRun ? (
             <span className="badge medium">Deep Check in progress</span>
           ) : deepSummary ? (
             <span className="badge low">Deep Checked</span>

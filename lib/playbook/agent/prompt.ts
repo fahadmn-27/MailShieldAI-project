@@ -3,6 +3,8 @@ import type { InvestigationContext } from "../stages";
 import type { Indicators } from "./toolbox";
 
 export const AGENT_PROMPT_VERSION = "playbook-agent-1.0.4";
+/** Phase 6.4: same rules, plus efficiency rules for pre-collected data and batching. */
+export const AGENT_PROMPT_VERSION_OPTIMIZED = "playbook-agent-1.1.0";
 
 /** Stable across all stages and runs, so providers can cache it. */
 export const AGENT_SYSTEM_PROMPT = `
@@ -37,12 +39,41 @@ Argument rules (calls that break them are rejected and cost a retry):
 Be concise. Prefer several targeted tool calls over guessing.
 `.trim();
 
+/**
+ * Phase 6.4 system prompt: the baseline rules unchanged, with the version
+ * updated and efficiency rules appended. Stable across stages and runs, so
+ * providers can cache it as a prefix.
+ */
+export const AGENT_SYSTEM_PROMPT_OPTIMIZED = `${AGENT_SYSTEM_PROMPT.replace(
+  `(prompt ${AGENT_PROMPT_VERSION})`,
+  `(prompt ${AGENT_PROMPT_VERSION_OPTIMIZED})`,
+).replace(
+  "\n\nBe concise. Prefer several targeted tool calls over guessing.",
+  "",
+)}
+
+Efficiency rules (they never override the rules above):
+- "preCollected" in the brief holds results of this stage's local inventory tools, already run by the backend for this stage and recorded as tool calls. Use them and cite their evidence keys; do not call those tools again.
+- "earlierStages" and "evidenceLedger" summarize earlier stages as structured evidence. Cite ledger keys directly; do not restate earlier stages.
+- Put all independent tool calls in one turn; they run in parallel.
+- As soon as you have the results you need, record every action and call complete_stage in that same turn.
+- Keep text short: record_action summary up to 200 characters, complete_stage summary up to 300 and nextStepRationale up to 150, submit_verdict rationale up to 600.
+- write_report: the backend attaches the verdict, flagged evidence, coverage gaps, and proposed actions to the report. Write only a short analyst summary (up to 600 characters) and lessons learned (up to 400).
+- Prefer targeted tool calls over guessing; never skip a check to save a turn.`;
+
+type PreCollected = {
+  tool: string;
+  args: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
 /** The per-stage instruction. Contains no email content; that arrives only through tools. */
 export function stageBrief(
   stage: PlaybookStageDefinition,
   context: InvestigationContext,
   indicators: Indicators,
   tools: string[],
+  preCollected: PreCollected[] = [],
 ) {
   const prior = context.priorStages.map((item) => ({
     stageId: item.stageId,
@@ -78,10 +109,121 @@ export function stageBrief(
         publicIpsInReceivedChain: indicators.publicIps.length,
       },
       earlierStages: prior,
+      ...(preCollected.length ? { preCollected } : {}),
       instruction:
         "Investigate this stage with the available tools, record every action with record_action, then call complete_stage.",
     },
     null,
     2,
   );
+}
+
+/**
+ * Phase 6.4 brief: compact JSON, earlier stages as structured results
+ * (decision, gaps, per-action assessments, a short summary), an evidence
+ * ledger, and the results the backend pre-collected for this stage.
+ */
+export function compactStageBrief(
+  stage: PlaybookStageDefinition,
+  context: InvestigationContext,
+  indicators: Indicators,
+  tools: string[],
+  preCollected: PreCollected[],
+  options: { evidenceLedger: boolean },
+) {
+  // When the stage pre-collected get_investigation_findings, that result
+  // already lists every earlier action, evidence item, and gap: earlier
+  // stages are then given only as their status, decision, and verdict.
+  const brief = !options.evidenceLedger;
+  const earlierStages = context.priorStages.map((item) => {
+    const output = (item.output ?? {}) as {
+      decision?: string;
+      stageSummary?: string | null;
+      actionAssessments?: Record<string, { assessment: string }>;
+      classification?: string;
+      confidence?: string;
+    };
+    const summary = output.stageSummary ?? "";
+    const head = {
+      id: item.stageId,
+      status: item.status,
+      ...(output.decision && output.decision !== "NOT_APPLICABLE"
+        ? { decision: output.decision }
+        : {}),
+      ...(output.classification
+        ? { verdict: output.classification, confidence: output.confidence }
+        : {}),
+    };
+    if (brief) return head;
+    return {
+      ...head,
+      actions: (item.actions ?? []).map((action) => ({
+        id: action.actionId,
+        outcome: action.outcome,
+        ...(action.reason ? { reason: action.reason } : {}),
+        ...(output.actionAssessments?.[action.actionId]
+          ? { assessment: output.actionAssessments[action.actionId].assessment }
+          : {}),
+      })),
+      ...(item.gaps.some((gap) => gap.mandatory)
+        ? {
+            mandatoryGaps: item.gaps
+              .filter((gap) => gap.mandatory)
+              .map((gap) => `${gap.actionId}:${gap.reason}`),
+          }
+        : {}),
+      ...(summary
+        ? {
+            summary:
+              summary.length > 240 ? `${summary.slice(0, 240)}…` : summary,
+          }
+        : {}),
+    };
+  });
+  const ledger = new Map<
+    string,
+    { k: string; o: string; s: string; v: string }
+  >();
+  if (options.evidenceLedger)
+    for (const prior of context.priorStages)
+      for (const item of prior.evidence)
+        ledger.set(item.dedupKey, {
+          k: item.dedupKey,
+          o: item.observation,
+          s: `${item.source ?? "unknown"}${item.simulated ? " (simulated)" : ""}`,
+          v:
+            item.value.length > 120
+              ? `${item.value.slice(0, 120)}…`
+              : item.value,
+        });
+  return JSON.stringify({
+    stage: {
+      ordinal: stage.ordinal,
+      id: stage.id,
+      name: stage.name,
+      objective: stage.objective,
+      actions: stage.requiredActions.map((action) => ({
+        id: action.id,
+        description: action.description,
+        mandatory: action.mandatory,
+        ...(action.notApplicableWhen
+          ? { notApplicableWhen: action.notApplicableWhen }
+          : {}),
+        playbookTools: action.tools,
+      })),
+      completionConditions: stage.completionConditions,
+      ...(stage.decision ? { decisionQuestion: stage.decision.question } : {}),
+    },
+    availableTools: tools,
+    indicatorCounts: {
+      urls: indicators.urls.length,
+      attachments: indicators.attachments.length,
+      publicIpsInReceivedChain: indicators.publicIps.length,
+    },
+    earlierStages,
+    ...(ledger.size ? { evidenceLedger: [...ledger.values()] } : {}),
+    ...(preCollected.length ? { preCollected } : {}),
+    instruction:
+      "Use preCollected results, make any further tool calls this stage needs in one turn, then record every action and call complete_stage as soon as the results allow.",
+  });
 }

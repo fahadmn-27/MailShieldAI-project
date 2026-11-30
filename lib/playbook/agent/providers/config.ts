@@ -73,6 +73,8 @@ export function createAgentProvider(
     {
       input: inputRate ?? rate(env.DEEPSEEK_INPUT_USD_PER_MILLION, 0.3),
       output: outputRate ?? rate(env.DEEPSEEK_OUTPUT_USD_PER_MILLION, 1.2),
+      // Unset by default: cache hits are then priced as ordinary input.
+      cachedInput: rate(env.DEEPSEEK_CACHED_INPUT_USD_PER_MILLION),
     },
     env.DEEPSEEK_BASE_URL?.trim() || "https://api.deepseek.com",
   );

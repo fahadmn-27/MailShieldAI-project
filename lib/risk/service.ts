@@ -106,9 +106,18 @@ export async function loadRiskInput(
     where: {
       storedEmailId,
       userId,
-      status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] },
+      // A finished run, or one whose validated verdict is already published
+      // (Phase 6.4: every evidence and verdict stage is complete; only the
+      // documentation stage may still be running).
+      OR: [
+        { status: { in: ["COMPLETED", "COMPLETED_WITH_GAPS"] } },
+        { verdictAt: { not: null } },
+      ],
     },
-    orderBy: { completedAt: "desc" },
+    orderBy: [
+      { verdictAt: { sort: "desc", nulls: "last" } },
+      { createdAt: "desc" },
+    ],
     include: {
       evidence: {
         select: {
@@ -146,6 +155,7 @@ export async function loadRiskInput(
     playbook = {
       runId: run.id,
       status: run.status,
+      verdictPublished: run.verdictAt !== null,
       verdict: run.verdict,
       confidence: ((verdictStage?.output as { confidence?: string } | null)
         ?.confidence ?? null) as string | null,

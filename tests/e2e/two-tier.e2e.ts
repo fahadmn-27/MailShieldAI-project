@@ -309,6 +309,43 @@ async function main() {
       .locator('[aria-labelledby="playbook-title"]')
       .screenshot({ path: `${OUT}/06-deep-check-investigation.png` });
 
+    // Phase 6.4: the verdict is shown while the documentation stage is still
+    // running (state simulated on the finished run, then restored).
+    const deepRun = await prisma.playbookRun.findFirst({
+      where: { storedEmailId: byMessage("msg-deep").id },
+      orderBy: { createdAt: "desc" },
+    });
+    assert(deepRun.verdictAt, "verdict published when the verdict stage ended");
+    await prisma.playbookRun.update({
+      where: { id: deepRun.id },
+      data: {
+        status: "RUNNING",
+        activeKey: deepRun.storedEmailId,
+        completedAt: null,
+      },
+    });
+    await page.goto(`${ORIGIN}/emails/${byMessage("msg-deep").id}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page
+      .locator(".tier-badges .badge", {
+        hasText: "Verdict ready · report in progress",
+      })
+      .waitFor();
+    assert(await page.getByText("Verdict ready.").isVisible());
+    mkdirSync("docs/screenshots/phase6.4", { recursive: true });
+    await page.screenshot({
+      path: "docs/screenshots/phase6.4/01-verdict-ready-report-pending.png",
+    });
+    await prisma.playbookRun.update({
+      where: { id: deepRun.id },
+      data: {
+        status: deepRun.status,
+        activeKey: null,
+        completedAt: deepRun.completedAt,
+      },
+    });
+
     const gmailCallsDuringBrowsing =
       fake.seen.length - gmailCallsBeforeBrowsing;
 
