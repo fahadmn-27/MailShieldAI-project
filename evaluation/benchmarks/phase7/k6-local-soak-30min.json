@@ -1,0 +1,273 @@
+{
+  "tier": "SIMULATED (local production build and database, one seeded user; no Gmail, model, or network latency)",
+  "tool": "k6 v1.0.0",
+  "profile": "soak: 10 constant virtual users for 30 minutes; 3 read-only requests per iteration",
+  "requests": 45741,
+  "failedRate": 0,
+  "checksPassedRate": 1,
+  "thresholdsPassed": true,
+  "list": {
+    "p50Ms": 61,
+    "p95Ms": 93,
+    "maxMs": 471
+  },
+  "email": {
+    "p50Ms": 103,
+    "p95Ms": 150,
+    "maxMs": 770
+  },
+  "risk": {
+    "p50Ms": 29,
+    "p95Ms": 50,
+    "maxMs": 576
+  },
+  "serverMemory": {
+    "samples": [
+      {
+        "atSeconds": 0,
+        "rssMb": 268
+      },
+      {
+        "atSeconds": 30,
+        "rssMb": 594
+      },
+      {
+        "atSeconds": 60,
+        "rssMb": 595
+      },
+      {
+        "atSeconds": 90,
+        "rssMb": 599
+      },
+      {
+        "atSeconds": 120,
+        "rssMb": 598
+      },
+      {
+        "atSeconds": 150,
+        "rssMb": 598
+      },
+      {
+        "atSeconds": 180,
+        "rssMb": 658
+      },
+      {
+        "atSeconds": 210,
+        "rssMb": 660
+      },
+      {
+        "atSeconds": 240,
+        "rssMb": 754
+      },
+      {
+        "atSeconds": 270,
+        "rssMb": 868
+      },
+      {
+        "atSeconds": 300,
+        "rssMb": 868
+      },
+      {
+        "atSeconds": 330,
+        "rssMb": 869
+      },
+      {
+        "atSeconds": 360,
+        "rssMb": 869
+      },
+      {
+        "atSeconds": 390,
+        "rssMb": 870
+      },
+      {
+        "atSeconds": 420,
+        "rssMb": 870
+      },
+      {
+        "atSeconds": 450,
+        "rssMb": 870
+      },
+      {
+        "atSeconds": 480,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 510,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 540,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 570,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 600,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 630,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 661,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 691,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 721,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 751,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 781,
+        "rssMb": 871
+      },
+      {
+        "atSeconds": 811,
+        "rssMb": 877
+      },
+      {
+        "atSeconds": 841,
+        "rssMb": 886
+      },
+      {
+        "atSeconds": 871,
+        "rssMb": 886
+      },
+      {
+        "atSeconds": 901,
+        "rssMb": 886
+      },
+      {
+        "atSeconds": 931,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 961,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 991,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1021,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1051,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1081,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1111,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1141,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1171,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1201,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1231,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1261,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1291,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1321,
+        "rssMb": 887
+      },
+      {
+        "atSeconds": 1351,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1381,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1411,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1441,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1471,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1501,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1531,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1561,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1591,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1621,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1651,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1681,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1711,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1741,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1771,
+        "rssMb": 888
+      },
+      {
+        "atSeconds": 1801,
+        "rssMb": 888
+      }
+    ],
+    "growthPercentAfterWarmup": 35
+  }
+}
