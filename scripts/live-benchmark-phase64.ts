@@ -141,6 +141,7 @@ console.log(JSON.stringify({ step: "balance-before", balanceBefore }));
 
 const stageMs: Record<string, number> = {};
 const stageCalls: Record<string, number> = {};
+const stageLog: Record<string, unknown>[] = [];
 let verdictAtMs: number | null = null;
 const started = performance.now();
 const executors = createAgentExecutors(
@@ -155,14 +156,67 @@ const timed: Record<string, StageExecutor> = Object.fromEntries(
     id,
     async (ctx) => {
       const callsBefore = model.calls;
+      const usageBefore = {
+        inputTokens: model.inputTokens,
+        outputTokens: model.outputTokens,
+        cachedInputTokens: model.cachedInputTokens,
+      };
       const start = performance.now();
+      const record = (status: string, extra: Record<string, unknown>) =>
+        stageLog.push({
+          stageId: id,
+          status,
+          durationMs: Math.round(performance.now() - start),
+          modelCalls: model.calls - callsBefore,
+          inputTokens: model.inputTokens - usageBefore.inputTokens,
+          outputTokens: model.outputTokens - usageBefore.outputTokens,
+          cachedInputTokens:
+            model.cachedInputTokens - usageBefore.cachedInputTokens,
+          ...extra,
+        });
       try {
-        return await executor(ctx);
+        const result = await executor(ctx);
+        // Recorded as each stage finishes, so a run that stops part-way
+        // still reports every completed stage.
+        const output = result.output as {
+          toolCalls?: {
+            by?: string;
+            tool: string;
+            status: string;
+            note?: string;
+          }[];
+          endReason?: string;
+          decision?: string;
+          classification?: string;
+        };
+        record("COMPLETED", {
+          endReason: output.endReason ?? null,
+          decision: output.decision ?? null,
+          classification: output.classification ?? null,
+          actionsRecorded: result.actions.length,
+          evidence: result.evidence.length,
+          rejected: (output.toolCalls ?? []).filter(
+            (call) => call.status === "REJECTED",
+          ).length,
+          agentTools: (output.toolCalls ?? [])
+            .filter(
+              (call) =>
+                !call.by &&
+                !["record_action", "complete_stage"].includes(call.tool),
+            )
+            .map((call) => `${call.tool} -> ${call.status}`),
+        });
+        if (id === "verdict")
+          verdictAtMs = Math.round(performance.now() - started);
+        return result;
+      } catch (error) {
+        record("FAILED", {
+          error: error instanceof Error ? error.message : "FAILED",
+        });
+        throw error;
       } finally {
         stageMs[id] = Math.round(performance.now() - start);
         stageCalls[id] = model.calls - callsBefore;
-        if (id === "verdict")
-          verdictAtMs = Math.round(performance.now() - started);
       }
     },
   ]),
@@ -340,6 +394,7 @@ const summary = {
   actionsRecorded: stages.reduce((t, s) => t + s.actions.length, 0),
   rejectedCalls: stages.reduce((t, s) => t + s.rejected.length, 0),
   behavioral,
+  stageLog,
   balanceBefore,
   balanceAfter,
   stages,

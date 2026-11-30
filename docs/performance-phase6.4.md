@@ -138,3 +138,40 @@ One optimized live investigation of the same synthetic email as the recorded run
 - (c) Skip the live run.
 
 Nothing will run without your approval.
+
+## 7. Live benchmark (recorded 2026-11-30; approved cap $0.04)
+
+**Outcome: the run did not complete.** The budget guard refused a model call inside the verdict stage, after 14 model calls and 76.3 s. As instructed, nothing was retried. Raw output: [`evaluation/results/2026-11-30-live-agent-deepseek-optimized`](../evaluation/results/2026-11-30-live-agent-deepseek-optimized/summary.json).
+
+Conditions:
+
+- **Same as the recorded baseline:** identical synthetic email, live DeepSeek `deepseek-flash` agent, live VirusTotal, urlscan.io (private), AbuseIPDB, IPinfo Lite and DNS over HTTPS, a fresh (cold) lookup cache, file upload off, ANY.RUN inactive.
+- **Optimized code:** prompt `playbook-agent-1.1.0`, tuning optimized.
+- **Before any paid call:** the account balance ($2.03) was verified, and a cap check refused the first call (0 calls, 0 tokens, $0, no external requests).
+
+| Metric                                             |                          Recorded baseline (full run) |                                                            Live optimized (stopped inside stage 6) |
+| -------------------------------------------------- | ----------------------------------------------------: | -------------------------------------------------------------------------------------------------: |
+| Duration                                           |                                               116.5 s |                                                                           76.3 s until the refusal |
+| Time to validated verdict                          |                                         116.5 s (end) |                                                                                    **not reached** |
+| Model calls                                        |                                                    40 |                                                                                                 14 |
+| Input tokens                                       |                                               195,921 |                                          61,260 (38,272 = 62% served from DeepSeek's prompt cache) |
+| Output tokens                                      |                                                16,067 |                                                                                             11,241 |
+| Total tokens                                       |                                               211,988 |                                                                                             72,501 |
+| Estimated cost (peak, cache hits priced as misses) |                                               $0.0781 |                                                                                            $0.0319 |
+| Provider-reported cost                             |                                          not recorded | not available per call; balance $2.03 → $2.03 (2-decimal display, so under ~$0.01 actually billed) |
+| External requests                                  | DNS 3, AbuseIPDB 1, IPinfo 1, VirusTotal 2, urlscan 3 |                                                                                      **identical** |
+| Lookup cache                                       |                                          cold (fresh) |                                                                             cold: 5 misses, 0 hits |
+| Final verdict                                      |                                    MALICIOUS_PHISHING |                                         none (no verdict published; nothing shown as Deep Checked) |
+| Behavioral AI                                      |                                               not run |                               not measured: its worst case ($0.0162) did not fit the remaining cap |
+
+**Like-for-like comparison.** The baseline's first five stages alone used 103,973 input and 8,651 output tokens. The optimized run covered those five stages plus part of the verdict stage with **41% fewer input tokens** (61,260), but **30% more output tokens** (11,241). Output averaged about 800 tokens per call, against 400 in the baseline. The live model wrote much more text than the short-text rules ask for. Possibly reasoning tokens were also counted as output; this was not verified. It also used more turns than the scripted policy: 14 calls by the verdict stage, against about 7 for the scripted policy.
+
+**Why the guard stopped it.** The guard assumes peak cache-miss prices, prices cache hits as misses, and keeps a worst-case reserve of about $0.0085 per call. It therefore refused the next call at an estimated $0.0319 spent. DeepSeek's actual charge was much lower: the balance stayed at $2.03.
+
+**What was lost.** The script built its per-stage report only from a finished investigation, so per-stage duration, calls, rejected actions and evidence completeness were not recorded for this stopped run. The script now records each stage as it completes; that fix was made afterwards, without another paid run. Detection quality cannot be assessed from a run without a verdict.
+
+**Safety held.** The cap was never exceeded, no verdict was invented, and in the app the same stop would leave the email at its preliminary Basic label ("Deep Check did not finish").
+
+**Spend.** Conservative upper bound $0.0319. The cumulative upper bound is $0.9739 + $0.0319 = $1.0058, within the approved $1.0139. The exact amount billed is on the DeepSeek usage page.
+
+**Revised live estimate.** Completing stages 6–7 would likely need 2–4 more calls, for roughly 16–18 calls, about 85–95 s, and $0.038–0.045 at peak cache-miss pricing (lower when cache hits are billed at DeepSeek's cache rate). Against the original baseline that is still a clear reduction in calls, tokens and cost. It is **above** the bottom-up estimate in section 4: the live model's verbosity and extra turns were underestimated, and the 20–35 s and $0.01–0.02 targets are not met live.

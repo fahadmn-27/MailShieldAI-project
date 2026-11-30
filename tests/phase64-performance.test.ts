@@ -494,3 +494,28 @@ test("worst-case budget reserve: the cap holds even if every call uses its full 
   );
   assert.equal(tiny.calls, 0);
 });
+
+test("a spending-cap refusal is reported as BUDGET_EXCEEDED, not as a provider error", async () => {
+  const { BudgetedProvider } = await import("../lib/playbook/agent/budget");
+  const scenario = SCENARIOS.find((item) => item.id === "phishing")!;
+  const capped = new BudgetedProvider(
+    {
+      provider: "x",
+      model: "x",
+      rates: { input: 0.3, output: 1.2 },
+      startSession: () => new Replay([]).startSession(),
+    },
+    1,
+    { maxOutputTokens: 4000, charsPerToken: 2 },
+  );
+  await assert.rejects(
+    () =>
+      createAgentStageExecutor(
+        stageByOrdinal(PHISHING_PLAYBOOK, 1),
+        capped,
+        scenarioBackend(scenario),
+      )({ ...scenarioContext(scenario), priorStages: [] }),
+    /^Error: BUDGET_EXCEEDED$/,
+  );
+  assert.equal(capped.calls, 0);
+});

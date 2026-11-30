@@ -806,6 +806,9 @@ export function createAgentStageExecutor(
         step = await session.next(pending);
       } catch (error) {
         // Provider failures retry the stage later; they never produce a result.
+        // A refusal by a spending cap is reported as such, not as a provider error.
+        if (error instanceof Error && error.message === "BUDGET_EXCEEDED")
+          throw new Error("BUDGET_EXCEEDED");
         const status = (error as { status?: number }).status;
         throw new Error(
           status === 429
