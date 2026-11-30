@@ -6,6 +6,7 @@ import { createAgentExecutors } from "../../lib/playbook/agent/executor";
 import { ScriptedAnalystProvider } from "../../lib/playbook/agent/providers/scripted";
 import { mockBackend } from "../../lib/playbook/tools/external";
 import type { AgentModelProvider } from "../../lib/playbook/agent/model";
+import { presentRun } from "../../lib/investigation/view";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let cached: any = null;
@@ -362,5 +363,112 @@ test(
         secondDone.detail.unknownSecurityEvidence.includes("iprep:9.9.9.9"),
       );
     }, true);
+  },
+);
+
+test(
+  "the browser view hides model text and records action approvals without executing anything",
+  { skip: skipReason },
+  async () => {
+    await withUser(async (userId, m) => {
+      const email = await m.storeEmlUpload(userId, phishingEml());
+      const { run } = await m.orchestrator.startPlaybookRun(
+        userId,
+        email.id,
+        "USER",
+        AI_MOCK,
+      );
+      const executors = createAgentExecutors(
+        PHISHING_PLAYBOOK.stages,
+        new ScriptedAnalystProvider(),
+        mockBackend(),
+      );
+      await m.orchestrator.drivePlaybookRun(run.id, Date.now() + 600_000, {
+        executors,
+      });
+      const raw = await m.orchestrator.getPlaybookRunForUser(userId, run.id);
+      const latest = await m.orchestrator.latestPlaybookRunForEmail(
+        userId,
+        email.id,
+      );
+      assert.equal(latest.id, run.id);
+      const view = presentRun(raw);
+      const json = JSON.stringify(view);
+      assert(!json.includes('"trace"'), "agent turn text is not sent");
+      assert(!json.includes('"args"'), "tool arguments are not sent");
+      assert.equal(view.simulated, true);
+      assert(
+        view.stages
+          .flatMap((stage) => stage.evidence)
+          .filter((item) => item.source.startsWith("mock."))
+          .every((item) => item.provenance === "SIMULATED"),
+      );
+      assert(view.recommendedActions.length > 0);
+      assert(
+        view.recommendedActions.every(
+          (item) => item.status === "PENDING_APPROVAL",
+        ),
+      );
+
+      const before = await m.prisma.storedEmail.findUnique({
+        where: { id: email.id },
+      });
+      const first = view.recommendedActions[0];
+      const result = await m.orchestrator.decidePlaybookAction(
+        userId,
+        run.id,
+        first.id,
+        "APPROVED",
+      );
+      assert.equal(result.executed, false);
+      await assert.rejects(
+        () =>
+          m.orchestrator.decidePlaybookAction(
+            userId,
+            run.id,
+            first.id,
+            "DECLINED",
+          ),
+        /ACTION_ALREADY_DECIDED/,
+      );
+      await assert.rejects(
+        () =>
+          m.orchestrator.decidePlaybookAction(
+            userId,
+            run.id,
+            "a999",
+            "APPROVED",
+          ),
+        /ACTION_NOT_FOUND/,
+      );
+      await assert.rejects(
+        () =>
+          m.orchestrator.decidePlaybookAction(
+            `${userId}-other`,
+            run.id,
+            first.id,
+            "APPROVED",
+          ),
+        /PLAYBOOK_RUN_NOT_FOUND/,
+      );
+      const after = presentRun(
+        await m.orchestrator.getPlaybookRunForUser(userId, run.id),
+      );
+      assert.equal(after.recommendedActions[0].status, "APPROVED");
+      const stored = await m.prisma.storedEmail.findUnique({
+        where: { id: email.id },
+      });
+      assert.deepEqual(
+        stored,
+        before,
+        "approving changed nothing on the email",
+      );
+      const events = await m.prisma.playbookEvent.findMany({
+        where: { runId: run.id, type: "USER_ACTION_APPROVED" },
+      });
+      assert.equal(events.length, 1);
+      assert.equal(events[0].actor, "USER");
+      assert.equal((events[0].detail as any).executed, false);
+    });
   },
 );

@@ -1,5 +1,18 @@
 # MailShield AI — Phase 4
 
+## Phase 6: investigation interface
+
+The email page shows one correlated investigation when the Playbook is enabled (`PLAYBOOK_ENABLED=true`). With the flag unset, as in production, the page is unchanged. A demo at `/demo/investigation` runs the same interface on recorded and mocked data only: it makes no API, model, or security-service calls. Screenshots are in [`docs/screenshots/phase6`](docs/screenshots/phase6/README.md).
+
+- **Three engine sections.** Behavioral AI, Indicator-based, and AI Playbook Agent are shown separately, each with its stance and where its data came from (live, local, recorded, reconstructed, mocked, or not run).
+- **Risk assessment.** Severity score (0-100, labelled as severity, not a probability), level, verdict, confidence (heuristic, capped at 0.95), and completeness as separate metrics, with supporting evidence, engine disagreements and how each was resolved, and missing or UNKNOWN checks.
+- **Playbook view.** All seven stages with progress and the current stage; for each stage the tools used and their outcome, verified evidence with its provenance, the short decision summary, and checks not performed with the reason. It also shows rejected agent requests, the agent's submitted verdict explanation, and the final report.
+- **No raw model reasoning.** `GET /api/playbook/runs/{id}` now returns a sanitized view (`lib/investigation/view.ts`): the agent's turn-by-turn model text and tool arguments are removed and free text is clipped.
+- **Consent.** Indicator lookups (saved per user), private URL scanning, and attachment upload (per run) are separate controls. Upload stays unavailable while no sandbox is active (ANY.RUN is optional and inactive). The run's consent snapshot is shown and cannot be changed by the agent.
+- **Approval-gated actions.** Recommended actions start as "awaiting your approval". Approving needs a confirmation step and only records the decision as a `USER_ACTION_APPROVED` audit event (`POST /api/playbook/runs/{id}/actions/{actionId}`); MailShield never deletes, blocks, or changes anything automatically.
+- **Run states.** Starting, in progress, paused for retry, no progress (timeout, with keep waiting or cancel), network or request errors, cancel with confirmation, resume of a failed run from the failed stage, and resuming an active run when the page is reopened (`GET /api/playbook/runs?emailId=`).
+- **Attribution.** VirusTotal (public API, non-commercial), urlscan.io, AbuseIPDB, IPinfo Lite, and DNS verification are credited wherever their real data is shown. Simulated results are never attributed to a provider.
+
 ## Phase 5: Risk Engine
 
 The Risk Engine (`lib/risk`, version `risk-1.1.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).

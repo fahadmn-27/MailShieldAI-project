@@ -1,8 +1,10 @@
 import { after } from "next/server";
 import {
   drivePlaybookRun,
+  latestPlaybookRunForEmail,
   startPlaybookRun,
 } from "@/lib/playbook/orchestrator";
+import { presentRun } from "@/lib/investigation/view";
 import { playbookError, playbookUser } from "@/lib/playbook/http";
 
 export const runtime = "nodejs";
@@ -41,6 +43,22 @@ export async function POST(request: Request) {
     return Response.json(
       { runId: run.id, created },
       { status: created ? 201 : 200 },
+    );
+  } catch (error) {
+    return playbookError(error);
+  }
+}
+
+/** The newest investigation of one of the user's emails, so a page can resume it. */
+export async function GET(request: Request) {
+  try {
+    const userId = await playbookUser(request, false);
+    const emailId = new URL(request.url).searchParams.get("emailId") ?? "";
+    if (!/^[a-z0-9]{10,40}$/i.test(emailId)) throw new Error("INVALID_REQUEST");
+    const run = await latestPlaybookRunForEmail(userId, emailId);
+    return Response.json(
+      { run: run ? presentRun(run) : null },
+      { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
     return playbookError(error);

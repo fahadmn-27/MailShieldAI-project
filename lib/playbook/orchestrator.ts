@@ -1087,6 +1087,71 @@ function executorsFor(run: {
   }
 }
 
+const RUN_VIEW_SELECT = {
+  id: true,
+  storedEmailId: true,
+  playbookId: true,
+  playbookVersion: true,
+  status: true,
+  verdict: true,
+  currentOrdinal: true,
+  mandatoryGapCount: true,
+  optionalGapCount: true,
+  errorCode: true,
+  trigger: true,
+  engine: true,
+  agentProvider: true,
+  agentModel: true,
+  toolMode: true,
+  allowThreatIntelLookups: true,
+  allowUrlSubmission: true,
+  allowFileUpload: true,
+  simulated: true,
+  inputTokens: true,
+  outputTokens: true,
+  estimatedCostMicros: true,
+  createdAt: true,
+  startedAt: true,
+  completedAt: true,
+  stages: {
+    orderBy: { ordinal: "asc" },
+    select: {
+      stageId: true,
+      ordinal: true,
+      status: true,
+      attempts: true,
+      maxAttempts: true,
+      startedAt: true,
+      completedAt: true,
+      nextAttemptAt: true,
+      actions: true,
+      gaps: true,
+      output: true,
+      errorCode: true,
+      evidence: {
+        select: {
+          actionId: true,
+          kind: true,
+          dedupKey: true,
+          value: true,
+          observation: true,
+          source: true,
+        },
+      },
+    },
+  },
+  events: {
+    orderBy: { sequence: "asc" },
+    select: {
+      sequence: true,
+      type: true,
+      actor: true,
+      detail: true,
+      createdAt: true,
+    },
+  },
+} satisfies Prisma.PlaybookRunSelect;
+
 export async function getPlaybookRunForUser(userId: string, runId: string) {
   return prisma.playbookRun.findFirst({
     where: {
@@ -1094,69 +1159,54 @@ export async function getPlaybookRunForUser(userId: string, runId: string) {
       userId,
       storedEmail: { expiresAt: { gt: new Date() } },
     },
-    select: {
-      id: true,
-      storedEmailId: true,
-      playbookId: true,
-      playbookVersion: true,
-      status: true,
-      verdict: true,
-      currentOrdinal: true,
-      mandatoryGapCount: true,
-      optionalGapCount: true,
-      errorCode: true,
-      trigger: true,
-      engine: true,
-      agentProvider: true,
-      agentModel: true,
-      toolMode: true,
-      allowThreatIntelLookups: true,
-      allowUrlSubmission: true,
-      allowFileUpload: true,
-      simulated: true,
-      inputTokens: true,
-      outputTokens: true,
-      estimatedCostMicros: true,
-      createdAt: true,
-      startedAt: true,
-      completedAt: true,
-      stages: {
-        orderBy: { ordinal: "asc" },
-        select: {
-          stageId: true,
-          ordinal: true,
-          status: true,
-          attempts: true,
-          maxAttempts: true,
-          startedAt: true,
-          completedAt: true,
-          nextAttemptAt: true,
-          actions: true,
-          gaps: true,
-          output: true,
-          errorCode: true,
-          evidence: {
-            select: {
-              actionId: true,
-              kind: true,
-              dedupKey: true,
-              value: true,
-              observation: true,
-              source: true,
-            },
-          },
-        },
-      },
-      events: {
-        orderBy: { sequence: "asc" },
-        select: {
-          sequence: true,
-          type: true,
-          actor: true,
-          detail: true,
-          createdAt: true,
-        },
-      },
-    },
+    select: RUN_VIEW_SELECT,
   });
+}
+
+/** The newest Playbook run for one of the user's emails, or null. */
+export async function latestPlaybookRunForEmail(
+  userId: string,
+  emailId: string,
+) {
+  return prisma.playbookRun.findFirst({
+    where: {
+      storedEmailId: emailId,
+      userId,
+      storedEmail: { expiresAt: { gt: new Date() } },
+    },
+    orderBy: { createdAt: "desc" },
+    select: RUN_VIEW_SELECT,
+  });
+}
+
+/**
+ * Records the user's decision on a recommended action. This only writes an
+ * audit event: MailShield never executes a response action itself, and no
+ * action runs because of an approval recorded here.
+ */
+export async function decidePlaybookAction(
+  userId: string,
+  runId: string,
+  actionId: string,
+  decision: "APPROVED" | "DECLINED",
+) {
+  const run = await getPlaybookRunForUser(userId, runId);
+  if (!run) throw new Error("PLAYBOOK_RUN_NOT_FOUND");
+  const { presentRun } = await import("../investigation/view");
+  const action = presentRun(run).recommendedActions.find(
+    (item) => item.id === actionId,
+  );
+  if (!action) throw new Error("ACTION_NOT_FOUND");
+  if (action.status !== "PENDING_APPROVAL")
+    throw new Error("ACTION_ALREADY_DECIDED");
+  await prisma.$transaction((tx) =>
+    event(
+      tx,
+      run.id,
+      decision === "APPROVED" ? "USER_ACTION_APPROVED" : "USER_ACTION_DECLINED",
+      "USER",
+      { actionId, type: action.type, target: action.target, executed: false },
+    ),
+  );
+  return { actionId, decision, executed: false };
 }
