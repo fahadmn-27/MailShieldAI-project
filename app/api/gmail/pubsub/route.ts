@@ -1,11 +1,27 @@
 import { NextResponse } from "next/server";
-import { monitoringConfig, processNotification } from "@/lib/gmail/monitor";
-import { decodePush } from "@/lib/gmail/monitor-core";
+import {
+  monitoringConfig,
+  processNotification,
+  safeCode,
+} from "@/lib/gmail/monitor";
+import { PUSH_BODY_LIMIT, decodePush } from "@/lib/gmail/monitor-core";
 import { verifyPushAuth } from "@/lib/gmail/push-auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
+/*
+ * Gmail push endpoint (Pub/Sub push subscription).
+ * - Rejects oversized bodies before reading them (413).
+ * - Accepts only a Google-signed OIDC token for this endpoint and the
+ *   configured service account (401), from the configured subscription (400).
+ * - Acknowledges (2xx) every outcome that a retry would not change, including
+ *   unknown or disconnected mailboxes, duplicates, and deferred pushes, so
+ *   Pub/Sub does not redeliver them. Only transient failures return 503,
+ *   which makes Pub/Sub retry with its backoff.
+ * The handler is metadata-only: it can never read email content or start a
+ * Deep Check.
+ */
 export async function POST(request: Request) {
   const config = monitoringConfig();
   if (!config.configured) return new NextResponse(null, { status: 503 });
@@ -14,6 +30,9 @@ export async function POST(request: Request) {
     new URL(request.url).protocol !== "https:"
   )
     return new NextResponse(null, { status: 403 });
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > PUSH_BODY_LIMIT)
+    return new NextResponse(null, { status: 413 });
   try {
     await verifyPushAuth(
       request.headers.get("authorization"),
@@ -25,8 +44,12 @@ export async function POST(request: Request) {
   }
   let notification;
   try {
-    const body = await request.json();
-    notification = decodePush(body, config.subscription);
+    if (!request.headers.get("content-type")?.includes("application/json"))
+      throw new Error("INVALID_PUSH");
+    const text = await request.text();
+    if (text.length > PUSH_BODY_LIMIT)
+      return new NextResponse(null, { status: 413 });
+    notification = decodePush(JSON.parse(text), config.subscription);
   } catch {
     return new NextResponse(null, { status: 400 });
   }
@@ -35,11 +58,12 @@ export async function POST(request: Request) {
       notification.pubsubId,
       notification.mailbox,
       notification.historyId,
+      notification.publishTime,
     );
-    if (status === "UNKNOWN_MAILBOX")
-      return new NextResponse(null, { status: 404 });
     return NextResponse.json({ status });
-  } catch {
+  } catch (error) {
+    // Log the code only; never request data.
+    console.error("Gmail push processing failed", { code: safeCode(error) });
     return new NextResponse(null, { status: 503 });
   }
 }

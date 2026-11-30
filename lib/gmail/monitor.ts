@@ -1,24 +1,61 @@
 import "server-only";
 import { prisma } from "../db";
-import { runBasicBatch } from "../basic/service";
+import { basicBacklog, runBasicBatch } from "../basic/service";
 import { runBasic } from "../tier-context";
 import { metadataGmailFor } from "./metadata-client";
-import { hasModifyScope, notificationDisposition } from "./monitor-core";
+import {
+  classifyGmailError,
+  hasModifyScope,
+  monitoringHealth,
+  notificationDisposition,
+  pushTooOld,
+  retryDelayMs,
+} from "./monitor-core";
 import { syncNewMail } from "./sync";
 import { syncPendingLabels } from "./labels";
 import { GMAIL_SCOPE, GMAIL_MODIFY_SCOPE } from "./oauth";
 
-function safeCode(error: unknown) {
-  const value = error as { code?: number; response?: { status?: number } };
-  const status = value.code || value.response?.status;
-  if (status === 401) return "GMAIL_AUTH";
-  if (status === 403) return "GMAIL_PERMISSION";
-  if (status === 429) return "GMAIL_RATE_LIMIT";
-  if (typeof status === "number" && status >= 500) return "GMAIL_UNAVAILABLE";
+/** A safe error code: never the error's text, which could echo request data. */
+export function safeCode(error: unknown) {
+  const classified = classifyGmailError(error).code;
+  if (classified && classified !== "GMAIL_NOT_FOUND") return classified;
   const message = error instanceof Error ? error.message : "";
   return /^[A-Z_]{3,60}$/.test(message)
     ? message
     : "MONITORING_OPERATION_FAILED";
+}
+
+/**
+ * Records a monitoring failure with backoff. An expired or revoked token
+ * turns monitoring off and asks the user to reconnect; nothing retries it.
+ */
+async function recordMonitoringFailure(
+  connection: { id: string; retryCount: number },
+  error: unknown,
+) {
+  const code = safeCode(error);
+  const { retryAfterMs } = classifyGmailError(error);
+  const auth = code === "GMAIL_AUTH";
+  await prisma.gmailConnection.update({
+    where: { id: connection.id },
+    data: {
+      monitoringError: code,
+      ...(auth
+        ? {
+            status: "RECONNECT_REQUIRED" as const,
+            monitoringEnabled: false,
+            watchExpiresAt: null,
+            retryAfter: null,
+          }
+        : {
+            retryCount: { increment: 1 },
+            retryAfter: new Date(
+              Date.now() + retryDelayMs(connection.retryCount, retryAfterMs),
+            ),
+          }),
+    },
+  });
+  return code;
 }
 
 export function monitoringConfig() {
@@ -43,7 +80,11 @@ export function monitoringConfig() {
   };
 }
 
-export async function renewWatch(userId: string, enable = false) {
+export function renewWatch(userId: string, enable = false) {
+  return runBasic(() => renewWatchBasic(userId, enable));
+}
+
+async function renewWatchBasic(userId: string, enable: boolean) {
   const connection = await prisma.gmailConnection.findUnique({
     where: { userId },
   });
@@ -86,18 +127,7 @@ export async function renewWatch(userId: string, enable = false) {
       },
     });
   } catch (error) {
-    const code = safeCode(error);
-    await prisma.gmailConnection.update({
-      where: { id: connection.id },
-      data: {
-        monitoringError: code,
-        status: code === "GMAIL_AUTH" ? "RECONNECT_REQUIRED" : undefined,
-        monitoringEnabled: code === "GMAIL_AUTH" ? false : undefined,
-        watchExpiresAt: code === "GMAIL_AUTH" ? null : undefined,
-        retryCount: { increment: 1 },
-        retryAfter: new Date(Date.now() + 15 * 60_000),
-      },
-    });
+    await recordMonitoringFailure(connection, error);
     throw error;
   } finally {
     await prisma.gmailConnection.update({
@@ -198,25 +228,33 @@ async function processMailboxBasic(
       },
     });
     if (code !== "SYNC_ALREADY_RUNNING")
-      await prisma.gmailConnection.update({
-        where: { id: connection.id },
-        data: {
-          monitoringError: code,
-          retryCount: { increment: 1 },
-          retryAfter: new Date(
-            Date.now() +
-              Math.min(60, 2 ** Math.min(connection.retryCount, 5)) * 60_000,
-          ),
-        },
-      });
+      await recordMonitoringFailure(connection, error);
     throw error;
   }
 }
 
-export async function processNotification(
+/**
+ * Handles one verified Pub/Sub push. Every outcome except a transient
+ * failure is acknowledged: the saved history checkpoint, not the push, is
+ * what guarantees no message is missed, so a deferred or dropped push is
+ * caught up by the next sync or recovery run.
+ */
+export function processNotification(
   pubsubId: string,
   mailbox: string,
   historyId: string,
+  publishTime?: string,
+) {
+  return runBasic(() =>
+    processNotificationBasic(pubsubId, mailbox, historyId, publishTime),
+  );
+}
+
+async function processNotificationBasic(
+  pubsubId: string,
+  mailbox: string,
+  historyId: string,
+  publishTime?: string,
 ) {
   const connection = await prisma.gmailConnection.findFirst({
     where: {
@@ -245,6 +283,24 @@ export async function processNotification(
         connection.pendingMessageIds.length > 0),
   );
   if (disposition === "DUPLICATE") return "DUPLICATE";
+  // A replayed or very old push is acknowledged; recovery covers its period.
+  if (pushTooOld(publishTime)) {
+    await prisma.gmailPushNotification.update({
+      where: { id: receipt.id },
+      data: { status: "STALE", processedAt: new Date() },
+    });
+    return "STALE";
+  }
+  // While backing off after a failure (for example a Gmail rate limit), the
+  // push is acknowledged without calling Gmail; the next run after the
+  // backoff reads everything from the saved checkpoint.
+  if (connection.retryAfter && connection.retryAfter > new Date()) {
+    await prisma.gmailPushNotification.update({
+      where: { id: receipt.id },
+      data: { status: "DEFERRED", lastError: "BACKING_OFF" },
+    });
+    return "DEFERRED";
+  }
   if (disposition === "RETRY_EXHAUSTED") {
     await prisma.gmailPushNotification.update({
       where: { id: receipt.id },
@@ -287,4 +343,27 @@ export async function processNotification(
     });
     throw error;
   }
+}
+
+/** Monitoring health, backlog, and recent failures for one user (owner-only callers). */
+export async function monitoringStatusFor(userId: string) {
+  const connection = await prisma.gmailConnection.findUnique({
+    where: { userId },
+  });
+  const backlog = connection ? await basicBacklog(userId) : 0;
+  const recoveryMinutes = Math.max(
+    5,
+    Math.min(1440, Number(process.env.MONITORING_RECOVERY_MINUTES || 15) || 15),
+  );
+  return {
+    health: monitoringHealth(connection, {
+      pubsubConfigured: monitoringConfig().configured,
+      recoveryMinutes,
+      backlog,
+    }),
+    backlog,
+    retryCount: connection?.retryCount ?? 0,
+    retryAfter: connection?.retryAfter?.toISOString() ?? null,
+    lastError: connection?.monitoringError ?? null,
+  };
 }

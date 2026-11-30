@@ -247,20 +247,33 @@ export async function runBasicAnalysis(
   return { id: row.id, result, created: true };
 }
 
-/** Basic Analysis for the given emails, or for this user's emails that have none yet. */
+export const BASIC_MAX_ATTEMPTS = 6;
+
+/**
+ * Basic Analysis for the given emails, or for this user's backlog: emails
+ * without an assessment whose retry time has come. Failures back off
+ * (5, 10, 20, ... minutes) and stop after BASIC_MAX_ATTEMPTS; they show up in
+ * the monitoring status as a backlog.
+ */
 export async function runBasicBatch(
   userId: string,
   emailIds?: string[],
   backend?: BasicLookupBackend,
 ) {
+  const now = new Date();
   const ids =
     emailIds ??
     (
       await prisma.storedEmail.findMany({
         where: {
           userId,
-          expiresAt: { gt: new Date() },
+          expiresAt: { gt: now },
           basicAssessments: { none: {} },
+          automaticAnalysisRetries: { lt: BASIC_MAX_ATTEMPTS },
+          OR: [
+            { automaticAnalysisNextAt: null },
+            { automaticAnalysisNextAt: { lte: now } },
+          ],
         },
         select: { id: true },
         orderBy: { importedAt: "asc" },
@@ -272,9 +285,38 @@ export async function runBasicBatch(
   for (const id of ids)
     try {
       await runBasicAnalysis(userId, id, backend);
+      await prisma.storedEmail.updateMany({
+        where: { id, userId, automaticAnalysisRetries: { gt: 0 } },
+        data: { automaticAnalysisRetries: 0, automaticAnalysisNextAt: null },
+      });
       completed++;
     } catch {
       failed++;
+      const row = await prisma.storedEmail.findFirst({
+        where: { id, userId },
+        select: { automaticAnalysisRetries: true },
+      });
+      const attempts = (row?.automaticAnalysisRetries ?? 0) + 1;
+      await prisma.storedEmail.updateMany({
+        where: { id, userId },
+        data: {
+          automaticAnalysisRetries: attempts,
+          automaticAnalysisNextAt: new Date(
+            Date.now() + Math.min(24 * 60, 5 * 2 ** (attempts - 1)) * 60_000,
+          ),
+        },
+      });
     }
   return { completed, failed };
+}
+
+/** Emails still waiting for Basic Analysis (for monitoring status). */
+export function basicBacklog(userId: string) {
+  return prisma.storedEmail.count({
+    where: {
+      userId,
+      expiresAt: { gt: new Date() },
+      basicAssessments: { none: {} },
+    },
+  });
 }

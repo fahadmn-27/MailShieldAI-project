@@ -9,7 +9,7 @@ import {
   type MetadataMessage,
 } from "./metadata-core";
 import { uniqueMessageIds } from "./sync-core";
-import { addedMessageIds } from "./monitor-core";
+import { addedMessageIds, classifyGmailError } from "./monitor-core";
 export { cursorAfterPage, uniqueMessageIds } from "./sync-core";
 
 const RETENTION_DAYS = 30;
@@ -157,23 +157,27 @@ async function locked<T>(
     });
   }
 }
-function errorStatus(error: unknown) {
-  const value = error as { code?: number; response?: { status?: number } };
-  return value.code || value.response?.status;
-}
 async function recordSyncError(id: string, error: unknown) {
-  const status = errorStatus(error);
+  const { code: gmail } = classifyGmailError(error);
   const code = error instanceof Error ? error.message : "";
-  const reconnect = status === 401;
-  const permission = status === 403;
-  const rate = status === 429;
+  const reconnect = gmail === "GMAIL_AUTH";
+  const permission = gmail === "GMAIL_PERMISSION";
+  const rate = gmail === "GMAIL_RATE_LIMIT";
   const parsing = code === "EMAIL_PARSE_FAILED";
   const database = code === "DATABASE_WRITE_FAILED";
   await prisma.gmailConnection
     .update({
       where: { id },
       data: {
-        status: reconnect ? "RECONNECT_REQUIRED" : undefined,
+        // An expired or revoked token also stops monitoring until the user
+        // reconnects; nothing keeps retrying with it.
+        ...(reconnect
+          ? {
+              status: "RECONNECT_REQUIRED" as const,
+              monitoringEnabled: false,
+              watchExpiresAt: null,
+            }
+          : {}),
         lastErrorCode: reconnect
           ? "GMAIL_AUTH"
           : permission
@@ -188,14 +192,14 @@ async function recordSyncError(id: string, error: unknown) {
         lastErrorMessage: reconnect
           ? "Gmail access expired or was revoked. Reconnect Gmail."
           : permission
-            ? "Google denied the required Gmail read permission. Reconnect Gmail and approve read-only access."
+            ? "Google denied the required Gmail permission. Reconnect Gmail and approve access."
             : rate
-              ? "Google temporarily rate-limited this mailbox. Try again later."
+              ? "Google temporarily rate-limited this mailbox. MailShield retries automatically."
               : parsing
-                ? "A Gmail message could not be parsed. No sync cursor was advanced; retry is safe."
+                ? "A Gmail message could not be read. No sync checkpoint was advanced; retry is safe."
                 : database
-                  ? "An email could not be saved to PostgreSQL. No sync cursor was advanced; check the database and retry."
-                  : "Synchronization did not finish. The saved cursor was not advanced.",
+                  ? "An email could not be saved. No sync checkpoint was advanced; retry is safe."
+                  : "Synchronization did not finish. The saved checkpoint was not advanced.",
       },
     })
     .catch(() => {});
@@ -280,7 +284,8 @@ export async function syncNewMail(userId: string): Promise<SyncResult> {
           labelId: "INBOX",
         });
       } catch (error) {
-        if (errorStatus(error) === 404) return recoverySync(userId, connection);
+        if (classifyGmailError(error).code === "GMAIL_NOT_FOUND")
+          return recoverySync(userId, connection);
         throw error;
       }
       ids = addedMessageIds(response.history || []);

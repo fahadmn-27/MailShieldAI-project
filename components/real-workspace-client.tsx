@@ -70,6 +70,8 @@ type Connection = {
   lastAnalysisAt: string | null;
   lastLabelAt: string | null;
   monitoringError: string | null;
+  health: { status: string; message: string };
+  basicBacklog: number;
 } | null;
 
 type Usage = {
@@ -700,6 +702,19 @@ function SettingsView({
                   ? "Granted (Gmail modify)"
                   : "Upgrade required; website reports still work"}
               </dd>
+              <dt>Monitoring status</dt>
+              <dd>
+                <span
+                  className={`badge ${connection?.health.status === "ACTIVE" ? "low" : ["RECONNECT_REQUIRED", "SUSPENDED"].includes(connection?.health.status ?? "") ? "high" : ["BACKING_OFF", "DEGRADED", "RENEWAL_DUE"].includes(connection?.health.status ?? "") ? "medium" : "unknown"}`}
+                >
+                  {(connection?.health.status ?? "NOT_CONNECTED")
+                    .replaceAll("_", " ")
+                    .toLowerCase()}
+                </span>{" "}
+                {connection?.health.message ?? "Gmail is not connected."}
+              </dd>
+              <dt>Waiting for Basic Analysis</dt>
+              <dd>{connection?.basicBacklog ?? 0}</dd>
               <dt>Near-real-time monitoring</dt>
               <dd>{connection?.monitoringEnabled ? "Enabled" : "Disabled"}</dd>
               <dt>Watch</dt>

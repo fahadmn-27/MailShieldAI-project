@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { monitoringStatusFor } from "@/lib/gmail/monitor";
 
 export async function GET() {
   const session = await auth();
@@ -8,7 +9,9 @@ export async function GET() {
     where: { userId: session.user.id },
     select: { id: true },
   });
-  if (!connection) return Response.json({ runs: [], notifications: [] });
+  const status = await monitoringStatusFor(session.user.id);
+  if (!connection)
+    return Response.json({ status, runs: [], notifications: [] });
   const [runs, notifications] = await Promise.all([
     prisma.gmailSyncRun.findMany({
       where: { connectionId: connection.id },
@@ -39,5 +42,8 @@ export async function GET() {
       },
     }),
   ]);
-  return Response.json({ runs, notifications });
+  return Response.json(
+    { status, runs, notifications },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }
