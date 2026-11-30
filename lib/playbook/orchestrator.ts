@@ -5,6 +5,7 @@ import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { loadRawMessage } from "../raw-message";
 import { storableOutput } from "./storable";
+import { markLabelPending, syncEmailLabel } from "../gmail/labels";
 import { readEmailContentForDeepCheck, hostHashesFor } from "../email-content";
 import {
   SCOPE_ALLOWS,
@@ -954,9 +955,28 @@ async function finishRun(
       where: { id: runId },
       select: { userId: true, storedEmailId: true },
     });
-    if (owner) await computeRiskAssessment(owner.userId, owner.storedEmailId);
+    if (owner)
+      await computeRiskAssessment(
+        owner.userId,
+        owner.storedEmailId,
+        await readEmailContentForDeepCheck(owner.userId, owner.storedEmailId),
+      );
   } catch {
     console.error("Risk assessment could not be computed", { runId });
+  }
+  // Update the email's Gmail label with the Deep Check result (only with
+  // label consent; failures are retried by the scheduler).
+  try {
+    const owner = await prisma.playbookRun.findUnique({
+      where: { id: runId },
+      select: { userId: true, storedEmailId: true },
+    });
+    if (owner) {
+      await markLabelPending(owner.storedEmailId);
+      await syncEmailLabel(owner.userId, owner.storedEmailId);
+    }
+  } catch {
+    console.error("Gmail label could not be updated", { runId });
   }
   return { state: "RUN_FINISHED", status };
 }

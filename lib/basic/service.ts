@@ -244,6 +244,16 @@ export async function runBasicAnalysis(
       assessment: result as unknown as Prisma.InputJsonValue,
     },
   });
+  // A new assessment for a Gmail message: its MailShield label is updated by
+  // the next label sync (only if the user opted in to labels).
+  await prisma.storedEmail.updateMany({
+    where: {
+      id: email.id,
+      gmailConnectionId: { not: null },
+      gmailMessageId: { not: null },
+    },
+    data: { gmailLabelStatus: "PENDING", gmailLabelRetries: 0 },
+  });
   return { id: row.id, result, created: true };
 }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { after } from "next/server";
 import { startDeepCheck } from "@/lib/deep-check/service";
 import { drivePlaybookRun } from "@/lib/playbook/orchestrator";
+import { markLabelPending, syncEmailLabel } from "@/lib/gmail/labels";
 import { operationError, requireUserForMutation } from "@/lib/route-helpers";
 import { appOrigin } from "@/lib/server-env";
 
@@ -38,6 +39,13 @@ export async function POST(
       behavioral: true,
       playbook: true,
     });
+    // Update the Gmail label with the new result (only with label consent).
+    try {
+      await markLabelPending(emailId);
+      await syncEmailLabel(user.id, emailId);
+    } catch {
+      /* retried by the scheduler */
+    }
     if (result.playbookRunId) {
       const runId = result.playbookRunId;
       after(async () => {

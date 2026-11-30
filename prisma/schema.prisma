@@ -158,6 +158,10 @@ model GmailConnection {
   monitoringError       String?
   mediumLabelId         String?
   highLabelId           String?
+  /// One-time opt-in for applying MailShield labels in Gmail (Phase 6.3).
+  labelsEnabled         Boolean               @default(false)
+  /// Gmail label IDs of MailShield's own labels, by key (LOW_RISK, ...).
+  mailshieldLabelIds    Json                  @default("{}")
   watchLockUntil        DateTime?
   retryAfter            DateTime?
   retryCount            Int                   @default(0)
@@ -232,6 +236,10 @@ model StoredEmail {
   gmailLabelAt      DateTime?
   gmailLabelRetries Int                   @default(0)
   gmailLabelLockUntil DateTime?
+  /// MailShield label keys currently applied in Gmail (e.g. HIGH_RISK, DEEP_CHECKED).
+  gmailLabelKeys    Json                  @default("[]")
+  /// What the applied severity label is based on: BASIC or DEEP_CHECK.
+  gmailLabelBasis   String?
   automaticAnalysisRetries Int            @default(0)
   automaticAnalysisNextAt DateTime?
   importedAt        DateTime              @default(now())

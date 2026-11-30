@@ -70,6 +70,8 @@ export async function GET(request: Request) {
           ? new Date(tokens.expiry_date)
           : null,
         status,
+        // Completing the label permission flow is the one-time opt-in.
+        ...(pending.upgrade ? { labelsEnabled: true } : {}),
         grantedScopes: [
           ...new Set([
             ...(existing?.grantedScopes || "").split(/\s+/).filter(Boolean),

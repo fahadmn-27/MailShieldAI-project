@@ -3,7 +3,10 @@ import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { assertDeepCheck } from "../tier-context";
 import { fetchFullMessage } from "../gmail/content-client";
-import { storeEmailContent } from "../email-content";
+import {
+  readEmailContentForDeepCheck,
+  storeEmailContent,
+} from "../email-content";
 import { analysisProviderConfigured } from "../analysis/provider-config";
 import { analyzeStoredEmail } from "../analysis/analyze";
 import { playbookEnabled, startPlaybookRun } from "../playbook/orchestrator";
@@ -145,7 +148,11 @@ export async function startDeepCheck(
       playbookRunId = run.id;
     }
     // The assessment is recomputed when the Playbook finishes, too.
-    await computeRiskAssessment(userId, emailId).catch(() => null);
+    await computeRiskAssessment(
+      userId,
+      emailId,
+      await readEmailContentForDeepCheck(userId, emailId),
+    ).catch(() => null);
     return {
       authorizationId: authorization.id,
       content,

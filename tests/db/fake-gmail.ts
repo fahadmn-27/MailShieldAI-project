@@ -29,12 +29,33 @@ export type FakeGmailOptions = {
   historyId?: string;
   /** Called for every request before it is answered (test hooks). */
   onRequest?: (seen: Seen) => Promise<void> | void;
+  /** Labels on each message (label IDs), mutated by messages.modify. */
+  messageLabels?: Record<string, string[]>;
+  /** Existing labels in the mailbox (user labels, legacy MailShield labels). */
+  labels?: { id: string; name: string; type: string }[];
+  /** Reject label creation with a colour (400), as for an unsupported palette. */
+  rejectLabelColors?: boolean;
+  /** Status for every labels/modify call (e.g. 401, 403). */
+  labelStatus?: number;
+};
+
+export type FakeState = {
+  labels: { id: string; name: string; type: string; color?: unknown }[];
+  messageLabels: Record<string, string[]>;
 };
 
 const b64 = (text: string) => Buffer.from(text).toString("base64url");
 
 export function fakeGmail(options: FakeGmailOptions) {
   const seen: Seen[] = [];
+  const state: FakeState = {
+    labels: [
+      { id: "INBOX", name: "INBOX", type: "system" },
+      ...(options.labels ?? []),
+    ],
+    messageLabels: options.messageLabels ?? {},
+  };
+  let nextLabel = 1;
   const ids = options.messageIds ?? ["msg-1"];
   const server: Server = createServer((req, res) => {
     let body = "";
@@ -58,6 +79,50 @@ export function fakeGmail(options: FakeGmailOptions) {
         res.end(JSON.stringify(data));
       };
       const path = url.pathname;
+      if (
+        options.labelStatus &&
+        (path.endsWith("/users/me/labels") || path.endsWith("/modify"))
+      )
+        return json(options.labelStatus, {
+          error: { code: options.labelStatus, message: "fake label error" },
+        });
+      if (path.endsWith("/users/me/labels") && req.method === "GET")
+        return json(200, { labels: state.labels });
+      if (path.endsWith("/users/me/labels") && req.method === "POST") {
+        const request = JSON.parse(body || "{}");
+        if (options.rejectLabelColors && request.color)
+          return json(400, { error: { code: 400, message: "Invalid color" } });
+        if (state.labels.some((label) => label.name === request.name))
+          return json(409, { error: { code: 409, message: "exists" } });
+        const label = {
+          id: `Label_${nextLabel++}`,
+          name: request.name,
+          type: "user",
+          color: request.color,
+        };
+        state.labels.push(label);
+        return json(200, label);
+      }
+      const modify = /\/users\/me\/messages\/([^/]+)\/modify$/.exec(path);
+      if (modify) {
+        const request = JSON.parse(body || "{}");
+        const known = new Set(state.labels.map((label) => label.id));
+        if ((request.addLabelIds ?? []).some((id: string) => !known.has(id)))
+          return json(400, { error: { code: 400, message: "Invalid label" } });
+        const current = state.messageLabels[modify[1]] ?? ["INBOX"];
+        state.messageLabels[modify[1]] = [
+          ...current.filter(
+            (id) => !(request.removeLabelIds ?? []).includes(id),
+          ),
+          ...(request.addLabelIds ?? []).filter(
+            (id: string) => !current.includes(id),
+          ),
+        ];
+        return json(200, {
+          id: modify[1],
+          labelIds: state.messageLabels[modify[1]],
+        });
+      }
       if (path.endsWith("/users/me/history")) {
         if (options.historyStatus && options.historyStatus !== 200) {
           if (options.historyRetryAfter)
@@ -93,7 +158,7 @@ export function fakeGmail(options: FakeGmailOptions) {
         return json(200, {
           id: message[1],
           threadId: `t-${message[1]}`,
-          labelIds: ["INBOX"],
+          labelIds: state.messageLabels[message[1]] ?? ["INBOX"],
           snippet: `${options.canary} snippet`,
           raw: b64(`${options.canary} raw MIME`),
           internalDate: String(Date.now()),
@@ -122,15 +187,20 @@ export function fakeGmail(options: FakeGmailOptions) {
       return json(404, { error: { code: 404, message: "not found" } });
     });
   });
-  return new Promise<{ server: Server; seen: Seen[]; root: string }>(
-    (resolve) =>
-      server.listen(0, "127.0.0.1", () =>
-        resolve({
-          server,
-          seen,
-          root: `http://127.0.0.1:${(server.address() as { port: number }).port}/`,
-        }),
-      ),
+  return new Promise<{
+    server: Server;
+    seen: Seen[];
+    root: string;
+    state: FakeState;
+  }>((resolve) =>
+    server.listen(0, "127.0.0.1", () =>
+      resolve({
+        server,
+        seen,
+        state,
+        root: `http://127.0.0.1:${(server.address() as { port: number }).port}/`,
+      }),
+    ),
   );
 }
 

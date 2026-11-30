@@ -4,8 +4,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { runDeterministicChecks } from "../analysis/deterministic";
-import { currentTier } from "../tier-context";
-import { readEmailContentForDeepCheck } from "../email-content";
+import type { EmailContentPayload } from "../email-content-core";
 import {
   PHISHING_PLAYBOOK,
   verdictRelevantStageIds,
@@ -19,7 +18,15 @@ import { assessRisk, type RiskInput } from "./engine";
  * stores the assessment. Engine results are read, never modified.
  */
 
-export async function loadRiskInput(userId: string, storedEmailId: string) {
+export async function loadRiskInput(
+  userId: string,
+  storedEmailId: string,
+  /**
+   * Email content, passed only by callers running inside a Deep Check of
+   * this email. This module never reads content itself.
+   */
+  content: EmailContentPayload | null = null,
+) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
     omit: CONTENT_COLUMNS_OMIT,
@@ -38,15 +45,8 @@ export async function loadRiskInput(userId: string, storedEmailId: string) {
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
   const report = email.reports[0] ?? null;
-  // Content is used only inside a Deep Check of this email; otherwise the
-  // indicator rules are recomputed from metadata alone.
-  const tier = currentTier();
-  const content =
-    tier?.kind === "DEEP_CHECK" &&
-    tier.userId === userId &&
-    tier.emailId === storedEmailId
-      ? await readEmailContentForDeepCheck(userId, storedEmailId)
-      : null;
+  // Without content (outside a Deep Check) the indicator rules are
+  // recomputed from metadata alone.
 
   // Indicator engine: the report's stored findings, or the same local checks recomputed.
   const indicator: RiskInput["indicator"] = report
@@ -185,8 +185,13 @@ export async function loadRiskInput(userId: string, storedEmailId: string) {
 export async function computeRiskAssessment(
   userId: string,
   storedEmailId: string,
+  content: EmailContentPayload | null = null,
 ) {
-  const { input, reportId, runId } = await loadRiskInput(userId, storedEmailId);
+  const { input, reportId, runId } = await loadRiskInput(
+    userId,
+    storedEmailId,
+    content,
+  );
   const assessment = assessRisk(input);
   const inputsHash = createHash("sha256")
     .update(JSON.stringify({ version: assessment.version, input }))
