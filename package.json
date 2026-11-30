@@ -9,6 +9,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "node --require ./tests/node-user-shim.cjs --import tsx --test tests/*.test.ts",
     "test:db": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx --test --test-concurrency=1 tests/db/*.test.ts",
+    "test:security-matrix": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/security-matrix.e2e.ts",
     "test:e2e": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/two-tier.e2e.ts",
     "lint": "eslint .",
     "evaluate": "tsx scripts/evaluate.ts",
