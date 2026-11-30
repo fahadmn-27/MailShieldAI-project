@@ -21,6 +21,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -62,22 +63,60 @@ const args = process.argv.slice(2);
 const split = args.includes("--split")
   ? args[args.indexOf("--split") + 1]
   : "dev";
-if (split !== "dev" && split !== "test") throw new Error("--split dev|test");
-if (split === "test" && !args.includes("--final")) {
+/*
+ * Splits:
+ * - dev: the original Phase 7 development set.
+ * - dev-supplement: the Phase 7b development supplement.
+ * - dev-all: both development files (the tuning set from Phase 7b on).
+ * - test: the original Phase 7 held-out set (observed once; --final, logged).
+ * - final: the Phase 7b final set (untouched until its one run; --final, logged).
+ */
+const SOURCES: Record<string, { dir: string; file: string }[]> = {
+  dev: [{ dir: "evaluation/datasets/phase7", file: "dev.json" }],
+  "dev-supplement": [
+    { dir: "evaluation/datasets/phase7b", file: "dev-supplement.json" },
+  ],
+  "dev-all": [
+    { dir: "evaluation/datasets/phase7", file: "dev.json" },
+    { dir: "evaluation/datasets/phase7b", file: "dev-supplement.json" },
+  ],
+  test: [{ dir: "evaluation/datasets/phase7", file: "test.json" }],
+  final: [{ dir: "evaluation/datasets/phase7b", file: "final.json" }],
+};
+if (!SOURCES[split])
+  throw new Error(`--split ${Object.keys(SOURCES).join("|")}`);
+const isFinalRun = split === "test" || split === "final";
+if (isFinalRun && !args.includes("--final")) {
   console.error(
-    "The held-out set is evaluated only with --final, and every such run is logged. Use the development set while developing.",
+    "Evaluation sets are evaluated only with --final, and every such run is logged. Use a development split while developing.",
   );
   process.exit(1);
 }
-const DIR = "evaluation/datasets/phase7";
-const fileText = readFileSync(`${DIR}/${split}.json`, "utf8");
-const manifest = JSON.parse(readFileSync(`${DIR}/manifest.json`, "utf8"));
-const fileHash = createHash("sha256").update(fileText).digest("hex");
-if (fileHash !== manifest.sha256[`${split}.json`])
-  throw new Error(`${split}.json does not match the manifest hash`);
-const emails = JSON.parse(fileText) as DatasetEmail[];
+const loaded = SOURCES[split].map(({ dir, file }) => {
+  const text = readFileSync(`${dir}/${file}`, "utf8");
+  const manifest = JSON.parse(readFileSync(`${dir}/manifest.json`, "utf8"));
+  const hash = createHash("sha256").update(text).digest("hex");
+  if (hash !== manifest.sha256[file])
+    throw new Error(`${dir}/${file} does not match the manifest hash`);
+  return { manifest, hash, emails: JSON.parse(text) as Email[] };
+});
+const manifest = {
+  name: loaded.map((item) => item.manifest.name).join(" + "),
+  warning: loaded[0].manifest.warning,
+};
+const fileHash = loaded.map((item) => item.hash).join("+");
+const emails = loaded.flatMap((item) => item.emails);
 
-function headersOf(email: DatasetEmail) {
+/** Phase 7 emails, plus the optional thread and list headers of Phase 7b. */
+type Email = Omit<DatasetEmail, "language" | "split"> & {
+  split: string;
+  language: string;
+  inReplyTo?: string | null;
+  references?: string | null;
+  listId?: string | null;
+};
+
+function headersOf(email: Email) {
   return captureHeaders([
     ...(email.received
       ? [
@@ -98,16 +137,23 @@ function headersOf(email: DatasetEmail) {
     { name: "To", value: email.to },
     { name: "Subject", value: email.subject },
     { name: "Date", value: email.date },
+    ...(email.inReplyTo
+      ? [{ name: "In-Reply-To", value: email.inReplyTo }]
+      : []),
+    ...(email.references
+      ? [{ name: "References", value: email.references }]
+      : []),
+    ...(email.listId ? [{ name: "List-Id", value: email.listId }] : []),
   ]);
 }
-const selectedHeaders = (email: DatasetEmail) => ({
+const selectedHeaders = (email: Email) => ({
   authenticationResults: email.authenticationResults,
   messageId: `<${email.id}@dataset.test>`,
   returnPath: email.returnPath,
 });
 
 /** Basic Analysis exactly as the automatic path runs it without lookup consent. */
-function basic(email: DatasetEmail): Prediction {
+function basic(email: Email): Prediction {
   const rawHeaders = headersOf(email);
   const ip = connectingIp(rawHeaders);
   const domains = senderDomains({ sender: email.from, replyTo: email.replyTo });
@@ -145,7 +191,7 @@ function basic(email: DatasetEmail): Prediction {
   )[result.classification];
 }
 
-const analysisEmail = (email: DatasetEmail) => ({
+const analysisEmail = (email: Email) => ({
   sender: email.from,
   replyTo: email.replyTo,
   subject: email.subject,
@@ -169,7 +215,7 @@ const fromVerdict = (verdict: string): Prediction =>
     }) as Record<string, Prediction>
   )[verdict] ?? "INCONCLUSIVE";
 
-function indicatorInput(email: DatasetEmail): RiskInput["indicator"] {
+function indicatorInput(email: Email): RiskInput["indicator"] {
   const findings = runDeterministicChecks(
     analysisEmail(email) as never,
   ).findings;
@@ -189,7 +235,7 @@ const lastAssessment: {
 } = {};
 
 /** Indicator Engine through the unified Risk Engine (indicator input only). */
-function indicator(email: DatasetEmail): Prediction {
+function indicator(email: Email): Prediction {
   const assessment = assessRisk({
     coverage: "CONTENT_ANALYZED",
     behavioral: null,
@@ -206,7 +252,7 @@ function indicator(email: DatasetEmail): Prediction {
 
 /** SIMULATED: scripted reference policy + knowledge-free mock tools, then the unified Risk Engine. */
 async function scriptedPipeline(
-  email: DatasetEmail,
+  email: Email,
 ): Promise<{ playbook: string; unified: Prediction }> {
   const headers = headersOf(email);
   const raw = Buffer.from(
@@ -388,19 +434,25 @@ const output = {
     scripted_pipeline_unified: rows.scripted_pipeline_unified[index].prediction,
   })),
 };
-if (split === "dev") {
+if (!isFinalRun) {
   mkdirSync("evaluation/benchmarks/phase7", { recursive: true });
   writeFileSync(
-    "evaluation/benchmarks/phase7/dev-free-engines.json",
+    `evaluation/benchmarks/phase7/${split === "dev" ? "dev" : split}-free-engines.json`,
     `${JSON.stringify(output, null, 2)}\n`,
   );
 } else {
-  const dir = `evaluation/results/${new Date().toISOString().slice(0, 10)}-phase7-heldout-free-engines`;
+  const dir = `evaluation/results/${new Date().toISOString().slice(0, 10)}-${split === "test" ? "phase7-heldout" : "phase7b-final"}-free-engines`;
+  if (existsSync(`${dir}/results.json`))
+    throw new Error(
+      `${dir}/results.json exists; historical results are never overwritten`,
+    );
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/results.json`, `${JSON.stringify(output, null, 2)}\n`);
   // Append-only record of every held-out evaluation.
   appendFileSync(
-    "evaluation/results/phase7-heldout-runs.jsonl",
+    split === "test"
+      ? "evaluation/results/phase7-heldout-runs.jsonl"
+      : "evaluation/results/phase7b-final-runs.jsonl",
     `${JSON.stringify({ at: output.generatedAt, commit, datasetSha256: fileHash, engines: Object.keys(rows), output: `${dir}/results.json` })}\n`,
   );
 }

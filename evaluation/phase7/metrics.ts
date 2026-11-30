@@ -28,7 +28,12 @@ export const LABELS: Label[] = [
   "AMBIGUOUS",
 ];
 
-export type Row = { email: DatasetEmail; prediction: Prediction };
+/** The fields of an email the metrics use (Phase 7 and Phase 7b records). */
+export type RowEmail = Pick<
+  DatasetEmail,
+  "id" | "label" | "acceptable" | "family" | "techniques"
+> & { language: string };
+export type Row = { email: RowEmail; prediction: Prediction };
 
 const warns = (p: Prediction) => p === "PHISHING" || p === "SUSPICIOUS";
 
