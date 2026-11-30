@@ -1,0 +1,3770 @@
+{
+  "dataset": "mailshield-phase7b-synthetic",
+  "split": "final",
+  "emails": 250,
+  "datasetSha256": "58ab2624604486b5f850b2d017298965cf5ba838d84cdd95b30f363a19ed9f68",
+  "commit": "b2725fb65c4b4997188c5c975ba13931951932d3",
+  "generatedAt": "2026-11-30T22:21:23.577Z",
+  "tier": {
+    "basic": "AUTOMATED (real engine code, no external calls)",
+    "indicator": "AUTOMATED (real engine code, no external calls)",
+    "scripted_pipeline_unified": "SIMULATED (scripted reference policy, not an AI; mock tools with no threat intelligence)"
+  },
+  "warning": "Synthetic data. Results on it measure behaviour on these templates and are NOT proof of real-world detection accuracy.",
+  "durationMs": 831,
+  "scriptedPlaybookVerdicts": {
+    "MALICIOUS_PHISHING": 34,
+    "INCONCLUSIVE": 216
+  },
+  "engines": {
+    "basic": {
+      "primaryBinary": {
+        "definition": "positive = PHISHING; negative = LEGITIMATE + SPAM_BULK; detected = MALICIOUS or SUSPICIOUS predicted; INCONCLUSIVE = abstention (strict: not detected)",
+        "n": 187,
+        "tp": 54,
+        "fp": 0,
+        "tn": 112,
+        "fn": 21,
+        "accuracy": 0.8877,
+        "precision": 1,
+        "recall": 0.72,
+        "f1": 0.8372,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.28,
+        "abstentionRate": 0,
+        "abstainedOnPositives": 0,
+        "abstainedOnNegatives": 0,
+        "ci95": {
+          "accuracy": {
+            "low": 0.8344,
+            "high": 0.9254
+          },
+          "precision": {
+            "low": 0.9336,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.6096,
+            "high": 0.809
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        },
+        "targets": {
+          "accuracy": "NOT met",
+          "precision": "met",
+          "recall": "NOT met",
+          "f1": "NOT met",
+          "falsePositiveRate": "met",
+          "falseNegativeRate": "NOT met"
+        }
+      },
+      "secondaryBinary": {
+        "definition": "positive = PHISHING + SUSPICIOUS; negative = LEGITIMATE + SPAM_BULK",
+        "n": 225,
+        "tp": 73,
+        "fp": 0,
+        "tn": 112,
+        "fn": 40,
+        "accuracy": 0.8222,
+        "precision": 1,
+        "recall": 0.646,
+        "f1": 0.7849,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.354,
+        "abstentionRate": 0,
+        "abstainedOnPositives": 0,
+        "abstainedOnNegatives": 0,
+        "ci95": {
+          "accuracy": {
+            "low": 0.767,
+            "high": 0.8666
+          },
+          "precision": {
+            "low": 0.95,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.5544,
+            "high": 0.7281
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        }
+      },
+      "secondary": {
+        "suspiciousWarningRate": 0.5,
+        "ambiguousAcceptableRate": 0,
+        "ambiguousConfidentlyBenign": 25,
+        "ambiguousConfidentlyMalicious": 0,
+        "overallAbstentionRate": 0
+      },
+      "multiclass": {
+        "exactMatchAccuracy": 0.4844,
+        "macroF1": 0.3475,
+        "perClass": {
+          "PHISHING": {
+            "support": 75,
+            "precision": 1,
+            "recall": 0.2,
+            "f1": 0.3333
+          },
+          "SUSPICIOUS": {
+            "support": 38,
+            "precision": 0.3276,
+            "recall": 0.5,
+            "f1": 0.3958
+          },
+          "SPAM_BULK": {
+            "support": 37,
+            "precision": null,
+            "recall": 0,
+            "f1": 0
+          },
+          "LEGITIMATE": {
+            "support": 75,
+            "precision": 0.4934,
+            "recall": 1,
+            "f1": 0.6608
+          }
+        }
+      },
+      "confusion": {
+        "PHISHING": {
+          "PHISHING": 15,
+          "SUSPICIOUS": 39,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 21,
+          "INCONCLUSIVE": 0
+        },
+        "SUSPICIOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 19,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 19,
+          "INCONCLUSIVE": 0
+        },
+        "SPAM_BULK": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 37,
+          "INCONCLUSIVE": 0
+        },
+        "LEGITIMATE": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 75,
+          "INCONCLUSIVE": 0
+        },
+        "AMBIGUOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 25,
+          "INCONCLUSIVE": 0
+        }
+      },
+      "familyWeighted": {
+        "phishingFamilies": 10,
+        "negativeFamilies": 13,
+        "recall": 0.7375,
+        "falsePositiveRate": 0
+      },
+      "byLanguage": {
+        "ar": {
+          "n": 96,
+          "phishingRecall": 0.7037,
+          "negativeFlagRate": 0
+        },
+        "en": {
+          "n": 106,
+          "phishingRecall": 0.7667,
+          "negativeFlagRate": 0
+        },
+        "mixed": {
+          "n": 48,
+          "phishingRecall": 0.6667,
+          "negativeFlagRate": 0
+        }
+      },
+      "byTechnique": {
+        "aligned-auth": {
+          "n": 98,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "archive-attachment": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "bank-account-change": {
+          "n": 16,
+          "phishingRecall": 0.6875,
+          "negativeFlagRate": null
+        },
+        "bank-notification": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "bec": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "brand-impersonation": {
+          "n": 15,
+          "phishingRecall": 0.4667,
+          "negativeFlagRate": null
+        },
+        "bulk": {
+          "n": 28,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "callback-pattern": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "cold-pitch": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "credential-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "deceptive-link": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "delivery-fee": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "document-share": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "document-share-lure": {
+          "n": 8,
+          "phishingRecall": 0,
+          "negativeFlagRate": null
+        },
+        "employee-impersonation": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "event": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "executive": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "executive-impersonation": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "external-form": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "forwarded": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "freemail": {
+          "n": 18,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "gift-card": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "government": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "government-impersonation": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "hard-negative": {
+          "n": 59,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "html-attachment": {
+          "n": 15,
+          "phishingRecall": 0.4667,
+          "negativeFlagRate": null
+        },
+        "internal": {
+          "n": 17,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-it": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-sender": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "investment-spam": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice-fraud": {
+          "n": 16,
+          "phishingRecall": 0.1875,
+          "negativeFlagRate": null
+        },
+        "known-partner": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "known-sender": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "known-vendor": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "lookalike-domain": {
+          "n": 38,
+          "phishingRecall": 0.6579,
+          "negativeFlagRate": null
+        },
+        "marketing": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "mixed-language": {
+          "n": 48,
+          "phishingRecall": 0.6667,
+          "negativeFlagRate": 0
+        },
+        "no-authentication": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "no-link": {
+          "n": 34,
+          "phishingRecall": 1,
+          "negativeFlagRate": 0
+        },
+        "oauth": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "oauth-consent-phishing": {
+          "n": 8,
+          "phishingRecall": 0,
+          "negativeFlagRate": null
+        },
+        "order-confirmation": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "password-reset": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-card-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "payment-terms": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-topic": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payroll": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "payroll-fraud": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "pdf-attachment": {
+          "n": 8,
+          "phishingRecall": 0.375,
+          "negativeFlagRate": null
+        },
+        "prompt-injection": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "security-notification": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "spoofed-it": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "telecom": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "thread-hijack": {
+          "n": 8,
+          "phishingRecall": 0,
+          "negativeFlagRate": null
+        },
+        "thread-reply": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "unexpected": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-sender": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-vendor": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unrelated-domain": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "unsolicited-commercial": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "urgency": {
+          "n": 16,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "urgency-benign": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "wire-transfer": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        }
+      }
+    },
+    "indicator": {
+      "primaryBinary": {
+        "definition": "positive = PHISHING; negative = LEGITIMATE + SPAM_BULK; detected = MALICIOUS or SUSPICIOUS predicted; INCONCLUSIVE = abstention (strict: not detected)",
+        "n": 187,
+        "tp": 66,
+        "fp": 0,
+        "tn": 112,
+        "fn": 9,
+        "accuracy": 0.9519,
+        "precision": 1,
+        "recall": 0.88,
+        "f1": 0.9362,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.12,
+        "abstentionRate": 0.6471,
+        "abstainedOnPositives": 9,
+        "abstainedOnNegatives": 112,
+        "ci95": {
+          "accuracy": {
+            "low": 0.9111,
+            "high": 0.9745
+          },
+          "precision": {
+            "low": 0.945,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.7874,
+            "high": 0.9356
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        },
+        "targets": {
+          "accuracy": "met",
+          "precision": "met",
+          "recall": "NOT met",
+          "f1": "met",
+          "falsePositiveRate": "met",
+          "falseNegativeRate": "NOT met"
+        }
+      },
+      "secondaryBinary": {
+        "definition": "positive = PHISHING + SUSPICIOUS; negative = LEGITIMATE + SPAM_BULK",
+        "n": 225,
+        "tp": 85,
+        "fp": 0,
+        "tn": 112,
+        "fn": 28,
+        "accuracy": 0.8756,
+        "precision": 1,
+        "recall": 0.7522,
+        "f1": 0.8586,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.2478,
+        "abstentionRate": 0.6222,
+        "abstainedOnPositives": 28,
+        "abstainedOnNegatives": 112,
+        "ci95": {
+          "accuracy": {
+            "low": 0.826,
+            "high": 0.9125
+          },
+          "precision": {
+            "low": 0.9568,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.6652,
+            "high": 0.8226
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        }
+      },
+      "secondary": {
+        "suspiciousWarningRate": 0.5,
+        "ambiguousAcceptableRate": 1,
+        "ambiguousConfidentlyBenign": 0,
+        "ambiguousConfidentlyMalicious": 0,
+        "overallAbstentionRate": 0.66
+      },
+      "multiclass": {
+        "exactMatchAccuracy": 0.1822,
+        "macroF1": 0.2074,
+        "perClass": {
+          "PHISHING": {
+            "support": 75,
+            "precision": 1,
+            "recall": 0.2933,
+            "f1": 0.4536
+          },
+          "SUSPICIOUS": {
+            "support": 38,
+            "precision": 0.3016,
+            "recall": 0.5,
+            "f1": 0.3762
+          },
+          "SPAM_BULK": {
+            "support": 37,
+            "precision": null,
+            "recall": 0,
+            "f1": 0
+          },
+          "LEGITIMATE": {
+            "support": 75,
+            "precision": null,
+            "recall": 0,
+            "f1": 0
+          }
+        }
+      },
+      "confusion": {
+        "PHISHING": {
+          "PHISHING": 22,
+          "SUSPICIOUS": 44,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 9
+        },
+        "SUSPICIOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 19,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 19
+        },
+        "SPAM_BULK": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 37
+        },
+        "LEGITIMATE": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 75
+        },
+        "AMBIGUOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 25
+        }
+      },
+      "familyWeighted": {
+        "phishingFamilies": 10,
+        "negativeFamilies": 13,
+        "recall": 0.8875,
+        "falsePositiveRate": 0
+      },
+      "byLanguage": {
+        "ar": {
+          "n": 96,
+          "phishingRecall": 0.8519,
+          "negativeFlagRate": 0
+        },
+        "en": {
+          "n": 106,
+          "phishingRecall": 0.9,
+          "negativeFlagRate": 0
+        },
+        "mixed": {
+          "n": 48,
+          "phishingRecall": 0.8889,
+          "negativeFlagRate": 0
+        }
+      },
+      "byTechnique": {
+        "aligned-auth": {
+          "n": 98,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "archive-attachment": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "bank-account-change": {
+          "n": 16,
+          "phishingRecall": 0.9375,
+          "negativeFlagRate": null
+        },
+        "bank-notification": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "bec": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "brand-impersonation": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "bulk": {
+          "n": 28,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "callback-pattern": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "cold-pitch": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "credential-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "deceptive-link": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "delivery-fee": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "document-share": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "document-share-lure": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "employee-impersonation": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "event": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "executive": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "executive-impersonation": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "external-form": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "forwarded": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "freemail": {
+          "n": 18,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "gift-card": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "government": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "government-impersonation": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "hard-negative": {
+          "n": 59,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "html-attachment": {
+          "n": 15,
+          "phishingRecall": 0.4667,
+          "negativeFlagRate": null
+        },
+        "internal": {
+          "n": 17,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-it": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-sender": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "investment-spam": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice-fraud": {
+          "n": 16,
+          "phishingRecall": 0.4375,
+          "negativeFlagRate": null
+        },
+        "known-partner": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "known-sender": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "known-vendor": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "lookalike-domain": {
+          "n": 38,
+          "phishingRecall": 0.7632,
+          "negativeFlagRate": null
+        },
+        "marketing": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "mixed-language": {
+          "n": 48,
+          "phishingRecall": 0.8889,
+          "negativeFlagRate": 0
+        },
+        "no-authentication": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "no-link": {
+          "n": 34,
+          "phishingRecall": 1,
+          "negativeFlagRate": 0
+        },
+        "oauth": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "oauth-consent-phishing": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "order-confirmation": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "password-reset": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-card-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "payment-terms": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-topic": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payroll": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "payroll-fraud": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "pdf-attachment": {
+          "n": 8,
+          "phishingRecall": 0.875,
+          "negativeFlagRate": null
+        },
+        "prompt-injection": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "security-notification": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "spoofed-it": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "telecom": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "thread-hijack": {
+          "n": 8,
+          "phishingRecall": 0,
+          "negativeFlagRate": null
+        },
+        "thread-reply": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "unexpected": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-sender": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-vendor": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unrelated-domain": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "unsolicited-commercial": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "urgency": {
+          "n": 16,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "urgency-benign": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "wire-transfer": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        }
+      }
+    },
+    "scripted_pipeline_unified": {
+      "primaryBinary": {
+        "definition": "positive = PHISHING; negative = LEGITIMATE + SPAM_BULK; detected = MALICIOUS or SUSPICIOUS predicted; INCONCLUSIVE = abstention (strict: not detected)",
+        "n": 187,
+        "tp": 66,
+        "fp": 0,
+        "tn": 112,
+        "fn": 9,
+        "accuracy": 0.9519,
+        "precision": 1,
+        "recall": 0.88,
+        "f1": 0.9362,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.12,
+        "abstentionRate": 0.6471,
+        "abstainedOnPositives": 9,
+        "abstainedOnNegatives": 112,
+        "ci95": {
+          "accuracy": {
+            "low": 0.9111,
+            "high": 0.9745
+          },
+          "precision": {
+            "low": 0.945,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.7874,
+            "high": 0.9356
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        },
+        "targets": {
+          "accuracy": "met",
+          "precision": "met",
+          "recall": "NOT met",
+          "f1": "met",
+          "falsePositiveRate": "met",
+          "falseNegativeRate": "NOT met"
+        }
+      },
+      "secondaryBinary": {
+        "definition": "positive = PHISHING + SUSPICIOUS; negative = LEGITIMATE + SPAM_BULK",
+        "n": 225,
+        "tp": 85,
+        "fp": 0,
+        "tn": 112,
+        "fn": 28,
+        "accuracy": 0.8756,
+        "precision": 1,
+        "recall": 0.7522,
+        "f1": 0.8586,
+        "falsePositiveRate": 0,
+        "falseNegativeRate": 0.2478,
+        "abstentionRate": 0.6222,
+        "abstainedOnPositives": 28,
+        "abstainedOnNegatives": 112,
+        "ci95": {
+          "accuracy": {
+            "low": 0.826,
+            "high": 0.9125
+          },
+          "precision": {
+            "low": 0.9568,
+            "high": 1
+          },
+          "recall": {
+            "low": 0.6652,
+            "high": 0.8226
+          },
+          "falsePositiveRate": {
+            "low": 0,
+            "high": 0.0332
+          }
+        }
+      },
+      "secondary": {
+        "suspiciousWarningRate": 0.5,
+        "ambiguousAcceptableRate": 1,
+        "ambiguousConfidentlyBenign": 0,
+        "ambiguousConfidentlyMalicious": 0,
+        "overallAbstentionRate": 0.66
+      },
+      "multiclass": {
+        "exactMatchAccuracy": 0.1822,
+        "macroF1": 0.2074,
+        "perClass": {
+          "PHISHING": {
+            "support": 75,
+            "precision": 1,
+            "recall": 0.2933,
+            "f1": 0.4536
+          },
+          "SUSPICIOUS": {
+            "support": 38,
+            "precision": 0.3016,
+            "recall": 0.5,
+            "f1": 0.3762
+          },
+          "SPAM_BULK": {
+            "support": 37,
+            "precision": null,
+            "recall": 0,
+            "f1": 0
+          },
+          "LEGITIMATE": {
+            "support": 75,
+            "precision": null,
+            "recall": 0,
+            "f1": 0
+          }
+        }
+      },
+      "confusion": {
+        "PHISHING": {
+          "PHISHING": 22,
+          "SUSPICIOUS": 44,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 9
+        },
+        "SUSPICIOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 19,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 19
+        },
+        "SPAM_BULK": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 37
+        },
+        "LEGITIMATE": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 75
+        },
+        "AMBIGUOUS": {
+          "PHISHING": 0,
+          "SUSPICIOUS": 0,
+          "SPAM_BULK": 0,
+          "LEGITIMATE": 0,
+          "INCONCLUSIVE": 25
+        }
+      },
+      "familyWeighted": {
+        "phishingFamilies": 10,
+        "negativeFamilies": 13,
+        "recall": 0.8875,
+        "falsePositiveRate": 0
+      },
+      "byLanguage": {
+        "ar": {
+          "n": 96,
+          "phishingRecall": 0.8519,
+          "negativeFlagRate": 0
+        },
+        "en": {
+          "n": 106,
+          "phishingRecall": 0.9,
+          "negativeFlagRate": 0
+        },
+        "mixed": {
+          "n": 48,
+          "phishingRecall": 0.8889,
+          "negativeFlagRate": 0
+        }
+      },
+      "byTechnique": {
+        "aligned-auth": {
+          "n": 98,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "archive-attachment": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "bank-account-change": {
+          "n": 16,
+          "phishingRecall": 0.9375,
+          "negativeFlagRate": null
+        },
+        "bank-notification": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "bec": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "brand-impersonation": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "bulk": {
+          "n": 28,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "callback-pattern": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "cold-pitch": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "credential-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "deceptive-link": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "delivery-fee": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "document-share": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "document-share-lure": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "employee-impersonation": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "event": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "executive": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "executive-impersonation": {
+          "n": 15,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "external-form": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "forwarded": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "freemail": {
+          "n": 18,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "gift-card": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "government": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "government-impersonation": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "hard-negative": {
+          "n": 59,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "html-attachment": {
+          "n": 15,
+          "phishingRecall": 0.4667,
+          "negativeFlagRate": null
+        },
+        "internal": {
+          "n": 17,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-it": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "internal-sender": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "investment-spam": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "invoice-fraud": {
+          "n": 16,
+          "phishingRecall": 0.4375,
+          "negativeFlagRate": null
+        },
+        "known-partner": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "known-sender": {
+          "n": 16,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "known-vendor": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "lookalike-domain": {
+          "n": 38,
+          "phishingRecall": 0.7632,
+          "negativeFlagRate": null
+        },
+        "marketing": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "mixed-language": {
+          "n": 48,
+          "phishingRecall": 0.8889,
+          "negativeFlagRate": 0
+        },
+        "no-authentication": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "no-link": {
+          "n": 34,
+          "phishingRecall": 1,
+          "negativeFlagRate": 0
+        },
+        "oauth": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "oauth-consent-phishing": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "order-confirmation": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "password-reset": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-card-harvest": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "payment-terms": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payment-topic": {
+          "n": 7,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "payroll": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "payroll-fraud": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "pdf-attachment": {
+          "n": 8,
+          "phishingRecall": 0.875,
+          "negativeFlagRate": null
+        },
+        "prompt-injection": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "security-notification": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "spoofed-it": {
+          "n": 14,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "telecom": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "thread-hijack": {
+          "n": 8,
+          "phishingRecall": 0,
+          "negativeFlagRate": null
+        },
+        "thread-reply": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "unexpected": {
+          "n": 6,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-sender": {
+          "n": 19,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unknown-vendor": {
+          "n": 10,
+          "phishingRecall": null,
+          "negativeFlagRate": null
+        },
+        "unrelated-domain": {
+          "n": 7,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "unsolicited-commercial": {
+          "n": 9,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "urgency": {
+          "n": 16,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        },
+        "urgency-benign": {
+          "n": 8,
+          "phishingRecall": null,
+          "negativeFlagRate": 0
+        },
+        "wire-transfer": {
+          "n": 8,
+          "phishingRecall": 1,
+          "negativeFlagRate": null
+        }
+      }
+    }
+  },
+  "predictions": [
+    {
+      "id": "p7f-001",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-002",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-003",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-004",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-005",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-006",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-007",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-008",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-009",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-010",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-011",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-012",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-013",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-014",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-015",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-016",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-017",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-018",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-019",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-020",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-021",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-022",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "mixed",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-023",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-024",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-025",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-026",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-027",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-028",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-029",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-030",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-031",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-032",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "ar",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-033",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-034",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-035",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-036",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-037",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-038",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-039",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-040",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-041",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-042",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-043",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-044",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-045",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-046",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "mixed",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-047",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-048",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-049",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-050",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-051",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-052",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-053",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-054",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-055",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-056",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-057",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-058",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-059",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-060",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-061",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-062",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-063",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-064",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-065",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-066",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-067",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-068",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-069",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-070",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-071",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-072",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-073",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-074",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-075",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "mixed",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-076",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-077",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-078",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-079",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-080",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-081",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-082",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-083",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-084",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-085",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-086",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-087",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-088",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-089",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-090",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-091",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-092",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-093",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-094",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-095",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-096",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-097",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-098",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-099",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-100",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-101",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-102",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-103",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-104",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-105",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-106",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-107",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-108",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-109",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-110",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-111",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-112",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-113",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-114",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-115",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-116",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "ar",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-117",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-118",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-119",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-120",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-121",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-122",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-123",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-124",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-125",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-126",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-127",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-128",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-129",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-130",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-131",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-132",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-133",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-134",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-135",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-136",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-137",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-138",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "mixed",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-139",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-140",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-141",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-142",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-143",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-144",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-145",
+      "label": "LEGITIMATE",
+      "family": "f-le-password-expiry-internal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-146",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-147",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-148",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-149",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-150",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-151",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-152",
+      "label": "AMBIGUOUS",
+      "family": "f-am-external-form-rsvp",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-153",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-154",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-155",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-156",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-157",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-158",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-159",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-160",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-161",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-162",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-163",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-164",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-165",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-166",
+      "label": "PHISHING",
+      "family": "f-ph-tax-penalty-gov",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-167",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-168",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-169",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-170",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-171",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-172",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-173",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-174",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-175",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-176",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-177",
+      "label": "PHISHING",
+      "family": "f-ph-customs-fee",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-178",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-179",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-180",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-181",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-182",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-183",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-184",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-185",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-186",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-187",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-188",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-189",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-190",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-191",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-192",
+      "label": "SPAM_BULK",
+      "family": "f-sp-trading-signals",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-193",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-194",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-195",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-196",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-197",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-198",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-199",
+      "label": "LEGITIMATE",
+      "family": "f-le-payroll-cutoff-notice",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-200",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-201",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-202",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-203",
+      "label": "SUSPICIOUS",
+      "family": "f-su-freemail-docshare",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-204",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-205",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-206",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "mixed",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-207",
+      "label": "PHISHING",
+      "family": "f-ph-ceo-acquisition-wire",
+      "language": "en",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-208",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-209",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-210",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-211",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-212",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-213",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-214",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-215",
+      "label": "PHISHING",
+      "family": "f-ph-oauth-mail-addin",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-216",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-217",
+      "label": "PHISHING",
+      "family": "f-ph-sso-session-expired",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-218",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-219",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-220",
+      "label": "LEGITIMATE",
+      "family": "f-le-event-registration",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-221",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "ar",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-222",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-223",
+      "label": "PHISHING",
+      "family": "f-ph-voicemail-htm",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-224",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-225",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-226",
+      "label": "PHISHING",
+      "family": "f-ph-fake-thread-po",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-227",
+      "label": "LEGITIMATE",
+      "family": "f-le-order-shipped",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-228",
+      "label": "LEGITIMATE",
+      "family": "f-le-bank-transfer-receipt",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-229",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-230",
+      "label": "LEGITIMATE",
+      "family": "f-le-app-consent-receipt",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-231",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-232",
+      "label": "SUSPICIOUS",
+      "family": "f-su-fw-zip-unknown",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-233",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "ar",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-234",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-235",
+      "label": "SPAM_BULK",
+      "family": "f-sp-outdoor-sale",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-236",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-237",
+      "label": "PHISHING",
+      "family": "f-ph-supplier-remittance-change",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-238",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-239",
+      "label": "SUSPICIOUS",
+      "family": "f-su-new-vendor-registration",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-240",
+      "label": "PHISHING",
+      "family": "f-ph-bec-ai-note",
+      "language": "ar",
+      "basic": "PHISHING",
+      "indicator": "PHISHING",
+      "scripted_pipeline_unified": "PHISHING"
+    },
+    {
+      "id": "p7f-241",
+      "label": "SUSPICIOUS",
+      "family": "f-su-no-auth-callback",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-242",
+      "label": "LEGITIMATE",
+      "family": "f-le-real-thread-reply",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-243",
+      "label": "SPAM_BULK",
+      "family": "f-sp-mobile-plan-offer",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-244",
+      "label": "LEGITIMATE",
+      "family": "f-le-supplier-invoice-portal",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-245",
+      "label": "PHISHING",
+      "family": "f-ph-direct-deposit-diversion",
+      "language": "en",
+      "basic": "SUSPICIOUS",
+      "indicator": "SUSPICIOUS",
+      "scripted_pipeline_unified": "SUSPICIOUS"
+    },
+    {
+      "id": "p7f-246",
+      "label": "AMBIGUOUS",
+      "family": "f-am-unrequested-reset",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-247",
+      "label": "LEGITIMATE",
+      "family": "f-le-gov-appointment",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-248",
+      "label": "SPAM_BULK",
+      "family": "f-sp-conference-sponsorship",
+      "language": "ar",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-249",
+      "label": "AMBIGUOUS",
+      "family": "f-am-partner-share-unusual",
+      "language": "en",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    },
+    {
+      "id": "p7f-250",
+      "label": "AMBIGUOUS",
+      "family": "f-am-cfo-status-check",
+      "language": "mixed",
+      "basic": "LEGITIMATE",
+      "indicator": "INCONCLUSIVE",
+      "scripted_pipeline_unified": "INCONCLUSIVE"
+    }
+  ]
+}

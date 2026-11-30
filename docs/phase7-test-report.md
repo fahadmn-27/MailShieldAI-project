@@ -2,6 +2,8 @@
 
 Date: 2026-11-30. Branch: `feature/phase7-testing` (draft PR, not merged). Scope: all approved free and simulated work. No paid API calls were made, no external resources were created or changed, nothing was deployed, and production data was not touched. ANY.RUN stays inactive.
 
+**Follow-up:** [`phase7b-report.md`](phase7b-report.md) covers the detection improvements, the new independent final set, Firefox and WebKit, local load, and the revised plan.
+
 Result tiers used throughout:
 
 - **AUTOMATED**: the real application code, no external calls.
