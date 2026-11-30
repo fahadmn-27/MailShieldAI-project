@@ -216,6 +216,7 @@ test("a token for another audience is rejected even if the verifier accepted it"
     (async () => ({
       getPayload: () => ({
         aud,
+        exp: Math.floor(Date.now() / 1000) + 3600,
         email: "push@demo.iam.gserviceaccount.com",
         email_verified: true,
         iss: "https://accounts.google.com",
@@ -239,4 +240,46 @@ test("a token for another audience is rejected even if the verifier accepted it"
     ),
     /UNAUTHORIZED_PUSH/,
   );
+});
+
+test("the history checkpoint only moves forward", async () => {
+  const { laterHistoryId } = await import("../lib/gmail/sync-core");
+  assert.equal(laterHistoryId("200", "500"), "500");
+  assert.equal(laterHistoryId("900", "500"), "900");
+  assert.equal(laterHistoryId(null, "500"), "500");
+  assert.equal(
+    laterHistoryId("12345678901234567890", "9"),
+    "12345678901234567890",
+  );
+});
+
+test("tokens past their expiry or issued in the future are rejected", async () => {
+  const { verifyGoogleOidc } = await import("../lib/gmail/push-auth");
+  const audience = "https://demo.example/api/gmail/pubsub";
+  const account = "push@demo.iam.gserviceaccount.com";
+  const now = Math.floor(Date.now() / 1000);
+  const verify = (claims: Record<string, unknown>) =>
+    (async () => ({
+      getPayload: () => ({
+        aud: audience,
+        email: account,
+        email_verified: true,
+        iss: "https://accounts.google.com",
+        exp: now + 3600,
+        iat: now,
+        ...claims,
+      }),
+    })) as never;
+  await assert.doesNotReject(
+    verifyGoogleOidc("Bearer t", audience, account, verify({})),
+  );
+  for (const claims of [
+    { exp: now - 1 },
+    { exp: undefined },
+    { iat: now + 3600 },
+  ])
+    await assert.rejects(
+      verifyGoogleOidc("Bearer t", audience, account, verify(claims)),
+      /UNAUTHORIZED_PUSH/,
+    );
 });

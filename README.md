@@ -2,7 +2,7 @@
 
 ## Phase 6.2: automatic Gmail monitoring
 
-New Gmail messages are detected through Gmail Watch and a Pub/Sub push subscription and get an automatic, metadata-only Basic Analysis. Setup for Google Cloud (topic, push subscription, Cloud Scheduler, IAM, environment variables, and costs): [`docs/gmail-monitoring-setup.md`](docs/gmail-monitoring-setup.md). Nothing has been configured in Google Cloud or Vercel.
+New Gmail messages are detected through Gmail Watch and a Pub/Sub push subscription and get an automatic, metadata-only Basic Analysis. Setup for Google Cloud (topic, push subscription, Cloud Scheduler, IAM, environment variables, and costs): [`docs/gmail-monitoring-setup.md`](docs/gmail-monitoring-setup.md). Nothing has been configured in Google Cloud or Vercel. **Deployment prerequisites (unresolved):** the real Google OAuth permission test and a live Google Cloud integration test with a test account.
 
 - **Webhook security:** `/api/gmail/pubsub` accepts only a Google-signed OIDC token for its own URL and the configured service account, from the configured subscription, with a 16 KB body limit and strict payload validation.
 - **Acknowledgements:** every outcome a retry would not change is acknowledged; transient failures return 503 so Pub/Sub retries.

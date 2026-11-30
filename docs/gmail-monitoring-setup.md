@@ -21,7 +21,9 @@ The push carries only the mailbox address and a history ID. MailShield reads cha
 
 ## Prerequisites
 
-1. **The Google permission test** in `docs/oauth-permission-test.md` has been run and reviewed. It is an unresolved deployment prerequisite.
+1. **Deployment prerequisites (both unresolved):**
+   - **Real Google OAuth permission test:** `docs/oauth-permission-test.md`, run with a dedicated test account and reviewed.
+   - **Live Google Cloud integration test:** after the resources below exist in a test project, run the "Verify" checklist end to end with a test account. All development tests used a local fake Gmail API and a local token verifier, so the real Pub/Sub push, OIDC tokens, watch renewal, and Cloud Scheduler calls have not been exercised.
 2. A Google Cloud project for the deployed app (not the probe project), with the OAuth consent screen and Gmail API already used by MailShield's Gmail connection.
 3. A billing account linked to the project. Cloud Scheduler requires one even for its free jobs. Set a budget alert (for example $1) before creating anything.
 4. The `gcloud` CLI, signed in as a project owner or editor. Replace the placeholders below:
@@ -111,6 +113,14 @@ Existing variables stay as they are (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 3. Send a harmless email to the test account. Within a minute it should appear with a Basic Analysis result (metadata only).
 4. In Pub/Sub, the subscription's unacknowledged message count should return to 0.
 5. In Cloud Scheduler, the job's last run should show success (HTTP 200).
+
+## Reliability guarantees (tested with mocks)
+
+- **Concurrent or duplicate pushes:** one sync per mailbox at a time (lock re-read after acquisition, state writes fenced by the lock token). Losers get 503 and are redelivered; redeliveries become duplicates. Each email is stored and analyzed once.
+- **Checkpoint:** advances only after a batch succeeds and never moves backwards. A message deleted before it is read is skipped; any other error stops the batch without advancing.
+- **Partial work:** work stops at a deadline (240 s per push or maintenance call) and unprocessed message IDs stay pending for the next run. Basic Analysis uses per-email leases (3 minutes), so a stopped worker's emails are picked up again.
+- **Disconnecting:** stops an in-flight sync at the next message, skips queued Basic Analysis retries, ignores later pushes, excludes the mailbox from maintenance, and revokes pending Deep Check authorizations.
+- **Webhook tokens:** checked for signature, audience, issuer, service account, verified email, expiry, and issue time.
 
 ## Disable or roll back
 

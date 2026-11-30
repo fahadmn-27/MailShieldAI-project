@@ -33,8 +33,13 @@ export async function verifyGoogleOidc(
   try {
     const ticket = await verify({ idToken: match[1], audience });
     const payload = ticket.getPayload();
+    const nowSeconds = Math.floor(Date.now() / 1000);
     if (
       !payload ||
+      // Expiry and issue time are checked here too, not only by the library.
+      typeof payload.exp !== "number" ||
+      payload.exp <= nowSeconds ||
+      (typeof payload.iat === "number" && payload.iat > nowSeconds + 300) ||
       payload.aud !== audience ||
       payload.email !== serviceAccount ||
       payload.email_verified !== true ||

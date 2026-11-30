@@ -170,13 +170,15 @@ export async function disableMonitoring(userId: string) {
 export function processMailbox(
   userId: string,
   source: "PUSH" | "RECOVERY" | "MANUAL",
+  options: { deadline?: number } = {},
 ) {
-  return runBasic(() => processMailboxBasic(userId, source));
+  return runBasic(() => processMailboxBasic(userId, source, options));
 }
 
 async function processMailboxBasic(
   userId: string,
   source: "PUSH" | "RECOVERY" | "MANUAL",
+  options: { deadline?: number },
 ) {
   const connection = await prisma.gmailConnection.findUniqueOrThrow({
     where: { userId },
@@ -185,9 +187,10 @@ async function processMailboxBasic(
     data: { connectionId: connection.id, source, status: "STARTED" },
   });
   try {
-    const result = await syncNewMail(userId);
+    const result = await syncNewMail(userId, options);
+    // Emails not analyzed before the deadline stay in the backlog.
     const analysis = result.emailIds.length
-      ? await runBasicBatch(userId, result.emailIds)
+      ? await runBasicBatch(userId, result.emailIds, undefined, options)
       : { completed: 0, failed: 0 };
     if (hasModifyScope(connection.grantedScopes))
       await syncPendingLabels(userId);
@@ -320,7 +323,9 @@ async function processNotificationBasic(
       where: { id: receipt.id },
       data: { attempts: { increment: 1 }, status: "PROCESSING" },
     });
-    const result = await processMailbox(connection.userId, "PUSH");
+    const result = await processMailbox(connection.userId, "PUSH", {
+      deadline: Date.now() + 240_000,
+    });
     await prisma.gmailPushNotification.update({
       where: { id: receipt.id },
       data: {

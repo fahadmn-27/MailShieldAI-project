@@ -11,3 +11,10 @@ export function cursorAfterPage(
     ? { historyId: current, continuationPageToken: page.nextPageToken }
     : { historyId: page.historyId || current, continuationPageToken: null };
 }
+
+/** The history checkpoint only moves forward. */
+export function laterHistoryId(a: string | null, b: string | null) {
+  if (!a) return b;
+  if (!b) return a;
+  return BigInt(a) >= BigInt(b) ? a : b;
+}

@@ -248,17 +248,25 @@ export async function runBasicAnalysis(
 }
 
 export const BASIC_MAX_ATTEMPTS = 6;
+/** How long one worker holds an email while analyzing it. */
+const BASIC_LEASE_MS = 3 * 60_000;
 
 /**
  * Basic Analysis for the given emails, or for this user's backlog: emails
- * without an assessment whose retry time has come. Failures back off
- * (5, 10, 20, ... minutes) and stop after BASIC_MAX_ATTEMPTS; they show up in
- * the monitoring status as a backlog.
+ * without an assessment whose retry time has come.
+ * - Each email is leased before analysis, so concurrent workers (a push and
+ *   the scheduler) never analyze the same email twice; a lease left by a
+ *   worker that was stopped expires and the email is picked up again.
+ * - Failures back off (5, 10, 20, ... minutes) and stop after
+ *   BASIC_MAX_ATTEMPTS; they stay visible as backlog.
+ * - Gmail emails of a mailbox that is no longer connected are skipped.
+ * - No new email is started after `deadline`.
  */
 export async function runBasicBatch(
   userId: string,
   emailIds?: string[],
   backend?: BasicLookupBackend,
+  options: { deadline?: number } = {},
 ) {
   const now = new Date();
   const ids =
@@ -281,12 +289,45 @@ export async function runBasicBatch(
       })
     ).map((item) => item.id);
   let completed = 0,
-    failed = 0;
-  for (const id of ids)
+    failed = 0,
+    skipped = 0;
+  for (const id of ids) {
+    if (options.deadline && Date.now() > options.deadline) {
+      skipped++;
+      continue;
+    }
+    const leaseNow = new Date();
+    const lease = await prisma.storedEmail.updateMany({
+      where: {
+        id,
+        userId,
+        basicAssessments: { none: {} },
+        automaticAnalysisRetries: { lt: BASIC_MAX_ATTEMPTS },
+        OR: [
+          { automaticAnalysisNextAt: null },
+          { automaticAnalysisNextAt: { lte: leaseNow } },
+        ],
+        AND: [
+          {
+            OR: [
+              { source: { not: "GMAIL" } },
+              { gmailConnection: { status: "CONNECTED" } },
+            ],
+          },
+        ],
+      },
+      data: {
+        automaticAnalysisNextAt: new Date(leaseNow.getTime() + BASIC_LEASE_MS),
+      },
+    });
+    if (!lease.count) {
+      skipped++;
+      continue;
+    }
     try {
       await runBasicAnalysis(userId, id, backend);
       await prisma.storedEmail.updateMany({
-        where: { id, userId, automaticAnalysisRetries: { gt: 0 } },
+        where: { id, userId },
         data: { automaticAnalysisRetries: 0, automaticAnalysisNextAt: null },
       });
       completed++;
@@ -307,7 +348,8 @@ export async function runBasicBatch(
         },
       });
     }
-  return { completed, failed };
+  }
+  return { completed, failed, skipped };
 }
 
 /** Emails still waiting for Basic Analysis (for monitoring status). */

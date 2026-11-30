@@ -125,7 +125,9 @@ export async function POST(request: Request) {
       )
     ) {
       try {
-        await processMailbox(connection.userId, "RECOVERY");
+        await processMailbox(connection.userId, "RECOVERY", {
+          deadline: startedAt + TIME_BUDGET_MS,
+        });
         synced++;
       } catch (error) {
         failed++;
@@ -134,8 +136,13 @@ export async function POST(request: Request) {
     }
     // Retry Basic Analysis for messages whose earlier attempt failed.
     try {
-      analyzed += (await runBasic(() => runBasicBatch(connection.userId)))
-        .completed;
+      analyzed += (
+        await runBasic(() =>
+          runBasicBatch(connection.userId, undefined, undefined, {
+            deadline: startedAt + TIME_BUDGET_MS,
+          }),
+        )
+      ).completed;
     } catch (error) {
       failed++;
       errors.push(safeCode(error));

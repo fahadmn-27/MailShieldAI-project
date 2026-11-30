@@ -22,7 +22,13 @@ export type FakeGmailOptions = {
   historyStatus?: number;
   historyRetryAfter?: string;
   messageIds?: string[];
+  /** Listed in history but deleted before they can be read (404). */
+  missingIds?: string[];
   profileHistoryId?: string;
+  /** History ID returned by history.list (default "200"). */
+  historyId?: string;
+  /** Called for every request before it is answered (test hooks). */
+  onRequest?: (seen: Seen) => Promise<void> | void;
 };
 
 const b64 = (text: string) => Buffer.from(text).toString("base64url");
@@ -33,12 +39,19 @@ export function fakeGmail(options: FakeGmailOptions) {
   const server: Server = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
-    req.on("end", () => {
+    req.on("end", async () => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       const query: Record<string, string[]> = {};
       for (const [key, value] of url.searchParams)
         (query[key] ??= []).push(value);
-      seen.push({ method: req.method ?? "", path: url.pathname, query, body });
+      const entry = {
+        method: req.method ?? "",
+        path: url.pathname,
+        query,
+        body,
+      };
+      seen.push(entry);
+      await options.onRequest?.(entry);
       res.setHeader("content-type", "application/json");
       const json = (status: number, data: unknown) => {
         res.statusCode = status;
@@ -54,10 +67,10 @@ export function fakeGmail(options: FakeGmailOptions) {
           });
         }
         return json(200, {
-          history: ids.map((id) => ({
+          history: [...ids, ...(options.missingIds ?? [])].map((id) => ({
             messagesAdded: [{ message: { id, labelIds: ["INBOX"] } }],
           })),
-          historyId: "200",
+          historyId: options.historyId ?? "200",
         });
       }
       if (path.endsWith("/users/me/profile"))

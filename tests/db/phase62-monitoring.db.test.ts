@@ -55,6 +55,22 @@ const TOKENS: Record<string, Record<string, unknown>> = {
   "push-wrong-account": { aud: ENDPOINT, email: "attacker@evil.example" },
   "push-wrong-audience": { aud: "https://other.example/", email: PUSH_SA },
   "scheduler-good": { aud: SCHEDULER_AUDIENCE, email: SCHEDULER_SA },
+  "push-expired": {
+    aud: ENDPOINT,
+    email: PUSH_SA,
+    exp: Math.floor(Date.now() / 1000) - 60,
+  },
+  "push-future": {
+    aud: ENDPOINT,
+    email: PUSH_SA,
+    iat: Math.floor(Date.now() / 1000) + 3600,
+  },
+  "push-wrong-issuer": {
+    aud: ENDPOINT,
+    email: PUSH_SA,
+    iss: "https://attacker.example",
+  },
+  "push-unverified": { aud: ENDPOINT, email: PUSH_SA, email_verified: false },
 };
 const fakeVerify = (async ({
   idToken,
@@ -67,9 +83,11 @@ const fakeVerify = (async ({
   if (!claims || claims.aud !== audience) throw new Error("bad token");
   return {
     getPayload: () => ({
-      ...claims,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000),
       email_verified: true,
       iss: "https://accounts.google.com",
+      ...claims,
     }),
   };
 }) as never;
@@ -484,7 +502,7 @@ test(
       const email = await m.prisma.storedEmail.create({
         data: {
           userId,
-          source: "GMAIL",
+          source: "EML_UPLOAD",
           sender: "A <a@sender.example>",
           recipients: {},
           selectedHeaders: { returnPath: "<b@sender.example>" },
@@ -522,7 +540,11 @@ test(
         m.tier.runBasic(() =>
           m.basic.runBasicBatch(userId, undefined, backend),
         );
-      assert.deepEqual(await batch(failing), { completed: 0, failed: 1 });
+      assert.deepEqual(await batch(failing), {
+        completed: 0,
+        failed: 1,
+        skipped: 0,
+      });
       let row = await m.prisma.storedEmail.findUnique({
         where: { id: email.id },
       });
@@ -530,7 +552,7 @@ test(
       assert(row.automaticAnalysisNextAt > new Date(), "backoff scheduled");
       assert.deepEqual(
         await batch(working),
-        { completed: 0, failed: 0 },
+        { completed: 0, failed: 0, skipped: 0 },
         "not before its retry time",
       );
       assert.equal(await m.basic.basicBacklog(userId), 1, "visible as backlog");
@@ -538,7 +560,11 @@ test(
         where: { id: email.id },
         data: { automaticAnalysisNextAt: new Date(Date.now() - 1000) },
       });
-      assert.deepEqual(await batch(working), { completed: 1, failed: 0 });
+      assert.deepEqual(await batch(working), {
+        completed: 1,
+        failed: 0,
+        skipped: 0,
+      });
       row = await m.prisma.storedEmail.findUnique({ where: { id: email.id } });
       assert.equal(row.automaticAnalysisRetries, 0);
       assert.equal(await m.basic.basicBacklog(userId), 0);
@@ -546,14 +572,18 @@ test(
       const capped = await m.prisma.storedEmail.create({
         data: {
           userId,
-          source: "GMAIL",
+          source: "EML_UPLOAD",
           recipients: {},
           selectedHeaders: {},
           automaticAnalysisRetries: m.basic.BASIC_MAX_ATTEMPTS,
           expiresAt: new Date(Date.now() + 86_400_000),
         },
       });
-      assert.deepEqual(await batch(working), { completed: 0, failed: 0 });
+      assert.deepEqual(await batch(working), {
+        completed: 0,
+        failed: 0,
+        skipped: 0,
+      });
       assert.equal(
         await m.prisma.basicAssessment.count({
           where: { storedEmailId: capped.id },
@@ -604,6 +634,370 @@ test(
       const status = await m.monitor.monitoringStatusFor(userId);
       assert.equal(status.health.status, "NOT_CONNECTED");
       await assertNoEscalation(m, userId);
+    } finally {
+      restore();
+      fake.server.close();
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+/* ---------- PR #8 final review ---------- */
+
+test(
+  "concurrent and duplicate pushes produce one email, one analysis, and a correct checkpoint",
+  { skip: skipReason },
+  async () => {
+    const fake = await fakeGmail({ canary: CANARY, headers: PHISHING_HEADERS });
+    const restore = env(fake.root);
+    const m = await load();
+    const { userId, mailbox } = await connectedUser(m);
+    try {
+      const responses = await Promise.all([
+        m.pubsub.POST(push(mailbox, "150", { messageId: "dup-1" })),
+        m.pubsub.POST(push(mailbox, "150", { messageId: "dup-1" })),
+        m.pubsub.POST(push(mailbox, "151", { messageId: "dup-2" })),
+        m.pubsub.POST(push(mailbox, "152", { messageId: "dup-3" })),
+      ]);
+      // Losers of the sync lock get 503, which Pub/Sub retries.
+      for (const response of responses)
+        assert([200, 503].includes(response.status));
+      assert(responses.some((response) => response.status === 200));
+      // Pub/Sub redelivers the 503s; they are now duplicates or old.
+      for (const id of ["dup-1", "dup-2", "dup-3"]) {
+        const again = await m.pubsub.POST(
+          push(mailbox, "152", { messageId: id }),
+        );
+        assert.equal(again.status, 200);
+        assert(
+          ["DUPLICATE", "OLD", "COMPLETED"].includes(
+            (await again.json()).status,
+          ),
+        );
+      }
+      const emails = await m.prisma.storedEmail.findMany({
+        where: { userId },
+        include: { basicAssessments: true },
+      });
+      assert.equal(emails.length, 1);
+      assert.equal(emails[0].basicAssessments.length, 1, "analyzed once");
+      const connection = await m.prisma.gmailConnection.findUnique({
+        where: { userId },
+      });
+      assert.equal(connection.historyId, "200");
+      assert.equal(connection.syncInProgress, false, "lock released");
+      assertMetadataOnly(fake.seen);
+      await assertNoEscalation(m, userId);
+    } finally {
+      restore();
+      fake.server.close();
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+test(
+  "the checkpoint never moves backwards, and a stale lock from a stopped worker is recovered",
+  { skip: skipReason },
+  async () => {
+    const fake = await fakeGmail({
+      canary: CANARY,
+      headers: PHISHING_HEADERS,
+      historyId: "200",
+    });
+    const restore = env(fake.root);
+    const m = await load();
+    // Checkpoint 500 is newer than what Gmail reports (200); a previous
+    // worker died holding the lock.
+    const { userId } = await connectedUser(m, {
+      historyId: "500",
+      syncInProgress: true,
+      syncLockUntil: new Date(Date.now() - 1000),
+    });
+    try {
+      const result = await m.monitor.processMailbox(userId, "PUSH");
+      assert.equal(result.imported, 1);
+      const connection = await m.prisma.gmailConnection.findUnique({
+        where: { userId },
+      });
+      assert.equal(connection.historyId, "500", "not moved back to 200");
+      assert.equal(connection.syncInProgress, false);
+    } finally {
+      restore();
+      fake.server.close();
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+test(
+  "a message deleted before it is read is skipped; partial syncs keep the rest pending until done",
+  { skip: skipReason },
+  async () => {
+    const fake = await fakeGmail({
+      canary: CANARY,
+      headers: PHISHING_HEADERS,
+      messageIds: ["msg-a", "msg-b", "msg-c"],
+      missingIds: ["msg-gone"],
+    });
+    const restore = env(fake.root);
+    const m = await load();
+    const { userId } = await connectedUser(m);
+    try {
+      // A run that hits its deadline before starting keeps everything pending.
+      const first = await m.monitor.processMailbox(userId, "PUSH", {
+        deadline: Date.now() - 1,
+      });
+      assert.equal(first.imported, 0);
+      assert.equal(first.hasMore, true);
+      let connection = await m.prisma.gmailConnection.findUnique({
+        where: { userId },
+      });
+      assert.deepEqual(connection.pendingMessageIds, [
+        "msg-a",
+        "msg-b",
+        "msg-c",
+        "msg-gone",
+      ]);
+      assert.equal(connection.historyId, "100", "checkpoint not advanced");
+      // The next run finishes; the deleted message does not block the mailbox.
+      const second = await m.monitor.processMailbox(userId, "PUSH");
+      assert.equal(second.imported, 3);
+      assert.equal(second.hasMore, false);
+      connection = await m.prisma.gmailConnection.findUnique({
+        where: { userId },
+      });
+      assert.deepEqual(connection.pendingMessageIds, []);
+      assert.equal(connection.historyId, "200");
+      const emails = await m.prisma.storedEmail.findMany({
+        where: { userId },
+        include: { basicAssessments: true },
+      });
+      assert.deepEqual(emails.map((item: any) => item.gmailMessageId).sort(), [
+        "msg-a",
+        "msg-b",
+        "msg-c",
+      ]);
+      assert(emails.every((item: any) => item.basicAssessments.length === 1));
+      assertMetadataOnly(fake.seen);
+      await assertNoEscalation(m, userId);
+    } finally {
+      restore();
+      fake.server.close();
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+test(
+  "concurrent Basic Analysis of the same emails runs once per email; leases from stopped workers expire",
+  { skip: skipReason },
+  async () => {
+    const m = await load();
+    const userId = uniqueId("user");
+    await m.prisma.user.create({
+      data: { id: userId, email: `${userId}@example.test` },
+    });
+    try {
+      const make = (extra: Record<string, unknown> = {}) =>
+        m.prisma.storedEmail.create({
+          data: {
+            userId,
+            source: "EML_UPLOAD",
+            sender: "A <a@sender.example>",
+            recipients: {},
+            selectedHeaders: {},
+            expiresAt: new Date(Date.now() + 86_400_000),
+            ...extra,
+          },
+        });
+      const emails = [await make(), await make(), await make()];
+      const ids = emails.map((item: any) => item.id);
+      await Promise.all([
+        m.tier.runBasic(() => m.basic.runBasicBatch(userId, ids)),
+        m.tier.runBasic(() => m.basic.runBasicBatch(userId, ids)),
+        m.tier.runBasic(() => m.basic.runBasicBatch(userId)),
+      ]);
+      for (const id of ids)
+        assert.equal(
+          await m.prisma.basicAssessment.count({
+            where: { storedEmailId: id },
+          }),
+          1,
+        );
+      // A lease left by a stopped worker blocks only until it expires.
+      const leased = await make({
+        automaticAnalysisNextAt: new Date(Date.now() + 120_000),
+      });
+      await m.tier.runBasic(() => m.basic.runBasicBatch(userId));
+      assert.equal(
+        await m.prisma.basicAssessment.count({
+          where: { storedEmailId: leased.id },
+        }),
+        0,
+      );
+      await m.prisma.storedEmail.update({
+        where: { id: leased.id },
+        data: { automaticAnalysisNextAt: new Date(Date.now() - 1000) },
+      });
+      await m.tier.runBasic(() => m.basic.runBasicBatch(userId));
+      assert.equal(
+        await m.prisma.basicAssessment.count({
+          where: { storedEmailId: leased.id },
+        }),
+        1,
+      );
+      // A deadline in the past starts nothing; the email stays in the backlog.
+      const late = await make();
+      const result = await m.tier.runBasic(() =>
+        m.basic.runBasicBatch(userId, [late.id], undefined, {
+          deadline: Date.now() - 1,
+        }),
+      );
+      assert.deepEqual(result, { completed: 0, failed: 0, skipped: 1 });
+      assert.equal(await m.basic.basicBacklog(userId), 1);
+    } finally {
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+test(
+  "disconnecting stops in-flight syncs, queued retries, pushes, and pending Deep Checks",
+  { skip: skipReason },
+  async () => {
+    let disconnect: (() => Promise<void>) | null = null;
+    const fake = await fakeGmail({
+      canary: CANARY,
+      headers: PHISHING_HEADERS,
+      messageIds: ["msg-1", "msg-2", "msg-3"],
+      // The user disconnects while the first message is being read.
+      onRequest: async (seen) => {
+        if (/\/messages\/msg-1$/.test(seen.path) && disconnect) {
+          const run = disconnect;
+          disconnect = null;
+          await run();
+        }
+      },
+    });
+    const restore = env(fake.root);
+    const m = await load();
+    const { load: loadModule } = await loadServerModules();
+    const { disconnectGmail } = await loadModule("lib/gmail/disconnect.ts");
+    const authz = await loadModule("lib/deep-check/authorization.ts");
+    const { userId, mailbox } = await connectedUser(m);
+    const out = captureEgress();
+    try {
+      // A queued Basic retry and a pending Deep Check exist before disconnecting.
+      const queued = await m.prisma.storedEmail.create({
+        data: {
+          userId,
+          source: "GMAIL",
+          gmailConnectionId: (
+            await m.prisma.gmailConnection.findUnique({ where: { userId } })
+          ).id,
+          gmailMessageId: "queued-1",
+          recipients: {},
+          selectedHeaders: {},
+          automaticAnalysisRetries: 1,
+          automaticAnalysisNextAt: new Date(Date.now() - 1000),
+          expiresAt: new Date(Date.now() + 86_400_000),
+        },
+      });
+      const pending = await authz.createDeepCheckAuthorization(
+        userId,
+        queued.id,
+        {
+          allowUrlSubmission: false,
+          allowFileUpload: false,
+        },
+      );
+      disconnect = async () => {
+        await disconnectGmail(userId);
+      };
+      await assert.rejects(
+        () => m.monitor.processMailbox(userId, "PUSH"),
+        /GMAIL_NOT_CONNECTED/,
+        "the in-flight sync stops",
+      );
+      const connection = await m.prisma.gmailConnection.findUnique({
+        where: { userId },
+      });
+      assert.equal(connection.status, "DISCONNECTED");
+      assert.equal(connection.historyId, "100", "checkpoint not advanced");
+      assert.equal(
+        await m.prisma.storedEmail.count({
+          where: { userId, gmailMessageId: { in: ["msg-2", "msg-3"] } },
+        }),
+        0,
+        "no further message read after disconnecting",
+      );
+      // Queued retries are skipped.
+      const batch = await m.tier.runBasic(() => m.basic.runBasicBatch(userId));
+      assert.equal(batch.completed, 0);
+      assert.equal(
+        await m.prisma.basicAssessment.count({
+          where: { storedEmailId: queued.id },
+        }),
+        0,
+      );
+      // The scheduler does not pick the mailbox up.
+      const response = await m.maintenance.POST(
+        new Request("http://127.0.0.1:3000/api/gmail/maintenance", {
+          method: "POST",
+          headers: { authorization: `Bearer ${CRON_SECRET}` },
+        }),
+      );
+      const body = await response.json();
+      assert.equal(body.checked, 0);
+      // Pushes are ignored and the Deep Check authorization is revoked.
+      const ignored = await m.pubsub.POST(push(mailbox, "160"));
+      assert.equal((await ignored.json()).status, "IGNORED");
+      assert.equal(await authz.validAuthorization(pending.id), null);
+      assert(fake.seen.some((item) => item.path.endsWith("/users/me/stop")));
+      // The only outbound call is Google's token revocation endpoint.
+      assert(
+        out.egress.every((url) =>
+          url.startsWith("https://oauth2.googleapis.com/revoke"),
+        ),
+      );
+      // Nothing new was started (the one authorization was created by the test).
+      assert.equal(await m.prisma.playbookRun.count({ where: { userId } }), 0);
+      assert.equal(
+        await m.prisma.analysisReport.count({ where: { userId } }),
+        0,
+      );
+      assert.equal(await m.prisma.emailContent.count({ where: { userId } }), 0);
+    } finally {
+      out.restore();
+      restore();
+      fake.server.close();
+      await m.prisma.user.delete({ where: { id: userId } }).catch(() => {});
+    }
+  },
+);
+
+test(
+  "expired, future-dated, and foreign tokens are rejected by the webhook",
+  { skip: skipReason },
+  async () => {
+    const fake = await fakeGmail({ canary: CANARY, headers: PHISHING_HEADERS });
+    const restore = env(fake.root);
+    const m = await load();
+    const { userId, mailbox } = await connectedUser(m);
+    try {
+      for (const token of [
+        "push-expired",
+        "push-future",
+        "push-wrong-issuer",
+        "push-unverified",
+      ])
+        assert.equal(
+          (await m.pubsub.POST(push(mailbox, "150", { token }))).status,
+          401,
+          token,
+        );
+      assert.equal(gmailCalls(fake.seen), 0);
     } finally {
       restore();
       fake.server.close();

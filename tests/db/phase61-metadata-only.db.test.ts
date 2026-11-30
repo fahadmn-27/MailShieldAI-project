@@ -223,10 +223,15 @@ async function monitoredUser(
   });
   // A legacy (pre-6.1) email whose plain-text body holds the canary. It must
   // stay out of automatic processing.
+  const connection = await prisma.gmailConnection.findUnique({
+    where: { userId },
+  });
   const legacy = await prisma.storedEmail.create({
     data: {
       userId,
       source: "GMAIL",
+      gmailConnectionId: connection.id,
+      gmailMessageId: "legacy-1",
       sender: "Old <old@legacy.example>",
       subject: "Legacy message",
       recipients: {},
