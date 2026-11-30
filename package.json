@@ -11,6 +11,8 @@
     "test:db": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx --test --test-concurrency=1 tests/db/*.test.ts",
     "test:security-matrix": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/security-matrix.e2e.ts",
     "test:e2e": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/two-tier.e2e.ts",
+    "test:e2e:firefox": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/two-tier.e2e.ts --browser=firefox",
+    "test:e2e:webkit": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx tests/e2e/two-tier.e2e.ts --browser=webkit",
     "lint": "eslint .",
     "evaluate": "tsx scripts/evaluate.ts",
     "evaluate:playbook": "tsx scripts/playbook-eval.ts",

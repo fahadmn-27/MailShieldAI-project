@@ -262,11 +262,15 @@ test(
         },
         rssGrowthMb: Math.round((process.memoryUsage().rss - rssBefore) / 1e6),
       };
-      mkdirSync("evaluation/benchmarks/phase7", { recursive: true });
-      writeFileSync(
-        "evaluation/benchmarks/phase7/load-local.json",
-        `${JSON.stringify(report, null, 2)}\n`,
-      );
+      // The recorded result is only rewritten on request, so ordinary test
+      // runs never replace the historical artifact.
+      if (process.env.PHASE7_RECORD_LOAD === "1") {
+        mkdirSync("evaluation/benchmarks/phase7", { recursive: true });
+        writeFileSync(
+          "evaluation/benchmarks/phase7/load-local.json",
+          `${JSON.stringify(report, null, 2)}\n`,
+        );
+      }
       console.log(`# load: ${JSON.stringify(report)}`);
       assert.equal(basicErrors, 0);
       assert.equal(

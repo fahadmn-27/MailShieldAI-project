@@ -1,0 +1,10 @@
+{
+  "tier": "AUTOMATED (local production build, fake Gmail, local database)",
+  "browser": "webkit",
+  "version": "26.6",
+  "result": "PASS",
+  "pagesChecked": 7,
+  "accessibilityViolations": 0,
+  "browserErrors": 0,
+  "gmailCallsDuringBrowsing": 0
+}
