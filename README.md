@@ -10,7 +10,7 @@ The AI Playbook Agent needs fewer model calls and much less context, without cha
   - estimated cost −50%
   - time to verdict 39 s → 24 s
   - identical verdicts, evidence, gaps, and external calls
-- **Estimated live** (projection from the recorded run, not measured): 116.5 s → 33–68 s, 40 → 11–16 calls, 212k → 55–90k tokens, $0.078 → $0.020–0.033.
+- **Live benchmark** (one completed run, same synthetic email, cold lookup cache): MALICIOUS_PHISHING with evidence and gaps identical to the baseline; 116.5 s → 93.9 s (81.0 s to the validated verdict), 40 → 14 model calls, 212k → 73k tokens, $0.0781 → $0.0332 on the same conservative basis ($0.0106 actual off-peak). **The 20–35 s latency target was not achieved**, and the full Deep Check latency (about 94 s) is derived from separately measured engines, not measured end to end. Bottlenecks and next steps are in the report.
 - **How:** the backend pre-collects each stage's local inventory before the agent's first turn (external lookups and every decision stay with the agent); independent tool calls in a turn run concurrently; the model gets compact, structured context while storage keeps the full evidence and audit trail; the verdict is published as soon as the verdict stage completes ("Verdict ready · report in progress"); the Playbook and Behavioral AI run concurrently.
 - `PLAYBOOK_AGENT_TUNING=baseline` restores the previous agent behaviour. `npm run benchmark:performance` reproduces the comparison. Migration `20261205000000_playbook_verdict_at` is additive. Risk Engine `risk-1.3.0` accepts a published verdict.
 - A live benchmark needs your approval; see the report for its estimated cost against the remaining budget.

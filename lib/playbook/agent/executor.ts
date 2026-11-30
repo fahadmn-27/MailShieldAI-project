@@ -202,6 +202,7 @@ export function createAgentStageExecutor(
       nextStepRationale: string;
     } | null = null;
     let completeAttempts = 0;
+    let decisionAsProposed: string | null = null;
     const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
     const event = (type: string, detail: Record<string, unknown>) =>
       context.recordEvent?.(type, type.startsWith("TOOL") ? "TOOL" : "AGENT", {
@@ -722,9 +723,20 @@ export function createAgentStageExecutor(
         return reject(call, turn, "VERDICT_NOT_SUBMITTED", {
           note: "Call submit_verdict first.",
         });
-      completion = args;
+      // A stage without a decision question has no decision to make: the
+      // backend records NOT_APPLICABLE deterministically, whatever the model
+      // sent, and keeps the model's answer for the audit trail.
+      const decision = stage.decision ? args.decision : "NOT_APPLICABLE";
+      if (decision !== args.decision) decisionAsProposed = args.decision;
+      completion = { ...args, decision };
       accept();
-      event("AGENT_STAGE_COMPLETED", { decision: args.decision, unrecorded });
+      event("AGENT_STAGE_COMPLETED", {
+        decision,
+        ...(decision !== args.decision
+          ? { decisionAsProposed: args.decision }
+          : {}),
+        unrecorded,
+      });
       return {
         callId: call.id,
         isError: false,
@@ -920,6 +932,7 @@ export function createAgentStageExecutor(
         prefetchedCalls: calls.filter((item) => item.by === "SYSTEM").length,
         stageSummary: finalCompletion?.summary ?? null,
         decision: finalCompletion?.decision ?? "UNKNOWN",
+        ...(decisionAsProposed ? { decisionAsProposed } : {}),
         nextStepRationale: finalCompletion?.nextStepRationale ?? null,
         endReason,
         toolCalls: calls.slice(0, 60),

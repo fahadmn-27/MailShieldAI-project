@@ -744,3 +744,123 @@ test("DeepSeek thinking mode: reasoning_content is replayed to the provider but 
     server.close();
   }
 });
+
+test("stages without a decision question record NOT_APPLICABLE deterministically; real decisions are kept", async () => {
+  const scenario = byId("phishing");
+  const complete = (decision: string) =>
+    c("complete_stage", {
+      summary: "Done.",
+      decision,
+      nextStepRationale: "Recorded.",
+    });
+  const records = (stageOrdinal: number) =>
+    stageByOrdinal(PHISHING_PLAYBOOK, stageOrdinal).requiredActions.map(
+      (action) =>
+        c("record_action", {
+          actionId: action.id,
+          outcome: "NOT_PERFORMED",
+          reason: "TOOL_ERROR",
+          assessment: "INCONCLUSIVE",
+          summary: "Not run in this test.",
+          evidenceRefs: [],
+        }),
+    );
+  // Stage 1 has no decision question: the model's YES is not recorded.
+  const events: { type: string; detail: Record<string, unknown> }[] = [];
+  const intake = await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 1),
+    new Replay([[...records(1), complete("YES")]]),
+    scenarioBackend(scenario),
+  )({
+    ...scenarioContext(scenario),
+    priorStages: [],
+    recordEvent: (type, _actor, detail) => events.push({ type, detail }),
+  });
+  assert.equal(intake.output.decision, "NOT_APPLICABLE");
+  assert.equal(intake.output.decisionAsProposed, "YES", "kept for audit");
+  const completed = events.find((e) => e.type === "AGENT_STAGE_COMPLETED")!;
+  assert.equal(completed.detail.decision, "NOT_APPLICABLE");
+  assert.equal(completed.detail.decisionAsProposed, "YES");
+  // Stage 3 asks "Are the headers authentic and aligned?": NO is kept.
+  const header = await createAgentStageExecutor(
+    stageByOrdinal(PHISHING_PLAYBOOK, 3),
+    new Replay([[...records(3), complete("NO")]]),
+    scenarioBackend(scenario),
+  )({ ...scenarioContext(scenario), priorStages: [] });
+  assert.equal(header.output.decision, "NO");
+  assert.equal("decisionAsProposed" in header.output, false);
+});
+
+test("normalizing decisions changes no verdict, evidence, or gap on any of the 11 scenarios", async () => {
+  for (const scenario of SCENARIOS) {
+    const run = async (sayYes: boolean) => {
+      const scripted = new ScriptedAnalystProvider();
+      // A model that answers YES for every stage, with or without a question.
+      const provider: AgentModelProvider = {
+        provider: "scripted",
+        model: "reference-policy-1",
+        rates: scripted.rates,
+        startSession: (system, tools) => {
+          const session = scripted.startSession(system, tools);
+          return {
+            next: async (input) => {
+              const step = await session.next(input);
+              if (!sayYes) return step;
+              return {
+                ...step,
+                toolCalls: step.toolCalls.map((call) =>
+                  call.name === "complete_stage"
+                    ? {
+                        ...call,
+                        args: {
+                          ...(call.args as Record<string, unknown>),
+                          decision: "YES",
+                        },
+                      }
+                    : call,
+                ),
+              };
+            },
+          };
+        },
+      };
+      const result = await runInvestigationInMemory(
+        scenarioContext(scenario),
+        createAgentExecutors(
+          PHISHING_PLAYBOOK.stages,
+          provider,
+          scenarioBackend(scenario),
+        ),
+      );
+      return {
+        verdict: result.verdict,
+        evidence: result.stages
+          .flatMap((stage) =>
+            stage.evidence.map(
+              (item) => `${item.dedupKey}:${item.observation}`,
+            ),
+          )
+          .sort(),
+        gaps: result.mandatoryGaps
+          .map((gap) => `${gap.stageId}.${gap.actionId}:${gap.reason}`)
+          .sort(),
+        noQuestionDecisions: result.stages
+          .filter(
+            (stage) =>
+              !PHISHING_PLAYBOOK.stages.find((s) => s.id === stage.stageId)!
+                .decision,
+          )
+          .map((stage) => (stage.output as { decision: string }).decision),
+      };
+    };
+    const normal = await run(false);
+    const yes = await run(true);
+    assert.equal(yes.verdict, normal.verdict, scenario.id);
+    assert.deepEqual(yes.evidence, normal.evidence, scenario.id);
+    assert.deepEqual(yes.gaps, normal.gaps, scenario.id);
+    assert(
+      yes.noQuestionDecisions.every((d) => d === "NOT_APPLICABLE"),
+      scenario.id,
+    );
+  }
+});
