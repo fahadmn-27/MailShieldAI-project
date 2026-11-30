@@ -6,7 +6,8 @@ Automatic analysis is now **metadata-only**. New Gmail messages get a **Basic An
 
 - Enforcement, the exposure review, the legacy-data strategy, and who can see what: [`docs/two-tier-architecture.md`](docs/two-tier-architecture.md).
 - Google permission test for the team (no cost, dedicated test account): [`docs/oauth-permission-test.md`](docs/oauth-permission-test.md) and `scripts/oauth-scope-probe.ts`.
-- Migration `20261203000000_two_tier_separation` is additive. Existing plain-text bodies are untouched; `scripts/encrypt-legacy-content.ts` (dry run by default) can encrypt them only with explicit approval.
+- **Deployment prerequisite (unresolved):** the Google permission test has not been run with a real test account. Until it is, metadata-only access is enforced by MailShield's code only, not by Google.
+- Migrations `20261203000000_two_tier_separation` and `20261203010000_deep_check_scope` are additive. Existing plain-text bodies are untouched; `scripts/encrypt-legacy-content.ts` (dry run by default) can encrypt them only with explicit approval.
 
 ## Phase 6: investigation interface
 

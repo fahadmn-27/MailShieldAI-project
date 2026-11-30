@@ -89,10 +89,19 @@ export async function startDeepCheck(
   emailId: string,
   options: DeepCheckOptions,
 ) {
-  const authorization = await createDeepCheckAuthorization(userId, emailId, {
-    allowUrlSubmission: options.allowUrlSubmission,
-    allowFileUpload: options.allowFileUpload,
-  });
+  const authorization = await createDeepCheckAuthorization(
+    userId,
+    emailId,
+    {
+      allowUrlSubmission: options.allowUrlSubmission,
+      allowFileUpload: options.allowFileUpload,
+    },
+    options.behavioral && options.playbook
+      ? "FULL"
+      : options.playbook
+        ? "PLAYBOOK_ONLY"
+        : "BEHAVIORAL_ONLY",
+  );
   return withDeepCheck(authorization.id, { userId, emailId }, async () => {
     const content = await ensureEmailContent(userId, emailId);
     let behavioral: "COMPLETED" | "SKIPPED_NO_CONSENT" | "SKIPPED" | "FAILED" =

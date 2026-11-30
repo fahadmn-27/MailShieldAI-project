@@ -41,11 +41,60 @@ Google-enforced restrictions are not assumed. MailShield currently holds one Gma
 | Content-derived evidence  | `AnalysisEvidence`, `PlaybookEvidence`, and `RiskAssessment` can hold short quotes.                                          | Accepted: created only by a Deep Check, owner-only, deleted with the email.                            |
 | Agent verdict rationale   | Short explanation shown in the report.                                                                                       | Accepted: part of the Deep Check report.                                                               |
 
+## Deep Check authorization rules (final review)
+
+- **Bound to one user, one email, and one request.** The record stores the owner, the email, the consent flags, and a scope: `FULL` (Run Deep Check: Behavioral AI and Playbook), `BEHAVIORAL_ONLY` (Analyze button), or `PLAYBOOK_ONLY` (Start investigation).
+- **Single use.** It runs the Behavioral AI at most once (`behavioralUsedAt`) and starts at most one Playbook run (unique `PlaybookRun.deepCheckAuthorizationId`). Asking again while that run is active returns the same run; after it ends, a new user request is needed (`DEEP_CHECK_AUTHORIZATION_USED`).
+- **Never automatic.** Automatic work (`BASIC` tier) cannot create one (`DEEP_CHECK_REQUIRES_USER`), and no automatic module can import the Deep Check code (import-graph test).
+- **Expiry (24 hours) and revocation take effect immediately.** The record is re-read from the database before every Gmail content fetch, every content read, every raw-message read, the Behavioral AI call, every agent model call, and every Playbook stage, including stages resumed by the maintenance worker. The run then stops with `DEEP_CHECK_AUTHORIZATION_REQUIRED`. Content already fetched stays encrypted under the normal retention and can still be shown to its owner, but it is not analyzed or sent anywhere again.
+
+## Reported versus verified authentication
+
+Basic Analysis stores both, separately, in `authentication`:
+
+| Method | Reported (receiving server's `Authentication-Results`) | Independently verified in Basic Analysis                                      |
+| ------ | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| SPF    | Yes                                                    | Yes, with lookup consent: re-evaluated from the connecting IP and Return-Path |
+| DKIM   | Yes                                                    | **No.** DKIM signs the body, which Basic Analysis never reads.                |
+| DMARC  | Yes                                                    | **No.** DMARC depends on DKIM.                                                |
+
+`reportedBy` is `mx.google.com` only when the topmost header was written by Google's receiving server; otherwise it is "unverified header". In scoring, reported results use the low `REPORTED` weights and verified SPF the `VERIFIED` ones. Full DKIM and DMARC verification happens only in a Deep Check, where the Playbook verifies the original message.
+
+## Keeping Basic and Deep Check results apart
+
+| Where              | Basic Analysis                                                  | Deep Check                                                                                 |
+| ------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Storage            | `BasicAssessment` (`tier: BASIC_METADATA`, `preliminary: true`) | `AnalysisReport`, `PlaybookRun`, `EmailContent`                                            |
+| Risk assessment    | `coverage: METADATA_ONLY`                                       | `coverage: CONTENT_ANALYZED`                                                               |
+| API responses      | Basic result and risk carry the fields above                    | Run view (Phase 6), risk with `CONTENT_ANALYZED`                                           |
+| Gmail labels (6.3) | MailShield / Low Risk, Suspicious, High Risk, Inconclusive      | Same severity labels plus **MailShield / Deep Checked**; Malicious only after a Deep Check |
+
+## Canary coverage
+
+| Area                        | Test                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Database records and caches | Every text and JSON column of every table is scanned (cache included)                                         |
+| Application logs            | All `console` output is captured during automatic work                                                        |
+| API responses               | Maintenance route response; data behind the risk and run endpoints                                            |
+| Outbound requests           | Global `fetch` (AI providers, threat intelligence) is recorded; Gmail requests are checked by the fake server |
+| Background jobs             | The maintenance route runs end to end                                                                         |
+| Automatic sync and recovery | Push sync, and expired-history recovery (404)                                                                 |
+| Home page                   | Import graph of `app/page.tsx` cannot reach content or AI modules                                             |
+| Legacy plain-text rows      | Seeded with the canary; automatic work derives nothing from them                                              |
+| Indirect helpers            | Static scan of every module reachable from automatic code                                                     |
+
+The home page is checked statically because rendering it needs a signed-in session.
+
+## Deployment prerequisite: Google permission test
+
+**Unresolved.** Google-enforced content isolation has not been verified. Until the team runs `docs/oauth-permission-test.md` with a real test account and the results are reviewed, MailShield must be described as enforcing metadata-only access **in its own code**, not through Google permissions. The test is a prerequisite for any deployment of Phase 6.1 and later.
+
 ## Existing plain-text bodies (migration and retention)
 
 Emails imported before Phase 6.1 still hold their body in plain text in `StoredEmail.plainTextBody`. The Phase 6.1 migration is additive only: it does not change, move, or delete any existing row.
 
 - **Without any action:** these rows are no longer read by automatic analysis, and they are deleted by the existing 30-day retention. Every legacy row is gone at most 30 days after its import.
+- **Excluded from automatic processing:** Basic Analysis selects only metadata columns, broad queries omit the content columns, and the Risk Engine uses content only inside a Deep Check. A test seeds a legacy row with a canary and confirms automatic work derives nothing from it.
 - **Optional, needs your approval:** `scripts/encrypt-legacy-content.ts` moves each legacy body into the encrypted table and clears the plain-text columns, one email per transaction. Run without flags it is a dry run that prints only counts and expiry dates. It changes data only with `--apply --confirm=ENCRYPT_LEGACY_CONTENT`. It was not run against any production database.
 - **Optional, needs your approval:** deleting legacy content early (for example with the existing "delete stored emails" control) is also possible but removes the user's reports with it.
 

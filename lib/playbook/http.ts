@@ -17,6 +17,7 @@ const STATUS: Record<string, number> = {
   ACTION_NOT_FOUND: 404,
   ACTION_ALREADY_DECIDED: 409,
   DEEP_CHECK_AUTHORIZATION_REQUIRED: 403,
+  DEEP_CHECK_AUTHORIZATION_USED: 409,
 };
 
 /** Signed-in user for Playbook routes; mutations also require a same-origin request. */

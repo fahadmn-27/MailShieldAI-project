@@ -537,7 +537,8 @@ model PlaybookRun {
   allowUrlSubmission  Boolean            @default(false)
   allowFileUpload     Boolean            @default(false)
   /// The Deep Check authorization this run reads content under (Phase 6.1).
-  deepCheckAuthorizationId String?
+  /// Unique: one authorization starts at most one investigation.
+  deepCheckAuthorizationId String?       @unique
   createdAt         DateTime           @default(now())
   startedAt         DateTime?
   completedAt       DateTime?
@@ -701,6 +702,11 @@ model DeepCheckAuthorization {
   id                 String      @id @default(cuid())
   userId             String
   storedEmailId      String
+  /// What the user asked for: FULL (Behavioral AI + Playbook),
+  /// BEHAVIORAL_ONLY (Analyze button), or PLAYBOOK_ONLY (Start investigation).
+  scope              String      @default("FULL")
+  /// Set when the Behavioral AI has run under this authorization (single use).
+  behavioralUsedAt   DateTime?
   allowUrlSubmission Boolean     @default(false)
   allowFileUpload    Boolean     @default(false)
   createdAt          DateTime    @default(now())

@@ -361,3 +361,67 @@ test("stored Playbook output keeps tool names and outcomes but not model text or
   ]);
   assert.equal(stored.decision, "YES");
 });
+
+/* ---------- Review: reported vs verified authentication; tier labels ---------- */
+
+test("Basic Analysis separates reported from verified authentication and never claims DKIM verification", () => {
+  const withSpf = analyzeMetadata(
+    basicInput({
+      lookups: {
+        senderIp: "8.8.4.4",
+        results: [
+          {
+            kind: "SPF",
+            target: "sender.example",
+            status: "OK",
+            verdict: "PASS",
+            source: "dns",
+          },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual(withSpf.authentication.spf, {
+    reported: "PASS",
+    verified: "PASS",
+  });
+  assert.equal(withSpf.authentication.dkim.reported, "PASS");
+  assert.equal(withSpf.authentication.dkim.verified, "NOT_VERIFIED");
+  assert.match(withSpf.authentication.dkim.note, /body/);
+  assert.equal(withSpf.authentication.dmarc.verified, "NOT_VERIFIED");
+  assert.equal(withSpf.authentication.reportedBy, "mx.google.com");
+  assert(
+    withSpf.checked.some((line) => /not independently verified/.test(line)),
+  );
+  assert(
+    withSpf.notChecked.some((line) =>
+      /DKIM signature re-verification/.test(line),
+    ),
+  );
+  // The scored evidence keeps the tiers apart: DKIM is REPORTED, SPF VERIFIED.
+  const tier = (key: string) =>
+    withSpf.findings.find((item) => item.key === key)?.tier;
+  assert.equal(tier("auth:spf"), "VERIFIED");
+  assert.equal(tier("auth:dkim"), "REPORTED");
+  assert.equal(tier("auth:dmarc"), "REPORTED");
+
+  const noLookup = analyzeMetadata(basicInput());
+  assert.equal(noLookup.authentication.spf.verified, "NOT_PERFORMED");
+  const forged = analyzeMetadata(
+    basicInput({
+      selectedHeaders: {
+        authenticationResults: "evil.example; spf=pass; dkim=pass; dmarc=pass",
+        messageId: null,
+        returnPath: null,
+      },
+    }),
+  );
+  assert.equal(forged.authentication.reportedBy, "unverified header");
+});
+
+test("Basic results are labelled metadata-only and preliminary everywhere they are stored", () => {
+  const result = analyzeMetadata(basicInput());
+  assert.equal(result.tier, "BASIC_METADATA");
+  assert.equal(result.preliminary, true);
+  assert(!("verdict" in result), "no Deep Check verdict field");
+});

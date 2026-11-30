@@ -1,6 +1,10 @@
 import "server-only";
 import { prisma } from "../db";
-import { enterDeepCheckUnchecked, currentTier } from "../tier-context";
+import {
+  assertDeepCheck,
+  currentTier,
+  enterDeepCheckUnchecked,
+} from "../tier-context";
 
 /*
  * Deep Check authorization: the user's explicit request to fully analyze one
@@ -10,10 +14,21 @@ import { enterDeepCheckUnchecked, currentTier } from "../tier-context";
  */
 export const DEEP_CHECK_AUTHORIZATION_HOURS = 24;
 
+/**
+ * What the user explicitly asked for. One authorization covers exactly that
+ * request: at most one Behavioral AI analysis and at most one Playbook run.
+ */
+export type DeepCheckScope = "FULL" | "BEHAVIORAL_ONLY" | "PLAYBOOK_ONLY";
+export const SCOPE_ALLOWS = {
+  behavioral: ["FULL", "BEHAVIORAL_ONLY"],
+  playbook: ["FULL", "PLAYBOOK_ONLY"],
+} as const;
+
 export async function createDeepCheckAuthorization(
   userId: string,
   emailId: string,
   consent: { allowUrlSubmission: boolean; allowFileUpload: boolean },
+  scope: DeepCheckScope = "FULL",
 ) {
   // Automatic work can never create a Deep Check.
   if (currentTier()?.kind === "BASIC")
@@ -27,6 +42,7 @@ export async function createDeepCheckAuthorization(
     data: {
       userId,
       storedEmailId: emailId,
+      scope,
       allowUrlSubmission: consent.allowUrlSubmission === true,
       allowFileUpload: consent.allowFileUpload === true,
       expiresAt: new Date(
@@ -77,4 +93,41 @@ export async function withDeepCheck<T>(
     },
     work,
   );
+}
+
+/**
+ * Re-checks, against the database, that the current Deep Check is still
+ * authorized for this email: not expired, not revoked, owner unchanged.
+ * Called before every content fetch, content read, and AI call, so expiry or
+ * revocation stops work even in the middle of an investigation.
+ */
+export async function assertActiveDeepCheck(
+  userId: string,
+  emailId: string,
+  operation: string,
+) {
+  const tier = assertDeepCheck(userId, emailId, operation);
+  const record = await validAuthorization(tier.authorizationId, {
+    userId,
+    emailId,
+  });
+  if (!record) throw new Error("DEEP_CHECK_AUTHORIZATION_REQUIRED");
+  return record;
+}
+
+/**
+ * Uses the authorization's single Behavioral AI analysis. Throws if the user
+ * did not ask for one, or if it has already been used.
+ */
+export async function consumeBehavioral(userId: string, emailId: string) {
+  const record = await assertActiveDeepCheck(userId, emailId, "behavioral");
+  const used = await prisma.deepCheckAuthorization.updateMany({
+    where: {
+      id: record.id,
+      behavioralUsedAt: null,
+      scope: { in: [...SCOPE_ALLOWS.behavioral] },
+    },
+    data: { behavioralUsedAt: new Date() },
+  });
+  if (!used.count) throw new Error("DEEP_CHECK_AUTHORIZATION_USED");
 }

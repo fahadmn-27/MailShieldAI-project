@@ -64,6 +64,12 @@ export type PlaybookInput = {
   documentationGaps: string[];
 };
 export type RiskInput = {
+  /**
+   * What the inputs covered: METADATA_ONLY when no engine read the email's
+   * content (no Behavioral report, no finished Playbook), CONTENT_ANALYZED
+   * otherwise. Reported in the output so preliminary results stay distinct.
+   */
+  coverage?: "METADATA_ONLY" | "CONTENT_ANALYZED";
   behavioral: BehavioralInput | null;
   indicator: IndicatorInput | null;
   playbook: PlaybookInput | null;
@@ -117,6 +123,7 @@ export type RiskAssessment = {
   verdict: "MALICIOUS" | "SUSPICIOUS" | "SPAM_BULK" | "BENIGN" | "INCONCLUSIVE";
   /** The score is a severity index, not a probability of phishing. */
   scoreMeaning: string;
+  coverage: "METADATA_ONLY" | "CONTENT_ANALYZED";
   confidence: {
     /** 0 to CONFIDENCE_MAX; a heuristic rating, never a calibrated probability. */
     score: number;
@@ -887,6 +894,11 @@ export function assessRisk(input: RiskInput): RiskAssessment {
     level,
     verdict,
     scoreMeaning: SCORE_MEANING,
+    coverage:
+      input.coverage ??
+      (input.behavioral || playbookStance(input.playbook) !== "NOT_RUN"
+        ? "CONTENT_ANALYZED"
+        : "METADATA_ONLY"),
     confidence: {
       score: confidenceScore,
       level: confidenceLevel,

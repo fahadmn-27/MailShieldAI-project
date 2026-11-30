@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "./db";
 import { requireEnv } from "./server-env";
 import { normalizeStoredLinks } from "./analysis/types";
-import { assertDeepCheck, assertNotBasic } from "./tier-context";
+import { assertNotBasic } from "./tier-context";
+import { assertActiveDeepCheck } from "./deep-check/authorization";
 import {
   emailContentKey,
   hostsOf,
@@ -70,7 +71,7 @@ export async function readEmailContentForDeepCheck(
   userId: string,
   emailId: string,
 ) {
-  assertDeepCheck(userId, emailId, "readEmailContent");
+  await assertActiveDeepCheck(userId, emailId, "readEmailContent");
   return read(userId, emailId);
 }
 
@@ -91,7 +92,7 @@ export async function storeEmailContent(
   source: "GMAIL" | "EML_UPLOAD",
   expiresAt: Date,
 ) {
-  assertDeepCheck(userId, emailId, "storeEmailContent");
+  await assertActiveDeepCheck(userId, emailId, "storeEmailContent");
   return writeEncrypted(userId, emailId, payload, source, expiresAt);
 }
 

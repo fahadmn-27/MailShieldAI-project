@@ -111,7 +111,12 @@ export function RiskDashboard({
     <section className="panel inv-section" aria-labelledby="risk-title">
       <div className="inv-head">
         <div>
-          <p className="eyebrow">UNIFIED RISK ASSESSMENT · {risk.version}</p>
+          <p className="eyebrow">
+            UNIFIED RISK ASSESSMENT · {risk.version}
+            {risk.coverage === "METADATA_ONLY"
+              ? " · METADATA ONLY (PRELIMINARY)"
+              : ""}
+          </p>
           <h2 id="risk-title">Risk assessment</h2>
         </div>
         {risk.humanReviewRecommended && (

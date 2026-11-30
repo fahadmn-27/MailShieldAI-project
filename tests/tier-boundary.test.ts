@@ -74,6 +74,9 @@ const AUTOMATIC_ENTRIES = [
   "lib/analysis/automatic.ts",
   "app/api/analysis/batch/route.ts",
   "app/api/gmail/import/route.ts",
+  "app/api/analysis/consent/route.ts",
+  // Loading the home page must not trigger or reach any content path.
+  "app/page.tsx",
 ];
 
 for (const entry of AUTOMATIC_ENTRIES)
@@ -155,3 +158,40 @@ function readdir(dir: string): string[] {
       : [join(dir, entry.name)],
   );
 }
+
+test("no module reachable from automatic code reads snippets, raw MIME, bodies, or attachments", () => {
+  const files = new Set<string>();
+  for (const entry of AUTOMATIC_ENTRIES)
+    for (const file of reachable(entry).keys()) files.add(file);
+  files.add("app/api/gmail/maintenance/route.ts");
+  const offenders: string[] = [];
+  for (const file of files) {
+    if (file === "lib/playbook/orchestrator.ts") continue; // authorization-gated
+    if (file.startsWith("lib/generated/")) continue; // Prisma's generated types
+    const source = readFileSync(join(ROOT, file), "utf8");
+    const checks: [RegExp, string][] = [
+      [/attachments\.get\s*\(/, "attachments.get"],
+      [/format:\s*["'](?:full|raw)["']/, "format full/raw"],
+      [/\bpayload\.parts\b|\.body\.data\b/, "MIME body parts"],
+      [/\.snippet\b/, "snippet"],
+      [/plainTextBody|extractedLinks/, "stored body or links"],
+    ];
+    for (const [pattern, label] of checks)
+      if (pattern.test(source)) offenders.push(`${file}: ${label}`);
+  }
+  // The metadata sanitizer may name these fields only to drop them, and
+  // the content-column omit list only to exclude them.
+  assert.deepEqual(
+    offenders.filter(
+      (item) =>
+        !item.startsWith("lib/gmail/metadata-core.ts: ") &&
+        item !== "lib/email-content-core.ts: stored body or links" &&
+        item !== "lib/risk/service.ts: stored body or links" &&
+        // Writes null and [] for new rows; never reads them.
+        item !== "lib/gmail/sync.ts: stored body or links" &&
+        // Type that removes the content columns from the workspace rows.
+        item !== "components/real-workspace.tsx: stored body or links",
+    ),
+    [],
+  );
+});

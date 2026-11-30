@@ -64,6 +64,17 @@ export type BasicResult = {
     tier: string | null;
   }[];
   lookups: LookupOutcome[];
+  /**
+   * Reported results come from the receiving server's Authentication-Results
+   * header. Only SPF can be re-verified from metadata; DKIM needs the body and
+   * DMARC depends on DKIM, so neither is independently verified here.
+   */
+  authentication: {
+    reportedBy: string | null;
+    spf: { reported: string; verified: string };
+    dkim: { reported: string; verified: "NOT_VERIFIED"; note: string };
+    dmarc: { reported: string; verified: "NOT_VERIFIED"; note: string };
+  };
   checked: string[];
   notChecked: string[];
   explanation: string[];
@@ -73,7 +84,8 @@ const NOT_CHECKED = [
   "Email body text (not fetched)",
   "Links in the body (not fetched)",
   "Attachments (not fetched, opened, or scanned)",
-  "DKIM signature re-verification (needs the body; Google's reported result is used)",
+  "DKIM signature re-verification (needs the body; only the reported result is used)",
+  "DMARC re-verification (depends on DKIM; only the reported result is used)",
 ];
 
 /** The IP that connected to the receiving server: the newest hop with a public IP. */
@@ -200,6 +212,7 @@ export function analyzeMetadata(input: BasicInput): BasicResult {
   // The Risk Engine scores the metadata evidence. Only its severity score and
   // evidence are used: Basic Analysis has its own preliminary classification.
   const risk = assessRisk({
+    coverage: "METADATA_ONLY",
     behavioral: null,
     indicator: {
       origin: "RECOMPUTED",
@@ -264,6 +277,34 @@ export function analyzeMetadata(input: BasicInput): BasicResult {
       item.class === "SUSPICIOUS" || item.class === "CONFIRMED_MALICIOUS",
   );
 
+  const spfLookup = input.lookups.results.find((item) => item.kind === "SPF");
+  const authentication: BasicResult["authentication"] = {
+    reportedBy: fromGoogle
+      ? "mx.google.com"
+      : input.selectedHeaders.authenticationResults
+        ? "unverified header"
+        : null,
+    spf: {
+      reported: reported.spf.result,
+      verified:
+        spfLookup?.status === "OK"
+          ? (spfLookup.verdict ?? "UNKNOWN")
+          : spfLookup?.status === "UNKNOWN"
+            ? "UNKNOWN"
+            : "NOT_PERFORMED",
+    },
+    dkim: {
+      reported: reported.dkim.result,
+      verified: "NOT_VERIFIED",
+      note: "DKIM signatures cover the message body, which Basic Analysis never reads. Run a Deep Check for independent DKIM verification.",
+    },
+    dmarc: {
+      reported: reported.dmarc.result,
+      verified: "NOT_VERIFIED",
+      note: "DMARC depends on DKIM, so it is not independently verified from metadata.",
+    },
+  };
+
   return {
     version: BASIC_VERSION,
     tier: "BASIC_METADATA",
@@ -275,11 +316,12 @@ export function analyzeMetadata(input: BasicInput): BasicResult {
     classification,
     findings,
     lookups,
+    authentication,
     checked: [
       "Sender, Reply-To, and Return-Path consistency",
       "Subject wording",
       "Received chain",
-      "Authentication results reported by the receiving server",
+      `Authentication results as reported by ${authentication.reportedBy ?? "no receiving server"} (not independently verified)`,
       ...performed.map(
         (lookup) => `${lookupName(lookup.kind)} (${lookup.source ?? "lookup"})`,
       ),

@@ -623,6 +623,8 @@ export function createAgentStageExecutor(
         endReason = "TURN_LIMIT";
         break;
       }
+      // Expiry or revocation of the Deep Check stops further AI calls.
+      if (context.assertActive) await context.assertActive();
       let step;
       try {
         step = await session.next(pending);

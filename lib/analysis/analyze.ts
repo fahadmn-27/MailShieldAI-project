@@ -20,6 +20,10 @@ import {
 } from "./types";
 import { analysisPolicyError } from "./policy";
 import { assertDeepCheck } from "../tier-context";
+import {
+  assertActiveDeepCheck,
+  consumeBehavioral,
+} from "../deep-check/authorization";
 import { readEmailContentForDeepCheck } from "../email-content";
 
 function startOfUtcDay(now = new Date()) {
@@ -92,6 +96,8 @@ export async function analyzeStoredEmail(
         "NEEDS_REVIEW",
         "PARSE_PARTIAL",
       ] as const);
+  // One Behavioral AI analysis per authorization, and only if requested.
+  await consumeBehavioral(userId, email.id);
   const acquired = await prisma.storedEmail.updateMany({
     where: { id: email.id, userId, processingStatus: { in: [...allowed] } },
     data: { processingStatus: "ANALYZING" },
@@ -116,6 +122,8 @@ export async function analyzeStoredEmail(
       headers: (email.selectedHeaders || {}) as Record<string, string | null>,
     };
     const deterministic = runDeterministicChecks(normalized);
+    // Re-checked right before content goes to the AI provider.
+    await assertActiveDeepCheck(userId, email.id, "behavioral.provider");
     const provider = options.provider || createAnalysisProvider();
     const ai = await provider.analyze(normalized, deterministic);
     const deterministicPoints = deterministicContribution(

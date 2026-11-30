@@ -1,6 +1,6 @@
 import "server-only";
 import type { GmailConnection } from "../generated/prisma/client";
-import { assertDeepCheck } from "../tier-context";
+import { assertActiveDeepCheck } from "../deep-check/authorization";
 import { gmailFor } from "./client";
 import { parseGmailMessage } from "./parser";
 
@@ -14,7 +14,11 @@ export async function fetchFullMessage(
   connection: GmailConnection,
   target: { userId: string; emailId: string; gmailMessageId: string },
 ) {
-  assertDeepCheck(target.userId, target.emailId, "gmail.messages.get(full)");
+  await assertActiveDeepCheck(
+    target.userId,
+    target.emailId,
+    "gmail.messages.get(full)",
+  );
   const gmail = await gmailFor(connection);
   const { data } = await gmail.users.messages.get({
     userId: "me",
@@ -28,7 +32,11 @@ export async function fetchRawMessage(
   connection: GmailConnection,
   target: { userId: string; emailId: string; gmailMessageId: string },
 ) {
-  assertDeepCheck(target.userId, target.emailId, "gmail.messages.get(raw)");
+  await assertActiveDeepCheck(
+    target.userId,
+    target.emailId,
+    "gmail.messages.get(raw)",
+  );
   const gmail = await gmailFor(connection);
   const { data } = await gmail.users.messages.get({
     userId: "me",

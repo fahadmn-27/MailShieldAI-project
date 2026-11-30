@@ -6,7 +6,12 @@ import { prisma } from "../db";
 import { loadRawMessage } from "../raw-message";
 import { storableOutput } from "./storable";
 import { readEmailContentForDeepCheck, hostHashesFor } from "../email-content";
-import { validAuthorization, withDeepCheck } from "../deep-check/authorization";
+import {
+  SCOPE_ALLOWS,
+  assertActiveDeepCheck,
+  validAuthorization,
+  withDeepCheck,
+} from "../deep-check/authorization";
 import { captureHeaders, type CapturedHeaders } from "../headers-core";
 import {
   PHISHING_PLAYBOOK,
@@ -187,6 +192,19 @@ export async function startPlaybookRun(
     emailId: storedEmailId,
   });
   if (!authorization) throw new Error("DEEP_CHECK_AUTHORIZATION_REQUIRED");
+  if (
+    !(SCOPE_ALLOWS.playbook as readonly string[]).includes(authorization.scope)
+  )
+    throw new Error("DEEP_CHECK_AUTHORIZATION_USED");
+  // One authorization starts at most one investigation. Asking again while
+  // that run is active returns it; after it ends, a new request is needed.
+  const prior = await prisma.playbookRun.findUnique({
+    where: { deepCheckAuthorizationId: authorization.id },
+  });
+  if (prior) {
+    if (prior.activeKey) return { run: prior, created: false };
+    throw new Error("DEEP_CHECK_AUTHORIZATION_USED");
+  }
   const choice = engineOverride ?? (await chooseEngine(userId));
   const consentUser = await prisma.user.findUnique({
     where: { id: userId },
@@ -312,6 +330,10 @@ async function buildContext(run: {
     run.userId,
     run.storedEmailId,
   );
+  // Re-checked before every model call inside the stage.
+  const assertActive = async () => {
+    await assertActiveDeepCheck(run.userId, run.storedEmailId, "agent.model");
+  };
   const done = await prisma.playbookStageRun.findMany({
     where: {
       runId: run.id,
@@ -423,6 +445,7 @@ async function buildContext(run: {
     },
     loadRaw,
     loadAttachment,
+    assertActive,
     priorStages: done.map((stage) => ({
       stageId: stage.stageId,
       status: stage.status,

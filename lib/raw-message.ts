@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "./db";
 import { requireEnv } from "./server-env";
 import { fetchRawMessage } from "./gmail/content-client";
-import { assertDeepCheck } from "./tier-context";
+import { assertActiveDeepCheck } from "./deep-check/authorization";
 import { decodeBase64UrlBytes } from "./gmail/parser";
 import {
   GMAIL_RAW_SIZE_LIMIT,
@@ -44,7 +44,7 @@ export async function loadRawMessage(
   userId: string,
   storedEmailId: string,
 ): Promise<RawMessageResult> {
-  assertDeepCheck(userId, storedEmailId, "loadRawMessage");
+  await assertActiveDeepCheck(userId, storedEmailId, "loadRawMessage");
   const now = new Date();
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: now } },

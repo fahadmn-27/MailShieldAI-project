@@ -24,10 +24,15 @@ export async function POST(request: Request) {
     if (!/^[a-z0-9]{10,40}$/i.test(emailId)) throw new Error("INVALID_REQUEST");
     // Starting an investigation is a Deep Check of this one email. Submitting
     // full URLs or uploading files needs explicit consent for this check.
-    const authorization = await createDeepCheckAuthorization(userId, emailId, {
-      allowUrlSubmission: body?.allowUrlSubmission === true,
-      allowFileUpload: body?.allowFileUpload === true,
-    });
+    const authorization = await createDeepCheckAuthorization(
+      userId,
+      emailId,
+      {
+        allowUrlSubmission: body?.allowUrlSubmission === true,
+        allowFileUpload: body?.allowFileUpload === true,
+      },
+      "PLAYBOOK_ONLY",
+    );
     const { run, created } = await startPlaybookRun(
       userId,
       emailId,
