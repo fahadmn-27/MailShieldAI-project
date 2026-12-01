@@ -1,0 +1,20 @@
+From: Contoso Library <news@contoso-library.example>
+To: demo.recipient@example.test
+Subject: December reading list and holiday opening hours
+Date: Tue, 01 Dec 2026 07:00:00 +0000
+Message-ID: <demo-04@contoso-library.example>
+Authentication-Results: mx.example.test; spf=pass smtp.mailfrom=contoso-library.example; dkim=pass header.d=contoso-library.example; dmarc=pass header.from=contoso-library.example
+List-Unsubscribe: <https://contoso-library.example/unsubscribe>
+X-MailShield-Demo: synthetic
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+[SYNTHETIC DEMO MESSAGE]
+
+Hello reader,
+
+Our December reading list is ready: https://contoso-library.example/reading/december
+The library closes at 3 pm on 24 December and reopens on 2 January.
+
+Contoso Library
+Unsubscribe: https://contoso-library.example/unsubscribe

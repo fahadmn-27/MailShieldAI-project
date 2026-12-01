@@ -1,0 +1,18 @@
+From: Dana Lee <dana.lee@university.example>
+To: demo.recipient@university.example
+Subject: Notes from today's project meeting
+Date: Tue, 01 Dec 2026 13:20:00 +0000
+Message-ID: <demo-05@university.example>
+Authentication-Results: mx.university.example; spf=pass smtp.mailfrom=university.example; dkim=pass header.d=university.example; dmarc=pass header.from=university.example
+X-MailShield-Demo: synthetic
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+[SYNTHETIC DEMO MESSAGE]
+
+Hi,
+
+Thanks for joining today. Action items: I will draft the evaluation section, and you will update the architecture diagram. Let's meet again on Thursday at 10:00 in room B12.
+
+Best,
+Dana

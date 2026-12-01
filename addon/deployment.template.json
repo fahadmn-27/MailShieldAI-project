@@ -1,0 +1,23 @@
+{
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.action",
+    "https://www.googleapis.com/auth/userinfo.email"
+  ],
+  "addOns": {
+    "common": {
+      "name": "MailShield (MVP, testing)",
+      "logoUrl": "https://www.gstatic.com/images/icons/material/system/1x/security_black_48dp.png",
+      "homepageTrigger": { "runFunction": "APP_URL/api/addon/gmail/open" }
+    },
+    "gmail": {
+      "contextualTriggers": [
+        {
+          "unconditional": {},
+          "onTriggerFunction": "APP_URL/api/addon/gmail/open"
+        }
+      ]
+    },
+    "httpOptions": { "granularOauthPermissionSupport": "OPT_IN" }
+  }
+}

@@ -1,0 +1,158 @@
+/*
+ * Phase 6.5 MVP demonstration on SYNTHETIC emails (demo/synthetic/*.eml).
+ *
+ *   DEMO_DATABASE_URL=postgresql://... npm run demo:mvp
+ *
+ * Each email goes through the same code path as the Gmail Add-on after the
+ * user's consent click (encrypted storage, Deep Check authorization with
+ * origin GMAIL_ADDON, Indicator Engine, investigation playbook, Unified Risk
+ * Engine). What is simulated, and said so in the output:
+ * - the Gmail fetch itself (the .eml bytes stand in for Gmail's raw message);
+ * - no AI provider is called: none is approved for Gmail data, and all AI keys
+ *   are removed from this process; outbound network is blocked entirely.
+ * Uses a disposable database only (never DATABASE_URL); writes
+ * docs/phase6.5-demo-results.md.
+ */
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+
+const DB = process.env.DEMO_DATABASE_URL;
+if (!DB) {
+  console.error("Set DEMO_DATABASE_URL to a disposable, migrated database.");
+  process.exit(1);
+}
+process.env.DATABASE_URL = DB;
+process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString("base64");
+process.env.PLAYBOOK_ENABLED = "true";
+process.env.APP_URL ||= "http://localhost:3000";
+for (const key of Object.keys(process.env))
+  if (
+    /^(OPENAI|DEEPSEEK|ANTHROPIC)_|^AI_PROVIDER$|^PLAYBOOK_AGENT_|^ADDON_AI_PROVIDERS_APPROVED$/.test(
+      key,
+    )
+  )
+    delete process.env[key];
+const blocked: string[] = [];
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  blocked.push(
+    new URL(String(input instanceof Request ? input.url : input)).host,
+  );
+  throw new Error("network disabled in the demo");
+}) as typeof fetch;
+
+const root = new URL("../", import.meta.url);
+const load = (path: string) => import(new URL(path, root).href);
+
+async function main() {
+  const { prisma } = await load("lib/db.ts");
+  const { storeAddonMessage } = await load("lib/addon/ingest.ts");
+  const { startDeepCheck } = await load("lib/deep-check/service.ts");
+  const { drivePlaybookRun } = await load("lib/playbook/orchestrator.ts");
+  const { ADDON_CONSENT_VERSION } = await load("lib/addon/service.ts");
+  const userId = `demo-${randomBytes(4).toString("hex")}`;
+  await prisma.user.create({
+    data: {
+      id: userId,
+      email: `${userId}@example.test`,
+      analysisEnabled: true,
+    },
+  });
+  const dir = new URL("demo/synthetic/", root);
+  const rows: string[][] = [];
+  try {
+    for (const file of readdirSync(dir)
+      .filter((name) => name.endsWith(".eml"))
+      .sort()) {
+      const bytes = readFileSync(new URL(file, dir));
+      const stored = await storeAddonMessage(
+        userId,
+        `demo${file.slice(0, 2)}`,
+        {
+          mode: "RAW",
+          bytes,
+        },
+      );
+      const started = Date.now();
+      let driving: Promise<unknown> | null = null;
+      await startDeepCheck(userId, stored.emailId, {
+        allowUrlSubmission: false,
+        allowFileUpload: false,
+        behavioral: true,
+        playbook: true,
+        origin: "GMAIL_ADDON",
+        consentVersion: ADDON_CONSENT_VERSION,
+        onPlaybookStarted: (runId: string) => {
+          driving = drivePlaybookRun(runId, Date.now() + 285_000);
+        },
+      });
+      if (driving) await driving;
+      const email = await prisma.storedEmail.findUniqueOrThrow({
+        where: { id: stored.emailId },
+        select: {
+          subject: true,
+          playbookRuns: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { status: true, verdict: true, engine: true },
+          },
+          riskAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
+        },
+      });
+      const risk = email.riskAssessments[0];
+      const engines =
+        (
+          risk?.result as
+            { engines?: Record<string, { stance: string }> } | undefined
+        )?.engines ?? {};
+      rows.push([
+        file,
+        file.includes("phishing") ? "phishing" : "legitimate",
+        engines.behavioral?.stance ?? "-",
+        engines.indicator?.stance ?? "-",
+        `${engines.playbook?.stance ?? "-"} (${email.playbookRuns[0]?.engine ?? "-"}, ${email.playbookRuns[0]?.status ?? "-"})`,
+        risk ? `${risk.verdict} · ${risk.level} · ${risk.score}/100` : "-",
+        risk?.completenessLevel ?? "-",
+        `${((Date.now() - started) / 1000).toFixed(1)} s`,
+      ]);
+      console.log(rows.at(-1)!.join(" | "));
+    }
+  } finally {
+    await prisma.user.deleteMany({ where: { id: userId } });
+    await prisma.$disconnect();
+  }
+  const table = [
+    "| Synthetic email | Ground truth | Behavioral AI | Indicator Engine | Playbook (engine, status) | Unified verdict · level · severity | Completeness | Time |",
+    "|---|---|---|---|---|---|---|---|",
+    ...rows.map((row) => `| ${row.join(" | ")} |`),
+  ].join("\n");
+  writeFileSync(
+    new URL("docs/phase6.5-demo-results.md", root),
+    `# Phase 6.5 MVP demo results (synthetic, local)
+
+Generated by \`npm run demo:mvp\` on ${new Date().toISOString().slice(0, 10)}.
+
+**What this is.** Six synthetic emails (\`demo/synthetic/\`, reserved \`.example\` domains,
+each labelled SYNTHETIC) processed by the Gmail Add-on code path after the consent click:
+encrypted storage, Deep Check authorization (origin GMAIL_ADDON), Indicator Engine,
+investigation playbook, Unified Risk Engine.
+
+**What is simulated or absent.**
+- The Gmail fetch: the .eml bytes stand in for Gmail's raw message.
+- **No AI was used** (Behavioral AI = NOT_RUN, Playbook engine = LOCAL_COLLECTORS): no AI
+  provider is approved for Gmail data, all AI keys were removed, and outbound network was
+  blocked (${blocked.length} attempted connection${blocked.length === 1 ? "" : "s"} refused${blocked.length ? `: ${[...new Set(blocked)].join(", ")}` : ""}).
+- No reputation services (no network), so completeness is reduced.
+These are **not** live AI results.
+
+${table}
+`,
+  );
+  console.log(
+    `\nWrote docs/phase6.5-demo-results.md; blocked connections: ${blocked.length}`,
+  );
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

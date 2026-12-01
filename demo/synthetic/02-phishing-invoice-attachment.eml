@@ -1,0 +1,31 @@
+From: "Accounts Payable" <ap@northwind-supplies.example>
+To: demo.recipient@example.test
+Subject: Overdue invoice INV-20931 - payment needed today
+Date: Mon, 30 Nov 2026 09:40:00 +0000
+Message-ID: <demo-02@northwind-supplies.example>
+Authentication-Results: mx.example.test; spf=softfail smtp.mailfrom=bulkmailer.example; dkim=none; dmarc=fail header.from=northwind-supplies.example
+X-MailShield-Demo: synthetic
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b02"
+
+--b02
+Content-Type: text/plain; charset="utf-8"
+
+[SYNTHETIC DEMO MESSAGE]
+
+Hello,
+
+Your invoice INV-20931 is overdue. Open the attached invoice and sign in with your email password to release the payment today, or your service will be cancelled.
+
+Accounts Payable
+--b02
+Content-Type: text/html; name="Invoice_INV-20931.html"
+Content-Disposition: attachment; filename="Invoice_INV-20931.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PGgzPk5vcnRod2luZCBJbnZvaWNlIFBvcnRhbDwvaDM+PGZvcm0gYWN0aW9u
+PSJodHRwOi8vMTk4LjUxLjEwMC4yMy9jb2xsZWN0IiBtZXRob2Q9InBvc3QiPjxpbnB1dCBuYW1l
+PSJlbWFpbCI+PGlucHV0IG5hbWU9InBhc3N3b3JkIiB0eXBlPSJwYXNzd29yZCI+PGJ1dHRvbj5W
+aWV3IGludm9pY2U8L2J1dHRvbj48L2Zvcm0+PHA+U1lOVEhFVElDIERFTU8gQVRUQUNITUVOVDwv
+cD48L2JvZHk+PC9odG1sPg==
+--b02--

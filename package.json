@@ -21,7 +21,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "poc:addon-http": "node --conditions=react-server --import tsx poc/gmail-addon/http/server.ts",
-    "poc:compare-eml": "node --conditions=react-server --import tsx poc/gmail-addon/compare-eml.ts"
+    "poc:compare-eml": "node --conditions=react-server --import tsx poc/gmail-addon/compare-eml.ts",
+    "demo:mvp": "node --require ./tests/node-user-shim.cjs --conditions=react-server --import tsx scripts/demo-mvp.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

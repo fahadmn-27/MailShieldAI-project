@@ -1,0 +1,17 @@
+From: Fabrikam Store <orders@fabrikam-store.example>
+To: demo.recipient@example.test
+Subject: Your order FB-55120 has shipped
+Date: Tue, 01 Dec 2026 15:45:00 +0000
+Message-ID: <demo-06@fabrikam-store.example>
+Authentication-Results: mx.example.test; spf=pass smtp.mailfrom=fabrikam-store.example; dkim=pass header.d=fabrikam-store.example; dmarc=pass header.from=fabrikam-store.example
+X-MailShield-Demo: synthetic
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+[SYNTHETIC DEMO MESSAGE]
+
+Thank you for your order FB-55120 (1 x USB-C cable, 12.00 USD).
+It has shipped and should arrive by 4 December.
+Track it in your account: https://fabrikam-store.example/orders/FB-55120
+
+Fabrikam Store
