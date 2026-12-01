@@ -26,8 +26,9 @@ export default async function Page({
           <p className="eyebrow">MAILSHIELD AI · PHASE 4</p>
           <h1>Private email security workspace</h1>
           <p>
-            Sign in with Google to create your private MailShield account. Gmail
-            access is requested separately after sign-in.
+            Sign in with Google to create your private MailShield account. To
+            check a Gmail message, use the MailShield Gmail Add-on: it reads one
+            email only when you ask it to.
           </p>
           <form
             action={async () => {
@@ -44,7 +45,7 @@ export default async function Page({
           </a>
           <p className="section-caption">
             Signing in shares only your basic Google identity. It does not grant
-            access to Gmail.
+            access to Gmail. MailShield never reads your inbox.
           </p>
         </section>
       </main>
@@ -178,6 +179,10 @@ export default async function Page({
       aiConfigured={analysisProviderConfigured()}
       monitoring={await monitoringStatusFor(session.user.id)}
       labelStatus={await labelStatusFor(session.user.id)}
+      addonLink={await prisma.gmailAddonLink.findFirst({
+        where: { userId: session.user.id, revokedAt: null },
+        select: { email: true },
+      })}
       monitoringActivity={{
         run: latestSyncRun
           ? {

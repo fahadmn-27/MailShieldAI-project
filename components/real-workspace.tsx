@@ -8,7 +8,10 @@ import type {
 import { deepCheckState } from "@/lib/deep-check-state";
 import type { Session } from "next-auth";
 import { LogOut } from "lucide-react";
-import { signOut } from "@/auth";
+import { auth, signOut } from "@/auth";
+import { redirect } from "next/navigation";
+import { unlinkAddon } from "@/lib/addon/link";
+import { gmailIntegrationEnabled } from "@/lib/gmail/integration-mode";
 import { monitoringConfig } from "@/lib/gmail/monitor";
 import { hasModifyScope } from "@/lib/gmail/monitor-core";
 import {
@@ -105,6 +108,8 @@ const notices: Record<string, string> = {
     "Type DELETE to confirm removal of imported emails.",
   "account-delete-confirmation-required":
     "Type DELETE MY ACCOUNT exactly to confirm account deletion.",
+  "addon-disconnected":
+    "The Gmail Add-on is disconnected. It can no longer send emails to MailShield.",
   "operation-failed":
     "The operation did not finish. Check the configuration and retry.",
 };
@@ -144,6 +149,7 @@ export function RealWorkspace({
   monitoringActivity,
   monitoring,
   labelStatus,
+  addonLink,
   notice,
 }: {
   session: Session;
@@ -171,6 +177,7 @@ export function RealWorkspace({
     lastLabelAt: string | null;
     counts: Record<string, number>;
   };
+  addonLink: { email: string } | null;
   notice?: string;
 }) {
   const serializedEmails = emails.map((email) => ({
@@ -275,6 +282,24 @@ export function RealWorkspace({
       monitoringActivity={monitoringActivity}
       pubsubConfigured={monitoringConfig().configured}
       labelStatus={labelStatus}
+      addon={{
+        gmailIntegration: gmailIntegrationEnabled(),
+        linkedEmail: addonLink?.email || null,
+        unlinkControl: (
+          <form
+            action={async () => {
+              "use server";
+              const current = await auth();
+              if (current?.user.id) await unlinkAddon(current.user.id);
+              redirect("/?notice=addon-disconnected");
+            }}
+          >
+            <button className="button" type="submit">
+              Disconnect add-on
+            </button>
+          </form>
+        ),
+      }}
       notice={noticeText(notice)}
       signOutControl={
         <form

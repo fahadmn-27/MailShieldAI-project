@@ -73,7 +73,7 @@ export type InvestigationContext = {
   playbook: PlaybookDefinition;
   email: {
     id: string;
-    source: "GMAIL" | "EML_UPLOAD";
+    source: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON";
     sender: string | null;
     replyTo: string | null;
     recipients: unknown;

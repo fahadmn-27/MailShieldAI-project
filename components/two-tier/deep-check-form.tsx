@@ -12,12 +12,15 @@ export function DeepCheckForm({
   disabledReason,
   again,
   source = "GMAIL",
+  aiBlockedForSource = false,
 }: {
   emailId: string;
-  source?: "GMAIL" | "EML_UPLOAD";
+  source?: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON";
   aiEnabled: boolean;
   disabledReason: string | null;
   again: boolean;
+  /** Phase 6.5: no AI provider is approved for Gmail Add-on content. */
+  aiBlockedForSource?: boolean;
 }) {
   const [authorized, setAuthorized] = useState(false);
   const [pending, setPending] = useState(false);
@@ -34,12 +37,16 @@ export function DeepCheckForm({
           <li>
             {source === "GMAIL"
               ? "Reads this email's body, links, and attachments from Gmail (this email only)."
-              : "Analyzes the body, links, and attachments of the file you uploaded (stored encrypted)."}
+              : source === "GMAIL_ADDON"
+                ? "Analyzes the copy of this email you sent from the Gmail Add-on (stored encrypted). Gmail is not contacted again."
+                : "Analyzes the body, links, and attachments of the file you uploaded (stored encrypted)."}
           </li>
           <li>
-            {aiEnabled
-              ? "Sends the email's text, links, headers, and attachment names to the AI provider for analysis."
-              : "AI processing is off in your settings, so no content is sent to an AI provider; the other checks still run."}
+            {aiBlockedForSource
+              ? "No AI provider is approved for Gmail data yet, so the Behavioral AI and the AI Playbook Agent are not used; the rule-based investigation still runs."
+              : aiEnabled
+                ? "Sends the email's text, links, headers, and attachment names to the AI provider for analysis."
+                : "AI processing is off in your settings, so no content is sent to an AI provider; the other checks still run."}
           </li>
           <li>
             Looks up hashes and URL hashes with reputation services if lookups

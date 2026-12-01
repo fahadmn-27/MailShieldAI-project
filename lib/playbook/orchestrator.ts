@@ -7,6 +7,7 @@ import { prisma } from "../db";
 import { loadRawMessage } from "../raw-message";
 import { storableOutput } from "./storable";
 import { markLabelPending, syncEmailLabel } from "../gmail/labels";
+import { AI_NOT_APPROVED_FOR_GMAIL, aiApprovedForSource } from "../ai-gate";
 import { readEmailContentForDeepCheck, hostHashesFor } from "../email-content";
 import {
   SCOPE_ALLOWS,
@@ -131,7 +132,10 @@ function startOfUtcDay(now = new Date()) {
  * runs only when a provider is configured AND the user enabled AI analysis
  * (the existing consent). Otherwise the run uses local collectors only.
  */
-async function chooseEngine(userId: string): Promise<EngineChoice> {
+async function chooseEngine(
+  userId: string,
+  source: string | null = null,
+): Promise<EngineChoice> {
   const toolMode = configuredToolMode();
   if (!agentProviderConfigured())
     return {
@@ -162,6 +166,15 @@ async function chooseEngine(userId: string): Promise<EngineChoice> {
   });
   if (today >= limit) throw new Error("PLAYBOOK_DAILY_LIMIT_REACHED");
   const provider = createAgentProvider();
+  // Phase 6.5: Gmail Add-on content goes only to approved AI providers.
+  if (!aiApprovedForSource(source, provider.provider))
+    return {
+      engine: "LOCAL_COLLECTORS",
+      agentProvider: null,
+      agentModel: null,
+      toolMode,
+      reason: AI_NOT_APPROVED_FOR_GMAIL,
+    };
   return {
     engine: "AI_AGENT",
     agentProvider: provider.provider,
@@ -186,7 +199,7 @@ export async function startPlaybookRun(
 ) {
   const email = await prisma.storedEmail.findFirst({
     where: { id: storedEmailId, userId, expiresAt: { gt: new Date() } },
-    select: { id: true },
+    select: { id: true, source: true },
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
   const authorization = await validAuthorization(submission.authorizationId, {
@@ -207,7 +220,7 @@ export async function startPlaybookRun(
     if (prior.activeKey) return { run: prior, created: false };
     throw new Error("DEEP_CHECK_AUTHORIZATION_USED");
   }
-  const choice = engineOverride ?? (await chooseEngine(userId));
+  const choice = engineOverride ?? (await chooseEngine(userId, email.source));
   const consentUser = await prisma.user.findUnique({
     where: { id: userId },
     select: { threatIntelLookupsEnabled: true },

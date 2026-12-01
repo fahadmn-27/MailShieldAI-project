@@ -28,6 +28,8 @@ enum EmailProcessingStatus {
 enum EmailSource {
   GMAIL
   EML_UPLOAD
+  /// Phase 6.5: fetched by the Gmail Add-on after the user's explicit consent.
+  GMAIL_ADDON
 }
 
 enum AnalysisClassification {
@@ -89,6 +91,7 @@ model User {
   emailContents             EmailContent[]
   basicAssessments          BasicAssessment[]
   deepCheckAuthorizations   DeepCheckAuthorization[]
+  addonLinks                GmailAddonLink[]
   createdAt                 DateTime                 @default(now())
   updatedAt                 DateTime                 @updatedAt
 }
@@ -723,6 +726,10 @@ model DeepCheckAuthorization {
   behavioralUsedAt   DateTime?
   allowUrlSubmission Boolean     @default(false)
   allowFileUpload    Boolean     @default(false)
+  /// Phase 6.5: where the user gave this consent (WEB or GMAIL_ADDON) and
+  /// which version of the consent text they saw.
+  origin             String      @default("WEB")
+  consentVersion     String?
   createdAt          DateTime    @default(now())
   expiresAt          DateTime
   revokedAt          DateTime?
@@ -751,4 +758,20 @@ model BasicAssessment {
 
   @@unique([storedEmailId, inputsHash])
   @@index([userId, createdAt])
+}
+
+/// Phase 6.5: the user's explicit link between a Google account using the
+/// MailShield Gmail Add-on and their MailShield account. Without an active
+/// link, the add-on can send nothing to MailShield.
+model GmailAddonLink {
+  id         String    @id @default(cuid())
+  userId     String
+  /// Google's stable account ID ("sub" of the add-on's user ID token).
+  googleSub  String    @unique
+  email      String
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

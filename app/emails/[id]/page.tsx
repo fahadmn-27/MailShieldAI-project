@@ -17,7 +17,11 @@ import { readEmailContentForOwner } from "@/lib/email-content";
 import type { BasicResult } from "@/lib/basic/engine";
 import { runDeterministicChecks } from "@/lib/analysis/deterministic";
 import Link from "next/link";
-import { analysisProviderConfigured } from "@/lib/analysis/provider-config";
+import {
+  analysisProviderConfigured,
+  selectedAnalysisProvider,
+} from "@/lib/analysis/provider-config";
+import { aiApprovedForSource } from "@/lib/ai-gate";
 import {
   latestPlaybookRunForEmail,
   playbookEnabled,
@@ -254,8 +258,12 @@ export default async function RealEmailPage({
       <div className="page-heading report-heading">
         <div>
           <p className="eyebrow">
-            {email.source === "EML_UPLOAD" ? "EML UPLOAD" : "GMAIL"} · TWO-TIER
-            ANALYSIS
+            {email.source === "EML_UPLOAD"
+              ? "EML UPLOAD"
+              : email.source === "GMAIL_ADDON"
+                ? "GMAIL ADD-ON"
+                : "GMAIL"}{" "}
+            · TWO-TIER ANALYSIS
           </p>
           <h1>{email.subject || "(No subject)"}</h1>
           <p>
@@ -335,6 +343,9 @@ export default async function RealEmailPage({
           }
           source={email.source}
           aiEnabled={Boolean(user?.analysisEnabled) && aiConfigured}
+          aiBlockedForSource={
+            !aiApprovedForSource(email.source, selectedAnalysisProvider())
+          }
           disabledReason={deepDisabledReason}
         />
       </div>
@@ -376,11 +387,11 @@ export default async function RealEmailPage({
             </form>
           </>
         )}
-        {email.source === "EML_UPLOAD" && (
+        {(email.source === "EML_UPLOAD" || email.source === "GMAIL_ADDON") && (
           <form action={`/api/eml/${email.id}/delete`} method="post">
             <button className="button danger" type="submit">
               <Trash2 size={15} />
-              Delete uploaded email
+              Delete this email from MailShield
             </button>
           </form>
         )}

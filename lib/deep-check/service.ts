@@ -4,6 +4,8 @@ import { prisma } from "../db";
 import { assertDeepCheck } from "../tier-context";
 import { fetchFullMessage } from "../gmail/content-client";
 import { assertGmailIntegrationEnabled } from "../gmail/integration-mode";
+import { AI_NOT_APPROVED_FOR_GMAIL, aiApprovedForSource } from "../ai-gate";
+import { selectedAnalysisProvider } from "../analysis/provider-config";
 import {
   readEmailContentForDeepCheck,
   storeEmailContent,
@@ -31,6 +33,9 @@ export type DeepCheckOptions = {
   playbook: boolean;
   /** Called as soon as the Playbook run exists, so it can start immediately. */
   onPlaybookStarted?: (runId: string) => void;
+  /** Phase 6.5: where the consent was given and which text the user saw. */
+  origin?: "WEB" | "GMAIL_ADDON";
+  consentVersion?: string;
 };
 
 /** Makes the email's content available for this Deep Check. */
@@ -110,6 +115,7 @@ export async function startDeepCheck(
       : options.playbook
         ? "PLAYBOOK_ONLY"
         : "BEHAVIORAL_ONLY",
+    { origin: options.origin, consentVersion: options.consentVersion },
   );
   return withDeepCheck(authorization.id, { userId, emailId }, async () => {
     const content = await ensureEmailContent(userId, emailId);
@@ -138,9 +144,19 @@ export async function startDeepCheck(
         where: { id: userId },
         select: { analysisEnabled: true },
       });
+      const source = await prisma.storedEmail.findUnique({
+        where: { id: emailId },
+        select: { source: true },
+      });
       if (!user?.analysisEnabled || !analysisProviderConfigured())
         behavioral = "SKIPPED_NO_CONSENT";
-      else
+      // Phase 6.5: Gmail Add-on content goes only to approved AI providers.
+      else if (
+        !aiApprovedForSource(source?.source, selectedAnalysisProvider())
+      ) {
+        behavioral = "SKIPPED";
+        behavioralError = AI_NOT_APPROVED_FOR_GMAIL;
+      } else
         try {
           const existing = await prisma.analysisReport.count({
             where: { storedEmailId: emailId, userId },

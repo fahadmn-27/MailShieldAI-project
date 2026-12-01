@@ -26,10 +26,12 @@ export function DeepCheckCard({
   inProgress = false,
   incomplete = null,
   source = "GMAIL",
+  aiBlockedForSource = false,
 }: {
+  aiBlockedForSource?: boolean;
   /** The last Deep Check stopped before its verdict, or before its report. */
   incomplete?: "verdict" | "report" | null;
-  source?: "GMAIL" | "EML_UPLOAD";
+  source?: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON";
   emailId: string;
   summary: DeepSummary;
   inProgress?: boolean;
@@ -133,6 +135,7 @@ export function DeepCheckCard({
           disabledReason={disabledReason}
           again={Boolean(summary)}
           source={source}
+          aiBlockedForSource={aiBlockedForSource}
         />
       )}
     </section>

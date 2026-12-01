@@ -29,6 +29,8 @@ export async function createDeepCheckAuthorization(
   emailId: string,
   consent: { allowUrlSubmission: boolean; allowFileUpload: boolean },
   scope: DeepCheckScope = "FULL",
+  /** Phase 6.5: where the consent was given and which text the user saw. */
+  record: { origin?: "WEB" | "GMAIL_ADDON"; consentVersion?: string } = {},
 ) {
   // Automatic work can never create a Deep Check.
   if (currentTier()?.kind === "BASIC")
@@ -45,6 +47,8 @@ export async function createDeepCheckAuthorization(
       scope,
       allowUrlSubmission: consent.allowUrlSubmission === true,
       allowFileUpload: consent.allowFileUpload === true,
+      origin: record.origin ?? "WEB",
+      consentVersion: record.consentVersion ?? null,
       expiresAt: new Date(
         Date.now() + DEEP_CHECK_AUTHORIZATION_HOURS * 3_600_000,
       ),

@@ -28,7 +28,7 @@ const LABEL_STATUS: Record<string, string> = {
 const readable = (value: string) => value.replaceAll("_", " ").toLowerCase();
 
 export type LabelInfo = {
-  source: "GMAIL" | "EML_UPLOAD";
+  source: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON";
   status: string;
   keys: string[];
   basis: string | null;

@@ -71,6 +71,9 @@ async function main() {
     CRON_SECRET: randomBytes(32).toString("hex"),
     PUBSUB_AUDIENCE: `${ORIGIN}/api/gmail/pubsub`,
     PUBSUB_SERVICE_ACCOUNT: "push@example.iam.gserviceaccount.com",
+    ADDON_SERVICE_ACCOUNT: "addon@example.iam.gserviceaccount.com",
+    ADDON_CLIENT_ID: "addon-client",
+    ADDON_AUDIENCES: `${ORIGIN}/api/addon/gmail/open,${ORIGIN}/api/addon/gmail/start,${ORIGIN}/api/addon/gmail/status`,
   };
   const fake = await fakeGmail({
     canary: CANARY,
@@ -303,6 +306,9 @@ async function main() {
       "/api/gmail/pubsub",
       "/api/gmail/maintenance",
       "/api/cleanup",
+      "/api/addon/gmail/open",
+      "/api/addon/gmail/start",
+      "/api/addon/gmail/status",
     ]) {
       const response = await fetch(`${ORIGIN}${path}`, {
         method: "POST",
@@ -311,6 +317,38 @@ async function main() {
       if (response.status < 400)
         findings.push(
           `${path} accepted an unauthenticated request (${response.status})`,
+        );
+    }
+
+    // The add-on endpoints with a forged Google token and a claimed user.
+    const forged = (claims: Record<string, unknown>) =>
+      [
+        Buffer.from(JSON.stringify({ alg: "RS256", kid: "x" })).toString(
+          "base64url",
+        ),
+        Buffer.from(JSON.stringify(claims)).toString("base64url"),
+        "c2lnbmF0dXJl",
+      ].join(".");
+    for (const action of ["open", "start", "status"]) {
+      const response = await fetch(`${ORIGIN}/api/addon/gmail/${action}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${forged({ aud: `${ORIGIN}/api/addon/gmail/${action}`, email: "addon@example.iam.gserviceaccount.com", email_verified: true, iss: "https://accounts.google.com", exp: Math.floor(Date.now() / 1000) + 600 })}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          authorizationEventObject: {
+            userIdToken: forged({ sub: "x" }),
+            userOAuthToken: "t",
+          },
+          gmail: { messageId: "msg-owner", accessToken: "t" },
+        }),
+      });
+      requests++;
+      const text = await response.text();
+      if (response.status !== 401 || text.includes(CANARY))
+        findings.push(
+          `/api/addon/gmail/${action} accepted a forged Google token (${response.status})`,
         );
     }
 

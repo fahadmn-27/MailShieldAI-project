@@ -12,6 +12,8 @@ import {
   severityForScore,
 } from "./scoring";
 import { createAnalysisProvider, type AnalysisProvider } from "./provider";
+import { selectedAnalysisProvider } from "./provider-config";
+import { AI_NOT_APPROVED_FOR_GMAIL, aiApprovedForSource } from "../ai-gate";
 import { analysisProviderConfigured } from "./provider-config";
 import {
   ANALYSIS_BODY_LIMIT,
@@ -130,6 +132,12 @@ export async function analyzeStoredEmail(
     });
     // Re-checked right before content goes to the AI provider.
     await assertActiveDeepCheck(userId, email.id, "behavioral.provider");
+    // Phase 6.5: Gmail Add-on content goes only to approved AI providers.
+    if (
+      !options.provider &&
+      !aiApprovedForSource(email.source, selectedAnalysisProvider())
+    )
+      throw new Error(AI_NOT_APPROVED_FOR_GMAIL);
     const provider = options.provider || createAnalysisProvider();
     const ai = await provider.analyze(normalized, deterministic);
     const deterministicPoints = deterministicContribution(

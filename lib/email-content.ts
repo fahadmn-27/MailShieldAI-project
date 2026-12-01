@@ -89,7 +89,7 @@ export async function storeEmailContent(
   userId: string,
   emailId: string,
   payload: EmailContentPayload,
-  source: "GMAIL" | "EML_UPLOAD",
+  source: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON",
   expiresAt: Date,
 ) {
   await assertActiveDeepCheck(userId, emailId, "storeEmailContent");

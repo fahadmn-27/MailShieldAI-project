@@ -97,3 +97,24 @@ test("no source file merges earlier Google grants (include_granted_scopes: true)
       file,
     );
 });
+
+test("the add-on endpoint verifies Google's signature before reading the body, and logs no request data", () => {
+  const route = readFileSync(
+    new URL("../app/api/addon/gmail/[action]/route.ts", import.meta.url),
+    "utf8",
+  );
+  const verifyAt = route.indexOf("verifyGoogleRequest(request.headers");
+  assert.ok(verifyAt > 0);
+  assert.ok(verifyAt < route.indexOf("request.text()"));
+  assert.ok(verifyAt < route.indexOf("verifyAddonUser(event)"));
+  for (const file of [
+    "../app/api/addon/gmail/[action]/route.ts",
+    "../lib/addon/service.ts",
+    "../lib/addon/ingest.ts",
+    "../lib/addon/verify.ts",
+  ]) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    for (const call of source.matchAll(/console\.\w+\(([\s\S]*?)\);/g))
+      assert.doesNotMatch(call[1], /event|token|text|body|raw|fetched/i, file);
+  }
+});

@@ -35,7 +35,7 @@ export type RealEmail = {
   id: string;
   subject: string | null;
   sender: string | null;
-  source: "GMAIL" | "EML_UPLOAD";
+  source: "GMAIL" | "EML_UPLOAD" | "GMAIL_ADDON";
   processingStatus: string;
   contentTruncated: boolean;
   receivedAt: string | null;
@@ -141,6 +141,12 @@ type Props = {
     push: { status: string; at: string } | null;
   };
   pubsubConfigured: boolean;
+  /** Phase 6.5: Gmail Add-on link; the broad Gmail integration is dormant. */
+  addon: {
+    gmailIntegration: boolean;
+    linkedEmail: string | null;
+    unlinkControl: ReactNode;
+  };
   notice: string | null;
   signOutControl: ReactNode;
 };
@@ -236,7 +242,9 @@ function RealEmailTable({ emails }: { emails: RealEmail[] }) {
                 )}
               </td>
               <td data-label="Gmail label">
-                {email.source !== "GMAIL" ? (
+                {email.source === "GMAIL_ADDON" ? (
+                  <span className="score-mini">Add-on (no label)</span>
+                ) : email.source !== "GMAIL" ? (
                   <span className="score-mini">Upload (no label)</span>
                 ) : email.labelKeys.length ? (
                   <span className="label-chips">
@@ -572,6 +580,7 @@ function EmailBrowser({ emails }: { emails: RealEmail[] }) {
               >
                 <option>All</option>
                 <option value="GMAIL">Gmail</option>
+                <option value="GMAIL_ADDON">Gmail Add-on</option>
                 <option value="EML_UPLOAD">EML upload</option>
               </select>
             </label>
@@ -747,6 +756,7 @@ function PrivacyConsents({
   aiConfigured,
   pubsubConfigured,
   labelStatus,
+  addon,
 }: Pick<
   Props,
   | "connection"
@@ -754,6 +764,7 @@ function PrivacyConsents({
   | "aiConfigured"
   | "pubsubConfigured"
   | "labelStatus"
+  | "addon"
 >) {
   const connected = connection?.status === "CONNECTED";
   const reconnect = connection?.status === "RECONNECT_REQUIRED";
@@ -789,43 +800,55 @@ function PrivacyConsents({
           </a>
         </div>
       )}
-      <ConsentRow
-        title="Automatic Gmail monitoring"
-        status={
-          connection?.monitoringEnabled
-            ? connection.health.status.replaceAll("_", " ").toLowerCase()
-            : "off"
-        }
-        tone={
-          connection?.health.status === "ACTIVE"
-            ? "low"
-            : connection?.monitoringEnabled
-              ? "medium"
-              : "unknown"
-        }
-        detail={
-          connection?.monitoringEnabled
-            ? connection.health.message
-            : "Detects new mail and runs Basic Analysis on its metadata. No content is read."
-        }
-      >
-        {connected && (
-          <form action="/api/gmail/monitor" method="post">
-            <input
-              type="hidden"
-              name="action"
-              value={connection?.monitoringEnabled ? "disable" : "enable"}
-            />
-            <button
-              className="button"
-              type="submit"
-              disabled={!connection?.monitoringEnabled && !pubsubConfigured}
-            >
-              {connection?.monitoringEnabled ? "Turn off" : "Turn on"}
-            </button>
-          </form>
-        )}
-      </ConsentRow>
+      {!addon.gmailIntegration && (
+        <ConsentRow
+          title="MailShield Gmail Add-on"
+          status={addon.linkedEmail ? "connected" : "not connected"}
+          tone={addon.linkedEmail ? "low" : "unknown"}
+          detail={`${addon.linkedEmail ? `Connected for ${addon.linkedEmail}. ` : "Install the add-on in Gmail and choose Connect. "}The add-on reads one email only when you click Send and analyze on it. MailShield never reads your inbox, monitors new mail, or changes labels.`}
+        >
+          {addon.linkedEmail && addon.unlinkControl}
+        </ConsentRow>
+      )}
+      {addon.gmailIntegration && (
+        <ConsentRow
+          title="Automatic Gmail monitoring"
+          status={
+            connection?.monitoringEnabled
+              ? connection.health.status.replaceAll("_", " ").toLowerCase()
+              : "off"
+          }
+          tone={
+            connection?.health.status === "ACTIVE"
+              ? "low"
+              : connection?.monitoringEnabled
+                ? "medium"
+                : "unknown"
+          }
+          detail={
+            connection?.monitoringEnabled
+              ? connection.health.message
+              : "Detects new mail and runs Basic Analysis on its metadata. No content is read."
+          }
+        >
+          {connected && (
+            <form action="/api/gmail/monitor" method="post">
+              <input
+                type="hidden"
+                name="action"
+                value={connection?.monitoringEnabled ? "disable" : "enable"}
+              />
+              <button
+                className="button"
+                type="submit"
+                disabled={!connection?.monitoringEnabled && !pubsubConfigured}
+              >
+                {connection?.monitoringEnabled ? "Turn off" : "Turn on"}
+              </button>
+            </form>
+          )}
+        </ConsentRow>
+      )}
       <ConsentRow
         title="Sender reputation lookups"
         status={userSettings.threatIntelLookupsEnabled ? "on" : "off"}
@@ -842,44 +865,48 @@ function PrivacyConsents({
           </button>
         </form>
       </ConsentRow>
-      <ConsentRow
-        title="Gmail security labels"
-        status={
-          !labelStatus.enabled
-            ? "off"
-            : !labelStatus.permission
-              ? "permission needed"
-              : "on"
-        }
-        tone={labelStatus.enabled && labelStatus.permission ? "low" : "unknown"}
-        detail={`Adds MailShield / Low Risk, Suspicious, High Risk, Malicious, Inconclusive, and Deep Checked labels automatically. Needs Google's Gmail modify permission, which also allows reading mail; MailShield uses it only to add or remove its own labels.${labelStatus.enabled ? ` Status: ${labelSummary || "nothing to label yet"}.` : ""}`}
-      >
-        {connected && (
-          <>
-            <form action="/api/settings/privacy" method="post">
-              <input type="hidden" name="setting" value="labels" />
-              {!labelStatus.enabled && (
-                <input type="hidden" name="enabled" value="on" />
-              )}
-              <button className="button" type="submit">
-                {labelStatus.enabled
-                  ? "Turn off"
-                  : labelStatus.permission
-                    ? "Turn on"
-                    : "Grant permission and turn on"}
-              </button>
-            </form>
-            {labelStatus.enabled && (
+      {addon.gmailIntegration && (
+        <ConsentRow
+          title="Gmail security labels"
+          status={
+            !labelStatus.enabled
+              ? "off"
+              : !labelStatus.permission
+                ? "permission needed"
+                : "on"
+          }
+          tone={
+            labelStatus.enabled && labelStatus.permission ? "low" : "unknown"
+          }
+          detail={`Adds MailShield / Low Risk, Suspicious, High Risk, Malicious, Inconclusive, and Deep Checked labels automatically. Needs Google's Gmail modify permission, which also allows reading mail; MailShield uses it only to add or remove its own labels.${labelStatus.enabled ? ` Status: ${labelSummary || "nothing to label yet"}.` : ""}`}
+        >
+          {connected && (
+            <>
               <form action="/api/settings/privacy" method="post">
-                <input type="hidden" name="setting" value="labels-remove" />
+                <input type="hidden" name="setting" value="labels" />
+                {!labelStatus.enabled && (
+                  <input type="hidden" name="enabled" value="on" />
+                )}
                 <button className="button" type="submit">
-                  Turn off and remove labels
+                  {labelStatus.enabled
+                    ? "Turn off"
+                    : labelStatus.permission
+                      ? "Turn on"
+                      : "Grant permission and turn on"}
                 </button>
               </form>
-            )}
-          </>
-        )}
-      </ConsentRow>
+              {labelStatus.enabled && (
+                <form action="/api/settings/privacy" method="post">
+                  <input type="hidden" name="setting" value="labels-remove" />
+                  <button className="button" type="submit">
+                    Turn off and remove labels
+                  </button>
+                </form>
+              )}
+            </>
+          )}
+        </ConsentRow>
+      )}
       <ConsentRow
         title="AI processing in Deep Checks"
         status={
@@ -890,7 +917,7 @@ function PrivacyConsents({
               : "off"
         }
         tone={aiConfigured && userSettings.analysisEnabled ? "low" : "unknown"}
-        detail="When you run a Deep Check, the email's text, links, headers, and attachment names are sent to the AI provider. Never automatic."
+        detail="When you run a Deep Check, the email's text, links, headers, and attachment names are sent to the AI provider. Never automatic. Emails sent from the Gmail Add-on go only to AI providers approved for Gmail data; otherwise they are checked without AI and the report says so."
       >
         <form action="/api/analysis/consent" method="post">
           {!userSettings.analysisEnabled && (
@@ -924,6 +951,7 @@ function SettingsView({
   pubsubConfigured,
   monitoringActivity,
   labelStatus,
+  addon,
 }: Pick<
   Props,
   | "connection"
@@ -933,6 +961,7 @@ function SettingsView({
   | "pubsubConfigured"
   | "monitoringActivity"
   | "labelStatus"
+  | "addon"
 >) {
   const connected = connection?.status === "CONNECTED";
   const reconnect = connection?.status === "RECONNECT_REQUIRED";
@@ -949,191 +978,206 @@ function SettingsView({
         aiConfigured={aiConfigured}
         pubsubConfigured={pubsubConfigured}
         labelStatus={labelStatus}
+        addon={addon}
       />
       <div className="settings-grid real-settings-grid">
         <div>
-          <section className="panel report-section">
-            <div className="connection-header">
-              <span className="provider-icon">
-                <Mail size={28} />
-              </span>
-              <div>
-                <h2>Gmail connection</h2>
-                <p>{connection?.mailboxEmail || "No mailbox connected"}</p>
+          {(addon.gmailIntegration || connected) && (
+            <section className="panel report-section">
+              <div className="connection-header">
+                <span className="provider-icon">
+                  <Mail size={28} />
+                </span>
+                <div>
+                  <h2>Gmail connection</h2>
+                  <p>{connection?.mailboxEmail || "No mailbox connected"}</p>
+                </div>
+                <span className={`badge ${connected ? "low" : "unknown"}`}>
+                  {connected
+                    ? "Connected"
+                    : reconnect
+                      ? "Reconnect required"
+                      : "Disconnected"}
+                </span>
               </div>
-              <span className={`badge ${connected ? "low" : "unknown"}`}>
-                {connected
-                  ? "Connected"
-                  : reconnect
-                    ? "Reconnect required"
-                    : "Disconnected"}
-              </span>
-            </div>
-            <dl className="settings-meta">
-              <dt>Connection</dt>
-              <dd>{connected ? "Google Gmail" : "Not active"}</dd>
-              <dt>Last successful sync</dt>
-              <dd>
-                {connection?.lastSyncAt
-                  ? `${dateLabel(connection.lastSyncAt, true)} UTC`
-                  : "Never synced"}
-              </dd>
-              <dt>Import model</dt>
-              <dd>Bounded and deduplicated</dd>
-              <dt>Label permission</dt>
-              <dd>
-                {connection?.labelPermission
-                  ? "Granted (Gmail modify)"
-                  : "Upgrade required; website reports still work"}
-              </dd>
-              <dt>Monitoring status</dt>
-              <dd>
-                <span
-                  className={`badge ${connection?.health.status === "ACTIVE" ? "low" : ["RECONNECT_REQUIRED", "SUSPENDED"].includes(connection?.health.status ?? "") ? "high" : ["BACKING_OFF", "DEGRADED", "RENEWAL_DUE"].includes(connection?.health.status ?? "") ? "medium" : "unknown"}`}
-                >
-                  {(connection?.health.status ?? "NOT_CONNECTED")
-                    .replaceAll("_", " ")
-                    .toLowerCase()}
-                </span>{" "}
-                {connection?.health.message ?? "Gmail is not connected."}
-              </dd>
-              <dt>Waiting for Basic Analysis</dt>
-              <dd>{connection?.basicBacklog ?? 0}</dd>
-              <dt>Near-real-time monitoring</dt>
-              <dd>{connection?.monitoringEnabled ? "Enabled" : "Disabled"}</dd>
-              <dt>Watch</dt>
-              <dd>
-                {!pubsubConfigured
-                  ? "Pub/Sub setup required"
-                  : connection?.watchExpiresAt
-                    ? new Date(connection.watchExpiresAt) > new Date()
-                      ? connection.lastNotificationAt &&
-                        connection.watchRenewedAt &&
-                        new Date(connection.lastNotificationAt) >=
-                          new Date(connection.watchRenewedAt)
-                        ? "Active; push received"
-                        : "Watch created; awaiting push delivery"
-                      : "Expired"
-                    : "Not active"}
-              </dd>
-              <dt>Watch expires</dt>
-              <dd>
-                {connection?.watchExpiresAt
-                  ? `${dateLabel(connection.watchExpiresAt, true)} UTC`
-                  : "—"}
-              </dd>
-              <dt>Last notification</dt>
-              <dd>
-                {connection?.lastNotificationAt
-                  ? `${dateLabel(connection.lastNotificationAt, true)} UTC`
-                  : "None"}
-              </dd>
-              <dt>Last automatic sync</dt>
-              <dd>
-                {connection?.lastAutomaticSyncAt
-                  ? `${dateLabel(connection.lastAutomaticSyncAt, true)} UTC`
-                  : "None"}
-              </dd>
-              <dt>Last analysis</dt>
-              <dd>
-                {connection?.lastAnalysisAt
-                  ? `${dateLabel(connection.lastAnalysisAt, true)} UTC`
-                  : "None"}
-              </dd>
-              <dt>Last Gmail label update</dt>
-              <dd>
-                {connection?.lastLabelAt
-                  ? `${dateLabel(connection.lastLabelAt, true)} UTC`
-                  : "None"}
-              </dd>
-              <dt>Monitoring error</dt>
-              <dd>{connection?.monitoringError || "None"}</dd>
-              <dt>Latest notification</dt>
-              <dd>
-                {monitoringActivity.push
-                  ? `${monitoringActivity.push.status === "RECEIVED" ? "Received" : monitoringActivity.push.status.toLowerCase().replaceAll("_", " ")} · ${dateLabel(monitoringActivity.push.at, true)} UTC`
-                  : "None"}
-              </dd>
-              <dt>Latest sync run</dt>
-              <dd>
-                {monitoringActivity.run
-                  ? `${monitoringActivity.run.status === "STARTED" ? "Importing" : monitoringActivity.run.status.toLowerCase().replaceAll("_", " ")} (${monitoringActivity.run.source.toLowerCase()}) · ${dateLabel(monitoringActivity.run.at, true)} UTC`
-                  : "None"}
-              </dd>
-            </dl>
-            <div className="action-row">
-              {!connected ? (
-                <a className="button primary" href="/api/gmail/connect">
-                  <PlugZap size={16} />
-                  {reconnect ? "Reconnect Gmail" : "Connect Gmail"}
-                </a>
-              ) : (
-                <>
-                  <form action="/api/gmail/import" method="post">
-                    <button className="button" type="submit">
-                      Import latest 20
-                    </button>
-                  </form>
-                  <form action="/api/gmail/sync" method="post">
-                    <button className="button primary" type="submit">
-                      <RefreshCw size={15} />
-                      {connection.hasMore ? "Continue sync" : "Sync now"}
-                    </button>
-                  </form>
-                  {!connection.labelPermission && (
-                    <a className="button" href="/api/gmail/upgrade">
-                      Upgrade Gmail permission
-                    </a>
-                  )}
-                  <form action="/api/gmail/monitor" method="post">
-                    <input
-                      type="hidden"
-                      name="action"
-                      value={connection.monitoringEnabled ? "renew" : "enable"}
-                    />
-                    <button
-                      className="button"
-                      type="submit"
-                      disabled={!pubsubConfigured}
-                    >
-                      {connection.monitoringEnabled
-                        ? "Renew monitoring"
-                        : "Enable monitoring"}
-                    </button>
-                  </form>
-                  {connection.monitoringEnabled && (
-                    <form action="/api/gmail/monitor" method="post">
-                      <input type="hidden" name="action" value="disable" />
+              <dl className="settings-meta">
+                <dt>Connection</dt>
+                <dd>{connected ? "Google Gmail" : "Not active"}</dd>
+                <dt>Last successful sync</dt>
+                <dd>
+                  {connection?.lastSyncAt
+                    ? `${dateLabel(connection.lastSyncAt, true)} UTC`
+                    : "Never synced"}
+                </dd>
+                <dt>Import model</dt>
+                <dd>Bounded and deduplicated</dd>
+                <dt>Label permission</dt>
+                <dd>
+                  {connection?.labelPermission
+                    ? "Granted (Gmail modify)"
+                    : "Upgrade required; website reports still work"}
+                </dd>
+                <dt>Monitoring status</dt>
+                <dd>
+                  <span
+                    className={`badge ${connection?.health.status === "ACTIVE" ? "low" : ["RECONNECT_REQUIRED", "SUSPENDED"].includes(connection?.health.status ?? "") ? "high" : ["BACKING_OFF", "DEGRADED", "RENEWAL_DUE"].includes(connection?.health.status ?? "") ? "medium" : "unknown"}`}
+                  >
+                    {(connection?.health.status ?? "NOT_CONNECTED")
+                      .replaceAll("_", " ")
+                      .toLowerCase()}
+                  </span>{" "}
+                  {connection?.health.message ?? "Gmail is not connected."}
+                </dd>
+                <dt>Waiting for Basic Analysis</dt>
+                <dd>{connection?.basicBacklog ?? 0}</dd>
+                <dt>Near-real-time monitoring</dt>
+                <dd>
+                  {connection?.monitoringEnabled ? "Enabled" : "Disabled"}
+                </dd>
+                <dt>Watch</dt>
+                <dd>
+                  {!pubsubConfigured
+                    ? "Pub/Sub setup required"
+                    : connection?.watchExpiresAt
+                      ? new Date(connection.watchExpiresAt) > new Date()
+                        ? connection.lastNotificationAt &&
+                          connection.watchRenewedAt &&
+                          new Date(connection.lastNotificationAt) >=
+                            new Date(connection.watchRenewedAt)
+                          ? "Active; push received"
+                          : "Watch created; awaiting push delivery"
+                        : "Expired"
+                      : "Not active"}
+                </dd>
+                <dt>Watch expires</dt>
+                <dd>
+                  {connection?.watchExpiresAt
+                    ? `${dateLabel(connection.watchExpiresAt, true)} UTC`
+                    : "—"}
+                </dd>
+                <dt>Last notification</dt>
+                <dd>
+                  {connection?.lastNotificationAt
+                    ? `${dateLabel(connection.lastNotificationAt, true)} UTC`
+                    : "None"}
+                </dd>
+                <dt>Last automatic sync</dt>
+                <dd>
+                  {connection?.lastAutomaticSyncAt
+                    ? `${dateLabel(connection.lastAutomaticSyncAt, true)} UTC`
+                    : "None"}
+                </dd>
+                <dt>Last analysis</dt>
+                <dd>
+                  {connection?.lastAnalysisAt
+                    ? `${dateLabel(connection.lastAnalysisAt, true)} UTC`
+                    : "None"}
+                </dd>
+                <dt>Last Gmail label update</dt>
+                <dd>
+                  {connection?.lastLabelAt
+                    ? `${dateLabel(connection.lastLabelAt, true)} UTC`
+                    : "None"}
+                </dd>
+                <dt>Monitoring error</dt>
+                <dd>{connection?.monitoringError || "None"}</dd>
+                <dt>Latest notification</dt>
+                <dd>
+                  {monitoringActivity.push
+                    ? `${monitoringActivity.push.status === "RECEIVED" ? "Received" : monitoringActivity.push.status.toLowerCase().replaceAll("_", " ")} · ${dateLabel(monitoringActivity.push.at, true)} UTC`
+                    : "None"}
+                </dd>
+                <dt>Latest sync run</dt>
+                <dd>
+                  {monitoringActivity.run
+                    ? `${monitoringActivity.run.status === "STARTED" ? "Importing" : monitoringActivity.run.status.toLowerCase().replaceAll("_", " ")} (${monitoringActivity.run.source.toLowerCase()}) · ${dateLabel(monitoringActivity.run.at, true)} UTC`
+                    : "None"}
+                </dd>
+              </dl>
+              <div className="action-row">
+                {!addon.gmailIntegration ? (
+                  connected && (
+                    <form action="/api/gmail/disconnect" method="post">
                       <button className="button" type="submit">
-                        Disable automatic monitoring
+                        Disconnect Gmail
                       </button>
                     </form>
-                  )}
-                  <form action="/api/gmail/disconnect" method="post">
-                    <button className="button" type="submit">
-                      Disconnect Gmail
-                    </button>
-                  </form>
-                </>
-              )}
-            </div>
-            <p className="section-caption">
-              Gmail modify permission also allows reading, composing, sending,
-              and changing mailbox labels. MailShield uses it only for its
-              warning labels. Provisional risk thresholds are 40–69 for medium
-              and 70–100 for high. Automatic analysis of new mail uses metadata
-              only and makes no AI calls. Push delivery can be delayed. If Gmail
-              history expires, recovery checks only the latest 50 inbox messages
-              and may miss older mail.
-            </p>
-            {connected && (
+                  )
+                ) : !connected ? (
+                  <a className="button primary" href="/api/gmail/connect">
+                    <PlugZap size={16} />
+                    {reconnect ? "Reconnect Gmail" : "Connect Gmail"}
+                  </a>
+                ) : (
+                  <>
+                    <form action="/api/gmail/import" method="post">
+                      <button className="button" type="submit">
+                        Import latest 20
+                      </button>
+                    </form>
+                    <form action="/api/gmail/sync" method="post">
+                      <button className="button primary" type="submit">
+                        <RefreshCw size={15} />
+                        {connection.hasMore ? "Continue sync" : "Sync now"}
+                      </button>
+                    </form>
+                    {!connection.labelPermission && (
+                      <a className="button" href="/api/gmail/upgrade">
+                        Upgrade Gmail permission
+                      </a>
+                    )}
+                    <form action="/api/gmail/monitor" method="post">
+                      <input
+                        type="hidden"
+                        name="action"
+                        value={
+                          connection.monitoringEnabled ? "renew" : "enable"
+                        }
+                      />
+                      <button
+                        className="button"
+                        type="submit"
+                        disabled={!pubsubConfigured}
+                      >
+                        {connection.monitoringEnabled
+                          ? "Renew monitoring"
+                          : "Enable monitoring"}
+                      </button>
+                    </form>
+                    {connection.monitoringEnabled && (
+                      <form action="/api/gmail/monitor" method="post">
+                        <input type="hidden" name="action" value="disable" />
+                        <button className="button" type="submit">
+                          Disable automatic monitoring
+                        </button>
+                      </form>
+                    )}
+                    <form action="/api/gmail/disconnect" method="post">
+                      <button className="button" type="submit">
+                        Disconnect Gmail
+                      </button>
+                    </form>
+                  </>
+                )}
+              </div>
               <p className="section-caption">
-                <a href="/api/gmail/diagnostics">
-                  View private monitoring diagnostics
-                </a>
+                Gmail modify permission also allows reading, composing, sending,
+                and changing mailbox labels. MailShield uses it only for its
+                warning labels. Provisional risk thresholds are 40–69 for medium
+                and 70–100 for high. Automatic analysis of new mail uses
+                metadata only and makes no AI calls. Push delivery can be
+                delayed. If Gmail history expires, recovery checks only the
+                latest 50 inbox messages and may miss older mail.
               </p>
-            )}
-          </section>
+              {connected && (
+                <p className="section-caption">
+                  <a href="/api/gmail/diagnostics">
+                    View private monitoring diagnostics
+                  </a>
+                </p>
+              )}
+            </section>
+          )}
           <section className="panel report-section" id="upload">
             <div className="connection-header">
               <span className="provider-icon">
@@ -1501,6 +1545,7 @@ export function RealWorkspaceClient(props: Props) {
               pubsubConfigured={props.pubsubConfigured}
               monitoringActivity={props.monitoringActivity}
               labelStatus={props.labelStatus}
+              addon={props.addon}
             />
           )}
         </main>
