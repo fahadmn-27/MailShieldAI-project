@@ -86,7 +86,15 @@ export function isSensitiveUrl(url: string) {
       SENSITIVE_PARAMS.test(parsed.hash.replace(/^#/, "?"))
     )
       return true;
-    if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(rest)) return true;
+    // Very long paths are opaque (and would make pattern checks slow on
+    // attacker-controlled input): treat them as sensitive, never submit.
+    if (rest.length > 2048) return true;
+    if (
+      rest
+        .split(/[^A-Za-z0-9._%+@-]+/)
+        .some((token) => /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(token))
+    )
+      return true;
     // Long opaque path or query segments are typically per-recipient identifiers.
     return /[A-Za-z0-9_-]{32,}/.test(rest);
   } catch {

@@ -5,7 +5,7 @@
  * any of them change.
  */
 
-export const RISK_ENGINE_VERSION = "risk-1.3.0";
+export const RISK_ENGINE_VERSION = "risk-1.5.0";
 
 /**
  * The score ranks how severe the risk is from the evidence found. It is not a
@@ -64,9 +64,20 @@ export const WEIGHTS = {
   "identity:reply_to_mismatch": 0.25,
   "identity:return_path_mismatch": 0.15,
   "identity:no_received_chain": 0.15,
+  /** risk-1.5.0: sender or Reply-To domain imitating the recipient's domain or the displayed brand. */
+  "identity:sender_lookalike": 0.45,
+  /** risk-1.5.0: reply subject without thread headers (weak alone). */
+  "identity:fake_reply": 0.15,
   "content:urgency_credentials": 0.2,
   "content:payment_request": 0.35,
   "content:prompt_injection": 0.5,
+  /** risk-1.5.0: English, Arabic, and mixed-language fraud patterns. */
+  "content:payment_redirection": 0.45,
+  "content:payroll_diversion": 0.45,
+  "content:gift_card_request": 0.45,
+  "content:card_data_request": 0.4,
+  "content:bec_request": 0.4,
+  "content:password_in_message": 0.15,
   "auth:spf:verified_fail": 0.3,
   "auth:dkim:verified_fail": 0.4,
   "auth:dmarc:verified_fail": 0.45,
@@ -77,6 +88,9 @@ export const WEIGHTS = {
   "url:visible_mismatch": 0.4,
   "url:ip_host": 0.4,
   "url:shortener": 0.15,
+  /** risk-1.5.0: OAuth consent link asking for mailbox access for a foreign app. */
+  "url:oauth_consent": 0.55,
+  "url:file_download": 0.3,
   "url:reputation_suspicious": 0.45,
   "ip:reputation_malicious": 0.5,
   "ip:reputation_suspicious": 0.35,
@@ -85,6 +99,8 @@ export const WEIGHTS = {
   "attachment:double_extension": 0.55,
   "attachment:executable_name": 0.5,
   "attachment:unusual_extension": 0.2,
+  "attachment:disk_image": 0.45,
+  "attachment:html_file": 0.3,
   "attachment:reputation_suspicious": 0.5,
   "attachment:static_high": 0.45,
   "attachment:static_medium": 0.2,
@@ -194,6 +210,90 @@ export function mapRule(
         family: "content",
         weightKey: "content:payment_request",
         label: "Payment or bank-detail request",
+      };
+    case "sender.lookalike_domain":
+      return {
+        key: "identity:sender_lookalike",
+        family: "identity",
+        weightKey: "identity:sender_lookalike",
+        label: "Sender domain imitates a known domain",
+      };
+    case "thread.reply_without_thread_headers":
+      return {
+        key: "identity:fake_reply",
+        family: "identity",
+        weightKey: "identity:fake_reply",
+        label: "Reply subject without a real conversation",
+      };
+    case "content.payment_redirection":
+      return {
+        key: "content:payment_redirection",
+        family: "content",
+        weightKey: "content:payment_redirection",
+        label: "Payments redirected to a new bank account",
+      };
+    case "content.payroll_diversion":
+      return {
+        key: "content:payroll_diversion",
+        family: "content",
+        weightKey: "content:payroll_diversion",
+        label: "Salary account change request",
+      };
+    case "content.card_data_request":
+      return {
+        key: "content:card_data_request",
+        family: "content",
+        weightKey: "content:card_data_request",
+        label: "Request for payment-card details",
+      };
+    case "content.gift_card_request":
+      return {
+        key: "content:gift_card_request",
+        family: "content",
+        weightKey: "content:gift_card_request",
+        label: "Gift-card request",
+      };
+    case "content.bec_request":
+      return {
+        key: "content:bec_request",
+        family: "content",
+        weightKey: "content:bec_request",
+        label: "Money request under pressure or secrecy",
+      };
+    case "content.password_in_message":
+      return {
+        key: "content:password_in_message",
+        family: "content",
+        weightKey: "content:password_in_message",
+        label: "Password supplied in the message",
+      };
+    case "url.oauth_consent":
+      return {
+        key: `url:${hostOf(supportingValue)}:oauth_consent`,
+        family: "url",
+        weightKey: "url:oauth_consent",
+        label: "Link asks to grant an app access to your mailbox",
+      };
+    case "url.file_download":
+      return {
+        key: `url:${hostOf(supportingValue)}:file_download`,
+        family: "url",
+        weightKey: "url:file_download",
+        label: "Link downloads an archive or program",
+      };
+    case "attachment.disk_image":
+      return {
+        key: `file:${attachmentId(supportingValue)}:disk_image`,
+        family: "attachment",
+        weightKey: "attachment:disk_image",
+        label: "Disk-image attachment",
+      };
+    case "attachment.html_file":
+      return {
+        key: `file:${attachmentId(supportingValue)}:html_file`,
+        family: "attachment",
+        weightKey: "attachment:html_file",
+        label: "Web-page attachment",
       };
     case "url.ip_address":
       return {

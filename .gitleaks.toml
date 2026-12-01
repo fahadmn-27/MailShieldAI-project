@@ -1,0 +1,11 @@
+# Gitleaks configuration (Phase 7). Extends the default rules.
+[extend]
+useDefault = true
+
+# Narrow, reviewed exceptions only; each must be a known non-secret.
+# Synthetic CC0 dataset: fictional password-reset links on reserved .example
+# domains carry random hex tokens. They are not secrets.
+[allowlist]
+description = "Synthetic reset links on reserved .example domains"
+regexTarget = "line"
+regexes = ['''https://[a-z0-9.-]+\.example/reset\?token=[0-9a-f]{24}''']

@@ -14,8 +14,11 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { chromium, devices, type Page } from "playwright";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, devices, firefox, webkit, type Page } from "playwright";
 import { fakeGmail, PHISHING_HEADERS } from "../db/fake-gmail";
 
 const DB = process.env.TEST_DATABASE_URL;
@@ -25,7 +28,21 @@ if (!DB) {
 }
 const PORT = 3217;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const OUT = "docs/screenshots/phase6.3";
+/*
+ * Browser engine: --browser=chromium (default), firefox, or webkit (Phase 7b).
+ * Only the Chromium run writes the documented screenshots and the
+ * accessibility record; other engines write their screenshots to a temporary
+ * folder and their own result file, so recorded artifacts are not replaced.
+ */
+const BROWSER = (process.argv
+  .find((arg) => arg.startsWith("--browser="))
+  ?.split("=")[1] ?? "chromium") as "chromium" | "firefox" | "webkit";
+const ENGINE = { chromium, firefox, webkit }[BROWSER];
+if (!ENGINE) throw new Error("--browser=chromium|firefox|webkit");
+const PRIMARY = BROWSER === "chromium";
+const OUT = PRIMARY
+  ? "docs/screenshots/phase6.3"
+  : join(tmpdir(), `mailshield-e2e-${BROWSER}`);
 const CANARY = `CANARY-E2E-${randomBytes(4).toString("hex")}`;
 
 const CLEAN_HEADERS = [
@@ -195,7 +212,7 @@ async function main() {
     }
 
     const gmailCallsBeforeBrowsing = fake.seen.length;
-    const browser = await chromium.launch();
+    const browser = await ENGINE.launch();
     const errors: string[] = [];
     const open = async (options: Parameters<typeof browser.newContext>[0]) => {
       const context = await browser.newContext(options);
@@ -333,9 +350,10 @@ async function main() {
       })
       .waitFor();
     assert(await page.getByText("Verdict ready.").isVisible());
-    mkdirSync("docs/screenshots/phase6.4", { recursive: true });
+    const out64 = PRIMARY ? "docs/screenshots/phase6.4" : OUT;
+    mkdirSync(out64, { recursive: true });
     await page.screenshot({
-      path: "docs/screenshots/phase6.4/01-verdict-ready-report-pending.png",
+      path: `${out64}/01-verdict-ready-report-pending.png`,
     });
     await prisma.playbookRun.update({
       where: { id: deepRun.id },
@@ -388,7 +406,12 @@ async function main() {
     await shot(page, "08-deep-check-result-notice");
 
     // Mobile layout.
-    page = await open({ ...devices["iPhone 13"] });
+    // Firefox has no mobile emulation (isMobile); it gets the phone viewport.
+    page = await open(
+      BROWSER === "firefox"
+        ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 }
+        : { ...devices["iPhone 13"] },
+    );
     await page.goto(`${ORIGIN}/emails/${byMessage("msg-phish").id}`, {
       waitUntil: "domcontentloaded",
     });
@@ -401,6 +424,74 @@ async function main() {
     await page
       .locator("#privacy")
       .screenshot({ path: `${OUT}/10-mobile-privacy-consents.png` });
+
+    // ---- Phase 7: accessibility (axe-core, WCAG 2.1 A/AA) ----
+    const accessibility: Record<string, unknown[]> = {};
+    const scan = async (name: string, target: Page, url: string) => {
+      await target.goto(url, { waitUntil: "domcontentloaded" });
+      await target.waitForTimeout(300);
+      const result = await new AxeBuilder({ page: target })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      accessibility[name] = result.violations.map((violation) => ({
+        id: violation.id,
+        impact: violation.impact,
+        help: violation.help,
+        nodes: violation.nodes.length,
+        targets: violation.nodes.slice(0, 12).map((node) => ({
+          target: node.target.join(" "),
+          // Colour data for contrast findings (foreground, background, ratio).
+          data: (node.any?.[0]?.data ?? null) as unknown,
+        })),
+      }));
+    };
+    const deskPage = await open(desktop);
+    await scan("desktop: email list", deskPage, `${ORIGIN}/#emails`);
+    await scan("desktop: settings", deskPage, `${ORIGIN}/#settings`);
+    await scan(
+      "desktop: Basic only",
+      deskPage,
+      `${ORIGIN}/emails/${byMessage("msg-phish").id}`,
+    );
+    await scan(
+      "desktop: after Deep Check",
+      deskPage,
+      `${ORIGIN}/emails/${byMessage("msg-deep").id}`,
+    );
+    await scan(
+      "desktop: investigation demo",
+      deskPage,
+      `${ORIGIN}/demo/investigation`,
+    );
+    await scan("mobile: email list", page, `${ORIGIN}/#emails`);
+    await scan(
+      "mobile: after Deep Check",
+      page,
+      `${ORIGIN}/emails/${byMessage("msg-deep").id}`,
+    );
+    mkdirSync("evaluation/benchmarks/phase7", { recursive: true });
+    writeFileSync(
+      PRIMARY
+        ? "evaluation/benchmarks/phase7/accessibility.json"
+        : `evaluation/benchmarks/phase7/accessibility-${BROWSER}.json`,
+      `${JSON.stringify(accessibility, null, 2)}\n`,
+    );
+    const serious = Object.entries(accessibility).flatMap(([pageName, list]) =>
+      (list as { id: string; impact: string; nodes: number }[])
+        .filter(
+          (item) => item.impact === "serious" || item.impact === "critical",
+        )
+        .map(
+          (item) => `${pageName}: ${item.id} (${item.impact}, ${item.nodes})`,
+        ),
+    );
+    console.log(JSON.stringify({ accessibilitySeriousOrCritical: serious }));
+    assert.deepEqual(
+      serious,
+      [],
+      "no serious or critical accessibility violations",
+    );
+    const browserVersion = browser.version();
     await browser.close();
 
     // ---- Privacy checks ----
@@ -420,9 +511,28 @@ async function main() {
       "two user-started Deep Checks, nothing automatic",
     );
     assert.deepEqual(errors, [], "no browser errors");
+    if (!PRIMARY)
+      writeFileSync(
+        `evaluation/benchmarks/phase7/browser-${BROWSER}.json`,
+        `${JSON.stringify(
+          {
+            tier: "AUTOMATED (local production build, fake Gmail, local database)",
+            browser: BROWSER,
+            version: browserVersion,
+            result: "PASS",
+            pagesChecked: Object.keys(accessibility).length,
+            accessibilityViolations: Object.values(accessibility).flat().length,
+            browserErrors: errors.length,
+            gmailCallsDuringBrowsing,
+          },
+          null,
+          2,
+        )}\n`,
+      );
     console.log(
       JSON.stringify({
         result: "PASS",
+        browser: BROWSER,
         screenshots: OUT,
         gmailRequests: fake.seen.length,
         gmailCallsDuringBrowsing,

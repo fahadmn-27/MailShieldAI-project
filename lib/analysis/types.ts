@@ -1,4 +1,6 @@
-export const CHECK_VERSION = "checks-1.0.0";
+import type { CapturedHeaders } from "../headers-core";
+
+export const CHECK_VERSION = "checks-1.1.0";
 export const PROMPT_VERSION = "email-security-1.0.0";
 export const SCORING_VERSION = "hybrid-1.0.0";
 export const ANALYSIS_BODY_LIMIT = 24_000;
@@ -19,6 +21,11 @@ export type AnalysisEmail = {
   links: NormalizedLink[];
   attachments: { fileName: string; mimeType: string; sizeBytes: number }[];
   headers: Record<string, string | null>;
+  /**
+   * Captured headers (metadata), when available: recipients and thread
+   * headers for the look-alike and fake-reply checks (checks-1.1.0).
+   */
+  rawHeaders?: CapturedHeaders | null;
 };
 
 export type DeterministicFindingData = {

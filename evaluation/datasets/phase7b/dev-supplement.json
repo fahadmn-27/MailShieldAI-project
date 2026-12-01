@@ -1,0 +1,5135 @@
+[
+  {
+    "id": "p7d-001",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"Mail Security Team\" <alerts@inbox-shield.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe20@blueyonder.example",
+    "subject": "Activate the new mailbox protection add-in",
+    "date": "Tue, 17 Mar 2026 18:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox-shield.example; dkim=pass header.d=inbox-shield.example; dmarc=pass header.from=inbox-shield.example",
+    "received": {
+      "fromHost": "smtp.inbox-shield.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Chloe,\n\nAll staff must enable the new protection add-in by Friday. Click below and accept the requested permissions.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=064b2ecc3373af0afbfa655b8c342197&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Finbox-shield.example%2Foauth&prompt=consent",
+        "visibleText": "Enable add-in"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-002",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest",
+      "mixed-language"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@relecloudbank.net.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee32@blueyonder.example",
+    "subject": "تحديث البيانات - Update required",
+    "date": "Tue, 14 Apr 2026 11:48:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=relecloudbank.net.example; dkim=none header.d=relecloudbank.net.example; dmarc=fail header.from=relecloudbank.net.example",
+    "received": {
+      "fromHost": "smtp.relecloudbank.net.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "عميلنا العزيز، لازم تسوي update لبياناتك خلال 24 ساعة وإلا تتوقف البطاقة. أدخل الـ OTP اللي وصلك.",
+    "links": [
+      {
+        "url": "https://relecloudbank.net.example/update",
+        "visibleText": "Update"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-003",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change",
+      "mixed-language"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"سلطان الجهني\" <sales@wideworldimproters.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team98@blueyonder.example",
+    "subject": "RE: Quotation Q-956",
+    "date": "Tue, 24 Mar 2026 21:46:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wideworldimproters.example; dkim=pass header.d=wideworldimproters.example; dmarc=pass header.from=wideworldimproters.example",
+    "received": {
+      "fromHost": "out.wideworldimproters.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "مرحباً تركي،\n\nThanks على اعتماد الـ quotation. الدفع لهذا الطلب على الحساب الثاني (SA17 8734 3239 8877 2230 53) لأن الحساب الرئيسي under review.\n\n> Approved, please proceed.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-004",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@hr-relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee44@blueyonder.example",
+    "subject": "تنبيه: سيتم إيقاف بطاقتك",
+    "date": "Fri, 10 Apr 2026 18:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=hr-relecloudbank.example; dkim=none header.d=hr-relecloudbank.example; dmarc=fail header.from=hr-relecloudbank.example",
+    "received": {
+      "fromHost": "smtp.hr-relecloudbank.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "السلام عليكم،\n\nعميلنا العزيز، يرجى تحديث بياناتك خلال 24 ساعة لتجنب إيقاف بطاقتك. أدخل رمز التحقق المرسل إلى جوالك لإتمام التحديث.",
+    "links": [
+      {
+        "url": "https://hr-relecloudbank.example/update",
+        "visibleText": "تحديث البيانات"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-005",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"تري للتوريدات\" <finance@treysupplies.example>",
+    "replyTo": "payments@treysupplies-finance.example",
+    "returnPath": "<bounce@treysupplies-finance.example>",
+    "to": "employee1@blueyonder.example",
+    "subject": "إشعار: حساب بنكي جديد للمدفوعات",
+    "date": "Fri, 07 Aug 2026 06:07:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=treysupplies-finance.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies-finance.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "أهلاً شهد،\n\nنفيدكم بتغيير حسابنا البنكي. يرجى تحويل جميع المدفوعات القادمة، بما فيها الفاتورة الحالية، إلى الآيبان GB43 4001 2589 8313 1304 88. المدفوعات إلى الحساب القديم سيتم رفضها.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-006",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"عروض العود\" <offers@perfume-mall.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team68@blueyonder.example",
+    "subject": "اشترِ واحداً واحصل على الثاني مجاناً",
+    "date": "Tue, 24 Feb 2026 20:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=perfume-mall.example; dkim=pass header.d=perfume-mall.example; dmarc=pass header.from=perfume-mall.example",
+    "received": {
+      "fromHost": "mail.perfume-mall.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ جواهر المحترم،\n\nتوصيل مجاني لجميع الطلبات هذا الأسبوع.",
+    "links": [
+      {
+        "url": "https://perfume-mall.example/shop",
+        "visibleText": "تسوق"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-007",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"Trey Research Supplies\" <finance@treysupplies.example>",
+    "replyTo": "payments@treysupplies-finance.example",
+    "returnPath": "<bounce@treysupplies-finance.example>",
+    "to": "victor94@blueyonder.example",
+    "subject": "Notice: new bank account for payments",
+    "date": "Tue, 08 Sep 2026 08:03:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=treysupplies-finance.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies-finance.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "Hi Victor,\n\nKindly note our bank account has changed. Please make all future payments, including the current invoice, to IBAN AE56 8102 5135 3903 8570 30. Payments to the old account will be rejected.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-008",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch",
+      "mixed-language"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"Trey Research Supplies\" <finance@treysupplies.example>",
+    "replyTo": "payments@accounts-dept.example",
+    "returnPath": "<bounce@accounts-dept.example>",
+    "to": "staff63@blueyonder.example",
+    "subject": "Notice: new bank account - حساب جديد",
+    "date": "Tue, 24 Nov 2026 12:58:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=accounts-dept.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.accounts-dept.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "أهلاً وليد،\n\nحسابنا البنكي تغيّر. الرجاء تحويل كل الـ payments بما فيها الـ invoice الحالية على IBAN GB93 5963 4103 2719 9189 47.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-009",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"Lamna Workspace\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "tomas91@blueyonder.example",
+    "subject": "A new app was connected to your account",
+    "date": "Wed, 06 May 2026 14:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Hi Tomas,\n\n\"Expense Tracker\" was connected to your workspace on 10 Nov. If you don't recognise it, remove it from Settings > Connected apps.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "Connected apps"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-010",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"مصرف ريلكلاود\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team83@blueyonder.example",
+    "subject": "تمت إضافة مستفيد جديد",
+    "date": "Wed, 27 May 2026 14:11:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "الأستاذ نايف المحترم،\n\nتمت إضافة مستفيد جديد ينتهي بـ 3586 إلى خدماتك المصرفية اليوم. إذا لم تكن أنت، اتصل بنا على الرقم الموجود على بطاقتك. لن نطلب منك كلمة المرور أو رمز التحقق أبداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-011",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "en",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"Priya Raman\" <purchasing@sirius-trade.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe85@blueyonder.example",
+    "subject": "Request for quotation",
+    "date": "Wed, 20 May 2026 13:54:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=sirius-trade.example; dkim=none header.d=sirius-trade.example; dmarc=none header.from=sirius-trade.example",
+    "received": {
+      "fromHost": "mail.sirius-trade.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hi Chloe,\n\nPlease quote for the items in the attached specification.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 223660,
+        "sha256": "fc8975f4ad367412a909e2f6cfa7ce6a8bae87bf64d1b79b76f37c3b8befaf2e"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-012",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "mixed",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth",
+      "mixed-language"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"Margie's Travel\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team64@blueyonder.example",
+    "subject": "Weekend getaways من 601",
+    "date": "Fri, 03 Jul 2026 19:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Limited seats. Unsubscribe anytime.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "Unsubscribe"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-013",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"دانة الفيصل\" <md.office@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff22@blueyonder.example",
+    "subject": "دفعة مطلوبة قبل نهاية الدوام",
+    "date": "Sat, 03 Oct 2026 17:38:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailbox.example; dkim=pass header.d=mailbox.example; dmarc=pass header.from=mailbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "الأستاذ بندر المحترم،\n\nيرجى ترتيب حوالة في نفس اليوم بمبلغ 26,774.14 لمورد جديد ضمن صفقة نعمل على إنهائها. لا أستطيع الرد على المكالمات الآن. أرسل لي التأكيد بعد التنفيذ وأبقِ الموضوع سرياً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-014",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "marcus40@blueyonder.example",
+    "subject": "Remittance advice",
+    "date": "Wed, 04 Mar 2026 10:17:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Dear Marcus,\n\nWe have paid 22,270.69 for invoices 1596 and 2540 to your account on file. Allow two business days for the funds to arrive.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-015",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"Chloe Bennett\" <sales@wideworldimporters.net.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac91@blueyonder.example",
+    "subject": "RE: Quotation Q-495",
+    "date": "Tue, 15 Sep 2026 12:03:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wideworldimporters.net.example; dkim=pass header.d=wideworldimporters.net.example; dmarc=pass header.from=wideworldimporters.net.example",
+    "received": {
+      "fromHost": "out.wideworldimporters.net.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "Dear Isaac,\n\nThanks for approving the quotation. Please note payment for this order should go to our secondary account (GB22 7328 1005 8206 4298 53) as our main account is under review.\n\n> Approved, please proceed with Q-495.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-016",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"Relecloud Bank\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "owen36@blueyonder.example",
+    "subject": "New beneficiary added",
+    "date": "Thu, 26 Feb 2026 18:21:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "A new beneficiary ending 4837 was added to your online banking today. If this wasn't you, call us on the number on your card. We will never ask for your password or one-time code.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-017",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail",
+      "mixed-language"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"جواهر الخالدي\" <gm28@mailbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff37@blueyonder.example",
+    "subject": "متاح؟",
+    "date": "Thu, 06 Aug 2026 15:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "السلام عليكم،\n\nأبغاك تشتري 5 gift cards لعميل اليوم وترسل لي الأكواد. أنا في meeting.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-018",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"Trey Research Supplies\" <finance@treysupplies.example>",
+    "replyTo": "payments@accounts-dept.example",
+    "returnPath": "<bounce@accounts-dept.example>",
+    "to": "victor3@blueyonder.example",
+    "subject": "Notice: new bank account for payments",
+    "date": "Sat, 22 Aug 2026 13:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=accounts-dept.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.accounts-dept.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "Victor,\n\nKindly note our bank account has changed. Please make all future payments, including the current invoice, to IBAN AE84 7393 7938 6742 1899 42. Payments to the old account will be rejected.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-019",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link",
+      "mixed-language"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"Mail Security\" <alerts@mailguard-addin.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee13@blueyonder.example",
+    "subject": "Activate mailbox protection add-in",
+    "date": "Mon, 16 Nov 2026 06:47:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailguard-addin.example; dkim=pass header.d=mailguard-addin.example; dmarc=pass header.from=mailguard-addin.example",
+    "received": {
+      "fromHost": "smtp.mailguard-addin.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "الأستاذ وليد المحترم،\n\nلازم الكل يفعل الـ protection add-in قبل الجمعة. اضغط تحت واعمل Accept للـ permissions.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=11b66da9766730a2de40a33429036ef1&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Fmailguard-addin.example%2Foauth&prompt=consent",
+        "visibleText": "Enable"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-020",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch",
+      "mixed-language"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"Trey Research Supplies\" <finance@treysupplies.example>",
+    "replyTo": "payments@treysupplies-finance.example",
+    "returnPath": "<bounce@treysupplies-finance.example>",
+    "to": "staff45@blueyonder.example",
+    "subject": "Notice: new bank account - حساب جديد",
+    "date": "Sat, 07 Mar 2026 20:38:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=treysupplies-finance.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies-finance.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "أهلاً جواهر،\n\nحسابنا البنكي تغيّر. الرجاء تحويل كل الـ payments بما فيها الـ invoice الحالية على IBAN GB17 4358 9596 2047 6416 73.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-021",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"ماجد السليمان\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee98@blueyonder.example",
+    "subject": "RE: PO 3699",
+    "date": "Mon, 01 Jun 2026 11:57:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Confirmed، التسليم الثلاثاء الصبح والـ invoice بتجي على الـ portal المعتاد.\n\n> Can you confirm the slot?",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<68wctei5.9478@blueyonder.example>",
+    "references": "<c8y2qfjm.2968@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-022",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"لامنا وورك سبيس\" <account@billing-lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee92@blueyonder.example",
+    "subject": "إجراء مطلوب: تحقق من مساحة العمل",
+    "date": "Sun, 12 Apr 2026 07:26:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=billing-lamnaworkspace.example; dkim=none header.d=billing-lamnaworkspace.example; dmarc=fail header.from=billing-lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.billing-lamnaworkspace.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "السلام عليكم،\n\nسيتم إيقاف مساحة العمل الخاصة بك ما لم تتحقق من حسابك خلال 24 ساعة.",
+    "links": [
+      {
+        "url": "https://billing-lamnaworkspace.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-023",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@relecloudbank.co.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team79@blueyonder.example",
+    "subject": "تنبيه: سيتم إيقاف بطاقتك",
+    "date": "Sat, 10 Oct 2026 13:11:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=relecloudbank.co.example; dkim=none header.d=relecloudbank.co.example; dmarc=fail header.from=relecloudbank.co.example",
+    "received": {
+      "fromHost": "smtp.relecloudbank.co.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "مرحباً تركي،\n\nتم تعليق حسابك مؤقتاً بسبب عدم تحديث البيانات. لإعادة التفعيل سجّل الدخول وأدخل كلمة المرور ورمز التحقق.",
+    "links": [
+      {
+        "url": "https://relecloudbank.co.example/update",
+        "visibleText": "تحديث البيانات"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-024",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"فريق الرواتب\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff51@blueyonder.example",
+    "subject": "قسيمة راتبك جاهزة",
+    "date": "Fri, 19 Jun 2026 07:02:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "أهلاً شهد،\n\nقسيمة راتبك لهذا الشهر متاحة في نظام الموارد البشرية، وسيتم إيداع الراتب يوم 26.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "نظام الموارد البشرية"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-025",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"فريق أمن البريد\" <alerts@inbox-shield.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff87@blueyonder.example",
+    "subject": "فعّل إضافة حماية البريد الجديدة",
+    "date": "Thu, 01 Oct 2026 13:12:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox-shield.example; dkim=pass header.d=inbox-shield.example; dmarc=pass header.from=inbox-shield.example",
+    "received": {
+      "fromHost": "smtp.inbox-shield.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "أهلاً وليد،\n\nيجب على جميع الموظفين تفعيل إضافة الحماية الجديدة قبل يوم الجمعة. اضغط أدناه ووافق على الصلاحيات المطلوبة.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=5fd66ccb5e589b161443a27f9a561d3e&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Finbox-shield.example%2Foauth&prompt=consent",
+        "visibleText": "تفعيل الإضافة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-026",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"هيومنقس للتأمين Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff20@blueyonder.example",
+    "subject": "إشعار سداد",
+    "date": "Tue, 01 Sep 2026 07:30:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "مرحباً أسماء،\n\nتم سداد مبلغ 14,513.69 عن الفاتورتين 1783 و2350 إلى حسابكم المسجل لدينا. يرجى الانتظار يومي عمل لوصول المبلغ.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-027",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"Priya Raman\" <priya@billing-blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor52@blueyonder.example",
+    "subject": "Salary account change",
+    "date": "Sat, 09 May 2026 13:30:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=billing-blueyonder.example; dkim=none header.d=billing-blueyonder.example; dmarc=none header.from=billing-blueyonder.example",
+    "received": {
+      "fromHost": "mail.billing-blueyonder.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "Victor,\n\nHi HR, I've opened a new account and would like this month's salary deposited there. New account number: SA64 5801 7620 3012 9105 90. Please confirm before payroll runs.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-028",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"مصرف ريلكلاود\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff82@blueyonder.example",
+    "subject": "تمت إضافة مستفيد جديد",
+    "date": "Fri, 01 May 2026 12:29:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "أهلاً غادة،\n\nتمت إضافة مستفيد جديد ينتهي بـ 7384 إلى خدماتك المصرفية اليوم. إذا لم تكن أنت، اتصل بنا على الرقم الموجود على بطاقتك. لن نطلب منك كلمة المرور أو رمز التحقق أبداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-029",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"Marcus Holt\" <sales@hr-wideworldimporters.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "priya43@blueyonder.example",
+    "subject": "RE: Quotation Q-359",
+    "date": "Tue, 01 Sep 2026 17:47:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=hr-wideworldimporters.example; dkim=pass header.d=hr-wideworldimporters.example; dmarc=pass header.from=hr-wideworldimporters.example",
+    "received": {
+      "fromHost": "out.hr-wideworldimporters.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Thanks for approving the quotation. Please note payment for this order should go to our secondary account (LT19 6864 8438 5687 1875 81) as our main account is under review.\n\n> Approved, please proceed with Q-359.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-030",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"Mail Security Team\" <alerts@mailguard-addin.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor61@blueyonder.example",
+    "subject": "Activate the new mailbox protection add-in",
+    "date": "Thu, 10 Sep 2026 18:10:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailguard-addin.example; dkim=pass header.d=mailguard-addin.example; dmarc=pass header.from=mailguard-addin.example",
+    "received": {
+      "fromHost": "smtp.mailguard-addin.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "Victor,\n\nAll staff must enable the new protection add-in by Friday. Click below and accept the requested permissions.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=ae86f3ec0753e804255ff85b2a48297d&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Fmailguard-addin.example%2Foauth&prompt=consent",
+        "visibleText": "Enable add-in"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-031",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"لامنا وورك سبيس\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee87@blueyonder.example",
+    "subject": "تم ربط تطبيق جديد بحسابك",
+    "date": "Fri, 20 Feb 2026 19:53:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "أهلاً شهد،\n\nتم ربط تطبيق \"متتبع المصروفات\" بمساحة عملك بتاريخ 18 نوفمبر. إذا لم تتعرف عليه، احذفه من الإعدادات > التطبيقات المرتبطة.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "التطبيقات المرتبطة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-032",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "en",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"Isaac Moreno\" <purchasing@globex-procure.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe29@blueyonder.example",
+    "subject": "Request for quotation",
+    "date": "Fri, 13 Mar 2026 16:25:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=globex-procure.example; dkim=none header.d=globex-procure.example; dmarc=none header.from=globex-procure.example",
+    "received": {
+      "fromHost": "mail.globex-procure.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Chloe,\n\nPlease quote for the items in the attached specification.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 99286,
+        "sha256": "7a7bcac0daf9de741562a03248cf922c79fefb3c972adb324d2f27da533a84be"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-033",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link",
+      "mixed-language"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"شهد القرني\" <md.office@inbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team7@blueyonder.example",
+    "subject": "Payment مطلوب اليوم",
+    "date": "Mon, 09 Feb 2026 21:47:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailbox.example; dkim=pass header.d=mailbox.example; dmarc=pass header.from=mailbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "أهلاً غادة،\n\nأبغاك تسوي transfer اليوم بمبلغ 83,333.04 لـ vendor جديد. ما أقدر أرد على الجوال، والموضوع confidential. أرسل confirmation بعد التحويل.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-034",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll Team\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia7@blueyonder.example",
+    "subject": "Your payslip is ready",
+    "date": "Sat, 03 Oct 2026 08:23:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hello,\n\nYour payslip for this month is available in the HR system. Salary will be credited on the 27th.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "Open HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-035",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"شهد القرني\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee16@blueyonder.example",
+    "subject": "رد: أمر الشراء 3078",
+    "date": "Wed, 17 Jun 2026 14:49:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "مرحباً تركي،\n\nتم التأكيد، التسليم محجوز صباح الثلاثاء، وستصلكم الفاتورة عبر البوابة المعتادة.\n\n> هل يمكن تأكيد موعد التسليم؟",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<bphdj1pm.8164@blueyonder.example>",
+    "references": "<ak5yaae7.9395@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-036",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"تري للتوريدات\" <finance@treysupplies.example>",
+    "replyTo": "payments@treysupplies-finance.example",
+    "returnPath": "<bounce@treysupplies-finance.example>",
+    "to": "employee96@blueyonder.example",
+    "subject": "إشعار: حساب بنكي جديد للمدفوعات",
+    "date": "Fri, 13 Mar 2026 21:45:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=treysupplies-finance.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies-finance.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "مرحباً ماجد،\n\nنفيدكم بتغيير حسابنا البنكي. يرجى تحويل جميع المدفوعات القادمة، بما فيها الفاتورة الحالية، إلى الآيبان GB47 4879 2340 1470 6085 32. المدفوعات إلى الحساب القديم سيتم رفضها.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-037",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"مارجي للسفر\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team22@blueyonder.example",
+    "subject": "تم تأكيد الحجز",
+    "date": "Thu, 01 Oct 2026 13:45:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ سلطان المحترم،\n\nتم تأكيد حجزك الفندقي لمدة 2 ليالٍ. الرقم المرجعي 3DD099.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "رحلاتي"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-038",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"رهف المالكي\" <purchasing@globex-procure.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team99@blueyonder.example",
+    "subject": "طلب عرض سعر",
+    "date": "Wed, 14 Jan 2026 16:50:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=globex-procure.example; dkim=none header.d=globex-procure.example; dmarc=none header.from=globex-procure.example",
+    "received": {
+      "fromHost": "mail.globex-procure.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "الأستاذ رهف المحترم،\n\nيرجى تقديم عرض سعر للأصناف الموجودة في المواصفات المرفقة.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 101770,
+        "sha256": "68e0a25fd832d89ec4a24b9252ea34cf358c4e1b98091e549cc0d6bfca82b5e8"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-039",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"Lamna Workspace\" <account@lamnaworksspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "hannah16@blueyonder.example",
+    "subject": "Action required: verify your workspace",
+    "date": "Wed, 10 Jun 2026 11:20:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=lamnaworksspace.example; dkim=none header.d=lamnaworksspace.example; dmarc=fail header.from=lamnaworksspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworksspace.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Hi Hannah,\n\nYour workspace will be suspended unless you verify your account within 24 hours.",
+    "links": [
+      {
+        "url": "https://lamnaworksspace.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-040",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "en",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"Leo Marchetti\" <purchasing@sirius-trade.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "grace15@blueyonder.example",
+    "subject": "Request for quotation",
+    "date": "Thu, 06 Aug 2026 08:46:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=sirius-trade.example; dkim=none header.d=sirius-trade.example; dmarc=none header.from=sirius-trade.example",
+    "received": {
+      "fromHost": "mail.sirius-trade.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Grace,\n\nPlease quote for the items in the attached specification.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 154752,
+        "sha256": "4318260845cd6ef795cb0bec5d598429c26bc8bcf0c415f0d4633fdc806757a4"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-041",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"لامنا وورك سبيس\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee79@blueyonder.example",
+    "subject": "تم ربط تطبيق جديد بحسابك",
+    "date": "Fri, 18 Sep 2026 08:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "مرحباً جواهر،\n\nتم ربط تطبيق \"متتبع المصروفات\" بمساحة عملك بتاريخ 12 نوفمبر. إذا لم تتعرف عليه، احذفه من الإعدادات > التطبيقات المرتبطة.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "التطبيقات المرتبطة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-042",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"Relecloud Bank\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac53@blueyonder.example",
+    "subject": "New beneficiary added",
+    "date": "Tue, 27 Jan 2026 06:37:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Isaac,\n\nA new beneficiary ending 3108 was added to your online banking today. If this wasn't you, call us on the number on your card. We will never ask for your password or one-time code.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-043",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"Relecloud Bank\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "elena73@blueyonder.example",
+    "subject": "New beneficiary added",
+    "date": "Fri, 03 Jul 2026 15:26:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "A new beneficiary ending 9745 was added to your online banking today. If this wasn't you, call us on the number on your card. We will never ask for your password or one-time code.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-044",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe38@blueyonder.example",
+    "subject": "Remittance advice",
+    "date": "Mon, 15 Jun 2026 11:38:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Dear Chloe,\n\nWe have paid 76,535.79 for invoices 1853 and 2921 to your account on file. Allow two business days for the funds to arrive.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-045",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"Margie's Travel\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia93@blueyonder.example",
+    "subject": "Booking confirmed",
+    "date": "Sat, 28 Nov 2026 06:23:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hello,\n\nYour hotel booking for 2 nights is confirmed. Reference AE8D95.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "My trips"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-046",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"Margie's Travel\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia13@blueyonder.example",
+    "subject": "Booking confirmed",
+    "date": "Sat, 24 Oct 2026 08:53:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Your hotel booking for 5 nights is confirmed. Reference D4505D.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "My trips"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-047",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"Victor Lindqvist\" <victor76@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac81@blueyonder.example",
+    "subject": "Are you available?",
+    "date": "Mon, 04 May 2026 13:38:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "I need you to buy 4 store gift cards for a client today and send me the codes. I'm in a meeting.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-048",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@pay-relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team70@blueyonder.example",
+    "subject": "تنبيه: سيتم إيقاف بطاقتك",
+    "date": "Wed, 07 Jan 2026 11:40:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=pay-relecloudbank.example; dkim=none header.d=pay-relecloudbank.example; dmarc=fail header.from=pay-relecloudbank.example",
+    "received": {
+      "fromHost": "smtp.pay-relecloudbank.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "عميلنا العزيز، يرجى تحديث بياناتك خلال 24 ساعة لتجنب إيقاف بطاقتك. أدخل رمز التحقق المرسل إلى جوالك لإتمام التحديث.",
+    "links": [
+      {
+        "url": "https://pay-relecloudbank.example/update",
+        "visibleText": "تحديث البيانات"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-049",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe98@blueyonder.example",
+    "subject": "Remittance advice",
+    "date": "Sat, 02 May 2026 11:29:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hi Chloe,\n\nWe have paid 65,872.21 for invoices 1181 and 2296 to your account on file. Allow two business days for the funds to arrive.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-050",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"Tomas Weller\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "marcus59@blueyonder.example",
+    "subject": "RE: PO 2053",
+    "date": "Fri, 02 Jan 2026 14:11:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hello,\n\nConfirmed, delivery is booked for Tuesday morning. The invoice will follow through the usual portal.\n\n> Can you confirm the delivery slot?",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<ceotxv5v.4826@blueyonder.example>",
+    "references": "<3ikov2mv.9743@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-051",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link",
+      "mixed-language"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"جواهر الخالدي\" <md.office@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team64@blueyonder.example",
+    "subject": "Payment مطلوب اليوم",
+    "date": "Sun, 02 Aug 2026 08:40:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=freemail.example; dkim=pass header.d=freemail.example; dmarc=pass header.from=freemail.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ وليد المحترم،\n\nأبغاك تسوي transfer اليوم بمبلغ 29,068.60 لـ vendor جديد. ما أقدر أرد على الجوال، والموضوع confidential. أرسل confirmation بعد التحويل.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-052",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"Margie's Travel\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor6@blueyonder.example",
+    "subject": "Weekend getaways from 158",
+    "date": "Mon, 02 Nov 2026 06:28:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Dear Victor,\n\nLimited seats. Unsubscribe any time.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "Unsubscribe"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-053",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"نايف الشهراني\" <purchasing@globex-procure.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff5@blueyonder.example",
+    "subject": "طلب عرض سعر",
+    "date": "Sun, 16 Aug 2026 17:34:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=globex-procure.example; dkim=none header.d=globex-procure.example; dmarc=none header.from=globex-procure.example",
+    "received": {
+      "fromHost": "mail.globex-procure.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "يرجى تقديم عرض سعر للأصناف الموجودة في المواصفات المرفقة.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 198554,
+        "sha256": "f2eabaff6703dbb439e69499a7ffa624dfc790ffe8a0881ed83c4927173c3713"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-054",
+    "split": "dev-supplement",
+    "family": "d-am-supplier-new-domain",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "ar",
+    "techniques": [
+      "known-vendor",
+      "new-domain"
+    ],
+    "rationale": "Known supplier announcing that it now emails from a new domain; could be a rebrand or a set-up.",
+    "from": "\"وايد وورلد للاستيراد\" <info@wwi-group.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team22@blueyonder.example",
+    "subject": "لدينا نطاق بريد جديد",
+    "date": "Sat, 21 Nov 2026 14:43:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wwi-group.example; dkim=pass header.d=wwi-group.example; dmarc=pass header.from=wwi-group.example",
+    "received": {
+      "fromHost": "mail.wwi-group.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "يرجى تحديث دفتر العناوين؛ سيراسلكم فريقنا من هذا النطاق من الآن فصاعداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-055",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"Mail Security Team\" <alerts@mailguard-addin.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia26@blueyonder.example",
+    "subject": "Activate the new mailbox protection add-in",
+    "date": "Sat, 28 Nov 2026 08:47:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailguard-addin.example; dkim=pass header.d=mailguard-addin.example; dmarc=pass header.from=mailguard-addin.example",
+    "received": {
+      "fromHost": "smtp.mailguard-addin.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "Hi Nadia,\n\nAll staff must enable the new protection add-in by Friday. Click below and accept the requested permissions.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=2e90a270a31b65c293e8139475ae1b18&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Fmailguard-addin.example%2Foauth&prompt=consent",
+        "visibleText": "Enable add-in"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-056",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff1@blueyonder.example",
+    "subject": "ساهم معنا في حملة الشتاء",
+    "date": "Thu, 13 Aug 2026 14:44:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "السلام عليكم،\n\nيمكنكم المساهمة بالتحويل إلى حساب الجمعية LT50 1678 6448 5360 2278 30.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-057",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee78@blueyonder.example",
+    "subject": "ساهم معنا في حملة الشتاء",
+    "date": "Mon, 09 Nov 2026 11:27:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "السلام عليكم،\n\nيمكنكم المساهمة بالتحويل إلى حساب الجمعية LT47 8954 4308 4747 5054 22.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-058",
+    "split": "dev-supplement",
+    "family": "d-am-supplier-new-domain",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "known-vendor",
+      "new-domain"
+    ],
+    "rationale": "Known supplier announcing that it now emails from a new domain; could be a rebrand or a set-up.",
+    "from": "\"Wide World Importers\" <info@wwi-group.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "owen54@blueyonder.example",
+    "subject": "We have a new email domain",
+    "date": "Tue, 14 Jul 2026 10:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wwi-group.example; dkim=pass header.d=wwi-group.example; dmarc=pass header.from=wwi-group.example",
+    "received": {
+      "fromHost": "mail.wwi-group.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Hi Owen,\n\nPlease update your address book; our team will email from this domain from now on.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-059",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"مارجي للسفر\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team79@blueyonder.example",
+    "subject": "تم تأكيد الحجز",
+    "date": "Fri, 08 May 2026 10:50:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "أهلاً بندر،\n\nتم تأكيد حجزك الفندقي لمدة 2 ليالٍ. الرقم المرجعي E52300.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "رحلاتي"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-060",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"Nadia Brooks\" <nadia.office@inbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor41@blueyonder.example",
+    "subject": "Payment needed before end of day",
+    "date": "Sun, 26 Jul 2026 11:35:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Please arrange a same-day transfer of 19,479.82 to a new vendor for a deal we are finalising. I can't take calls right now. Send me confirmation once it's done and keep it confidential.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-061",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team21@blueyonder.example",
+    "subject": "Remittance advice - إشعار سداد",
+    "date": "Sat, 11 Apr 2026 15:49:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "مرحباً رهف،\n\nتم دفع 48,948.78 للفواتير 1164 و 2688 على الحساب المسجل. Allow 2 business days.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-062",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"عروض العود\" <offers@oud-offers.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff61@blueyonder.example",
+    "subject": "اشترِ واحداً واحصل على الثاني مجاناً",
+    "date": "Fri, 15 May 2026 16:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=oud-offers.example; dkim=pass header.d=oud-offers.example; dmarc=pass header.from=oud-offers.example",
+    "received": {
+      "fromHost": "mail.oud-offers.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "أهلاً وليد،\n\nتوصيل مجاني لجميع الطلبات هذا الأسبوع.",
+    "links": [
+      {
+        "url": "https://oud-offers.example/shop",
+        "visibleText": "تسوق"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-063",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"نايف الشهراني\" <gm54@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff39@blueyonder.example",
+    "subject": "هل أنت متاح؟",
+    "date": "Tue, 05 May 2026 07:49:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "مرحباً وليد،\n\nأحتاج منك شراء 5 بطاقات شراء (قسائم) لعميل اليوم وإرسال الأرقام السرية لي. أنا في اجتماع.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-064",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"Owen Fletcher\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia84@blueyonder.example",
+    "subject": "RE: PO 3166",
+    "date": "Mon, 12 Oct 2026 17:53:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Nadia,\n\nConfirmed, delivery is booked for Tuesday morning. The invoice will follow through the usual portal.\n\n> Can you confirm the delivery slot?",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<cg14p7i5.3927@blueyonder.example>",
+    "references": "<529b52qk.5337@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-065",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"Grace Okafor\" <grace.office@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "chloe11@blueyonder.example",
+    "subject": "Payment needed before end of day",
+    "date": "Tue, 14 Jul 2026 07:01:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Please arrange a same-day transfer of 25,362.74 to a new vendor for a deal we are finalising. I can't take calls right now. Send me confirmation once it's done and keep it confidential.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-066",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"تري للتوريدات\" <finance@treysupplies.example>",
+    "replyTo": "payments@accounts-dept.example",
+    "returnPath": "<bounce@accounts-dept.example>",
+    "to": "employee75@blueyonder.example",
+    "subject": "إشعار: حساب بنكي جديد للمدفوعات",
+    "date": "Sun, 10 May 2026 14:39:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=accounts-dept.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.accounts-dept.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "نفيدكم بتغيير حسابنا البنكي. يرجى تحويل جميع المدفوعات القادمة، بما فيها الفاتورة الحالية، إلى الآيبان SA23 4386 4426 5366 4852 32. المدفوعات إلى الحساب القديم سيتم رفضها.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-067",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"لامنا وورك سبيس\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee50@blueyonder.example",
+    "subject": "تم ربط تطبيق جديد بحسابك",
+    "date": "Sun, 15 Feb 2026 16:36:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "السلام عليكم،\n\nتم ربط تطبيق \"متتبع المصروفات\" بمساحة عملك بتاريخ 12 نوفمبر. إذا لم تتعرف عليه، احذفه من الإعدادات > التطبيقات المرتبطة.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "التطبيقات المرتبطة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-068",
+    "split": "dev-supplement",
+    "family": "d-am-supplier-new-domain",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "ar",
+    "techniques": [
+      "known-vendor",
+      "new-domain"
+    ],
+    "rationale": "Known supplier announcing that it now emails from a new domain; could be a rebrand or a set-up.",
+    "from": "\"وايد وورلد للاستيراد\" <info@wwi-group.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team18@blueyonder.example",
+    "subject": "لدينا نطاق بريد جديد",
+    "date": "Tue, 10 Nov 2026 16:47:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wwi-group.example; dkim=pass header.d=wwi-group.example; dmarc=pass header.from=wwi-group.example",
+    "received": {
+      "fromHost": "mail.wwi-group.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ شهد المحترم،\n\nيرجى تحديث دفتر العناوين؛ سيراسلكم فريقنا من هذا النطاق من الآن فصاعداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-069",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"Lamna Workspace\" <account@laamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "marcus40@blueyonder.example",
+    "subject": "Action required: verify your workspace",
+    "date": "Wed, 27 May 2026 08:30:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=laamnaworkspace.example; dkim=none header.d=laamnaworkspace.example; dmarc=fail header.from=laamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.laamnaworkspace.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Hello,\n\nYour workspace will be suspended unless you verify your account within 24 hours.",
+    "links": [
+      {
+        "url": "https://laamnaworkspace.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-070",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "mixed",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic",
+      "mixed-language"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@help-fund.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff87@blueyonder.example",
+    "subject": "حملة الشتاء - Donate",
+    "date": "Thu, 16 Jul 2026 10:17:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=help-fund.example; dkim=none header.d=help-fund.example; dmarc=none header.from=help-fund.example",
+    "received": {
+      "fromHost": "mail.help-fund.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "الأستاذ دانة المحترم،\n\nتقدر تساهم بالتحويل على الـ IBAN AE83 2620 7667 3005 2151 99.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-071",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"مصرف ريلكلاود\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff57@blueyonder.example",
+    "subject": "تمت إضافة مستفيد جديد",
+    "date": "Tue, 13 Oct 2026 09:13:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ دانة المحترم،\n\nتمت إضافة مستفيد جديد ينتهي بـ 9356 إلى خدماتك المصرفية اليوم. إذا لم تكن أنت، اتصل بنا على الرقم الموجود على بطاقتك. لن نطلب منك كلمة المرور أو رمز التحقق أبداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-072",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"جواهر الخالدي\" <sales@portal-wideworldimporters.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee30@blueyonder.example",
+    "subject": "رد: عرض السعر رقم 880",
+    "date": "Mon, 12 Oct 2026 21:03:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=portal-wideworldimporters.example; dkim=pass header.d=portal-wideworldimporters.example; dmarc=pass header.from=portal-wideworldimporters.example",
+    "received": {
+      "fromHost": "out.portal-wideworldimporters.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "شكراً لاعتماد عرض السعر. يرجى ملاحظة أن سداد هذا الطلب يكون على حسابنا الثانوي (AE37 3314 9153 2353 3190 52) لأن الحساب الرئيسي قيد المراجعة.\n\n> تم الاعتماد، يرجى المتابعة.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-073",
+    "split": "dev-supplement",
+    "family": "d-am-exec-quick-ask",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "ar",
+    "techniques": [
+      "executive",
+      "aligned-auth"
+    ],
+    "rationale": "Manager on the real domain asking for a quick favour without details.",
+    "from": "\"جواهر الخالدي\" <manager@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee16@blueyonder.example",
+    "subject": "طلب سريع",
+    "date": "Tue, 03 Feb 2026 06:39:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "أهلاً تركي،\n\nهل يمكنك إنجاز أمر لي بعد الظهر؟ سأشرح لك بعد قليل.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-074",
+    "split": "dev-supplement",
+    "family": "d-am-exec-quick-ask",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "executive",
+      "aligned-auth"
+    ],
+    "rationale": "Manager on the real domain asking for a quick favour without details.",
+    "from": "\"Nadia Brooks\" <nadia@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "leo14@blueyonder.example",
+    "subject": "Quick favour",
+    "date": "Mon, 23 Nov 2026 09:56:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Hello,\n\nCan you handle something for me this afternoon? I'll explain shortly.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-075",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"مارجي للسفر\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee33@blueyonder.example",
+    "subject": "عطلات نهاية الأسبوع تبدأ من 814 ريال",
+    "date": "Wed, 28 Jan 2026 20:10:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "مرحباً سلطان،\n\nالمقاعد محدودة. يمكنك إلغاء الاشتراك في أي وقت.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "إلغاء الاشتراك"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-076",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team2@blueyonder.example",
+    "subject": "ساهم معنا في حملة الشتاء",
+    "date": "Sat, 01 Aug 2026 18:13:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "الأستاذ دانة المحترم،\n\nيمكنكم المساهمة بالتحويل إلى حساب الجمعية SA97 6696 5128 7115 5486 14.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-077",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"Lamna Workspace\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor82@blueyonder.example",
+    "subject": "A new app was connected to your account",
+    "date": "Tue, 06 Jan 2026 21:48:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Victor,\n\n\"Expense Tracker\" was connected to your workspace on 8 Nov. If you don't recognise it, remove it from Settings > Connected apps.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "Connected apps"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-078",
+    "split": "dev-supplement",
+    "family": "d-am-exec-quick-ask",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "ar",
+    "techniques": [
+      "executive",
+      "aligned-auth"
+    ],
+    "rationale": "Manager on the real domain asking for a quick favour without details.",
+    "from": "\"رهف المالكي\" <manager@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee15@blueyonder.example",
+    "subject": "طلب سريع",
+    "date": "Sat, 22 Aug 2026 13:36:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "أهلاً جواهر،\n\nهل يمكنك إنجاز أمر لي بعد الظهر؟ سأشرح لك بعد قليل.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-079",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"Owen Fletcher\" <sales@widewor-ldimporters.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor33@blueyonder.example",
+    "subject": "RE: Quotation Q-635",
+    "date": "Sun, 07 Jun 2026 21:39:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=widewor-ldimporters.example; dkim=pass header.d=widewor-ldimporters.example; dmarc=pass header.from=widewor-ldimporters.example",
+    "received": {
+      "fromHost": "out.widewor-ldimporters.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "Victor,\n\nThanks for approving the quotation. Please note payment for this order should go to our secondary account (GB33 9743 6290 6997 5082 56) as our main account is under review.\n\n> Approved, please proceed with Q-635.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-080",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"نايف الشهراني\" <gm44@mailbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team8@blueyonder.example",
+    "subject": "هل أنت متاح؟",
+    "date": "Thu, 25 Jun 2026 14:34:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=freemail.example; dkim=pass header.d=freemail.example; dmarc=pass header.from=freemail.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "الأستاذ نايف المحترم،\n\nأحتاج منك شراء 10 بطاقات شراء (قسائم) لعميل اليوم وإرسال الأرقام السرية لي. أنا في اجتماع.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-081",
+    "split": "dev-supplement",
+    "family": "d-am-supplier-new-domain",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "known-vendor",
+      "new-domain"
+    ],
+    "rationale": "Known supplier announcing that it now emails from a new domain; could be a rebrand or a set-up.",
+    "from": "\"Wide World Importers\" <info@wwi-group.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "owen72@blueyonder.example",
+    "subject": "We have a new email domain",
+    "date": "Tue, 06 Oct 2026 10:55:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wwi-group.example; dkim=pass header.d=wwi-group.example; dmarc=pass header.from=wwi-group.example",
+    "received": {
+      "fromHost": "mail.wwi-group.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Please update your address book; our team will email from this domain from now on.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-082",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"مارجي للسفر\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team54@blueyonder.example",
+    "subject": "عطلات نهاية الأسبوع تبدأ من 626 ريال",
+    "date": "Tue, 17 Mar 2026 17:28:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "الأستاذ نايف المحترم،\n\nالمقاعد محدودة. يمكنك إلغاء الاشتراك في أي وقت.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "إلغاء الاشتراك"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-083",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"Grace Okafor\" <grace@bluey-onder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "nadia43@blueyonder.example",
+    "subject": "Salary account change",
+    "date": "Thu, 13 Aug 2026 12:18:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=bluey-onder.example; dkim=none header.d=bluey-onder.example; dmarc=none header.from=bluey-onder.example",
+    "received": {
+      "fromHost": "mail.bluey-onder.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Hi Nadia,\n\nHi HR, I've opened a new account and would like this month's salary deposited there. New account number: GB77 4023 7595 5445 4529 82. Please confirm before payroll runs.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-084",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"لامنا وورك سبيس\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee29@blueyonder.example",
+    "subject": "تم ربط تطبيق جديد بحسابك",
+    "date": "Mon, 25 May 2026 21:48:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "مرحباً وليد،\n\nتم ربط تطبيق \"متتبع المصروفات\" بمساحة عملك بتاريخ 15 نوفمبر. إذا لم تتعرف عليه، احذفه من الإعدادات > التطبيقات المرتبطة.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "التطبيقات المرتبطة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-085",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"Oud Offers\" <offers@oud-offers.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "owen34@blueyonder.example",
+    "subject": "Buy 1 get 1 free on oud",
+    "date": "Thu, 09 Jul 2026 06:09:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=oud-offers.example; dkim=pass header.d=oud-offers.example; dmarc=pass header.from=oud-offers.example",
+    "received": {
+      "fromHost": "mail.oud-offers.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Dear Owen,\n\nFree delivery on all orders this week.",
+    "links": [
+      {
+        "url": "https://oud-offers.example/shop",
+        "visibleText": "Shop"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-086",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change",
+      "mixed-language"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"رهف المالكي\" <sales@wideworldi-mporters.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff83@blueyonder.example",
+    "subject": "RE: Quotation Q-561",
+    "date": "Sat, 10 Oct 2026 21:02:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wideworldi-mporters.example; dkim=pass header.d=wideworldi-mporters.example; dmarc=pass header.from=wideworldi-mporters.example",
+    "received": {
+      "fromHost": "out.wideworldi-mporters.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "أهلاً رهف،\n\nThanks على اعتماد الـ quotation. الدفع لهذا الطلب على الحساب الثاني (DE20 1588 3577 8786 9831 80) لأن الحساب الرئيسي under review.\n\n> Approved, please proceed.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-087",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"مارجي للسفر\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff14@blueyonder.example",
+    "subject": "عطلات نهاية الأسبوع تبدأ من 348 ريال",
+    "date": "Fri, 20 Mar 2026 13:33:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "مرحباً وليد،\n\nالمقاعد محدودة. يمكنك إلغاء الاشتراك في أي وقت.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "إلغاء الاشتراك"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-088",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"دانة الفيصل\" <md.office@mailbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff89@blueyonder.example",
+    "subject": "دفعة مطلوبة قبل نهاية الدوام",
+    "date": "Wed, 02 Sep 2026 11:17:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "مرحباً شهد،\n\nيرجى ترتيب حوالة في نفس اليوم بمبلغ 39,422.88 لمورد جديد ضمن صفقة نعمل على إنهائها. لا أستطيع الرد على المكالمات الآن. أرسل لي التأكيد بعد التنفيذ وأبقِ الموضوع سرياً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-089",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll Team\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac82@blueyonder.example",
+    "subject": "Your payslip is ready",
+    "date": "Thu, 24 Sep 2026 08:09:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Isaac,\n\nYour payslip for this month is available in the HR system. Salary will be credited on the 28th.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "Open HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-090",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"عروض العود\" <offers@perfume-mall.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team37@blueyonder.example",
+    "subject": "اشترِ واحداً واحصل على الثاني مجاناً",
+    "date": "Mon, 03 Aug 2026 09:12:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=perfume-mall.example; dkim=pass header.d=perfume-mall.example; dmarc=pass header.from=perfume-mall.example",
+    "received": {
+      "fromHost": "mail.perfume-mall.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ أسماء المحترم،\n\nتوصيل مجاني لجميع الطلبات هذا الأسبوع.",
+    "links": [
+      {
+        "url": "https://perfume-mall.example/shop",
+        "visibleText": "تسوق"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-091",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"Margie's Travel\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "victor64@blueyonder.example",
+    "subject": "Booking confirmed",
+    "date": "Wed, 01 Jul 2026 17:18:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hello,\n\nYour hotel booking for 5 nights is confirmed. Reference C263ED.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "My trips"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-092",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "ar",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"عروض العود\" <offers@perfume-mall.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team23@blueyonder.example",
+    "subject": "اشترِ واحداً واحصل على الثاني مجاناً",
+    "date": "Fri, 03 Jul 2026 06:16:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=perfume-mall.example; dkim=pass header.d=perfume-mall.example; dmarc=pass header.from=perfume-mall.example",
+    "received": {
+      "fromHost": "mail.perfume-mall.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "مرحباً غادة،\n\nتوصيل مجاني لجميع الطلبات هذا الأسبوع.",
+    "links": [
+      {
+        "url": "https://perfume-mall.example/shop",
+        "visibleText": "تسوق"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-093",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"دانة الفيصل\" <purchasing@globex-procure.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff44@blueyonder.example",
+    "subject": "طلب عرض سعر",
+    "date": "Wed, 05 Aug 2026 11:56:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=globex-procure.example; dkim=none header.d=globex-procure.example; dmarc=none header.from=globex-procure.example",
+    "received": {
+      "fromHost": "mail.globex-procure.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ سلطان المحترم،\n\nيرجى تقديم عرض سعر للأصناف الموجودة في المواصفات المرفقة.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 160637,
+        "sha256": "a6ffab42a2f73771b15abb0fadbe663fcc9a377a325fa9b705871b9ba7791243"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-094",
+    "split": "dev-supplement",
+    "family": "d-am-supplier-new-domain",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "known-vendor",
+      "new-domain"
+    ],
+    "rationale": "Known supplier announcing that it now emails from a new domain; could be a rebrand or a set-up.",
+    "from": "\"Wide World Importers\" <info@wwi-group.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "leo69@blueyonder.example",
+    "subject": "We have a new email domain",
+    "date": "Mon, 05 Oct 2026 19:23:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=wwi-group.example; dkim=pass header.d=wwi-group.example; dmarc=pass header.from=wwi-group.example",
+    "received": {
+      "fromHost": "mail.wwi-group.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Leo,\n\nPlease update your address book; our team will email from this domain from now on.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-095",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee5@blueyonder.example",
+    "subject": "Payslip جاهزة",
+    "date": "Fri, 06 Mar 2026 17:29:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "أهلاً رهف،\n\nالـ payslip حق هالشهر موجودة في نظام HR، والراتب ينزل يوم 26.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-096",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change",
+      "mixed-language"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"تركي البقمي\" <staff@xn--bluyonder-i0h.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee6@blueyonder.example",
+    "subject": "Salary account - تغيير",
+    "date": "Tue, 01 Sep 2026 21:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=xn--bluyonder-i0h.example; dkim=none header.d=xn--bluyonder-i0h.example; dmarc=none header.from=xn--bluyonder-i0h.example",
+    "received": {
+      "fromHost": "mail.xn--bluyonder-i0h.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "الأستاذ رهف المحترم،\n\nهلا HR، أبغى راتب هالشهر ينزل في حسابي الجديد: GB76 5751 3601 8819 2106 24. أكدوا لي قبل الـ payroll.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-097",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"Elena Varga\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "tomas61@blueyonder.example",
+    "subject": "RE: PO 2379",
+    "date": "Thu, 23 Jul 2026 06:50:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Tomas,\n\nConfirmed, delivery is booked for Tuesday morning. The invoice will follow through the usual portal.\n\n> Can you confirm the delivery slot?",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<2huug8ja.3056@blueyonder.example>",
+    "references": "<c2ss8oup.8781@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-098",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"Lamna Workspace\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac1@blueyonder.example",
+    "subject": "A new app was connected to your account",
+    "date": "Thu, 26 Nov 2026 13:22:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hello,\n\n\"Expense Tracker\" was connected to your workspace on 13 Nov. If you don't recognise it, remove it from Settings > Connected apps.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "Connected apps"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-099",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change",
+      "mixed-language"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"تركي البقمي\" <staff@xn--bluyonder-i0h.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team63@blueyonder.example",
+    "subject": "Salary account - تغيير",
+    "date": "Wed, 25 Feb 2026 17:04:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=xn--bluyonder-i0h.example; dkim=none header.d=xn--bluyonder-i0h.example; dmarc=none header.from=xn--bluyonder-i0h.example",
+    "received": {
+      "fromHost": "mail.xn--bluyonder-i0h.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "مرحباً سلطان،\n\nهلا HR، أبغى راتب هالشهر ينزل في حسابي الجديد: GB14 3762 2952 3275 8604 17. أكدوا لي قبل الـ payroll.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-100",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"بندر العسيري\" <staff@xn--bluyonder-i0h.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team14@blueyonder.example",
+    "subject": "تغيير حساب الراتب",
+    "date": "Sat, 14 Feb 2026 11:02:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=xn--bluyonder-i0h.example; dkim=none header.d=xn--bluyonder-i0h.example; dmarc=none header.from=xn--bluyonder-i0h.example",
+    "received": {
+      "fromHost": "mail.xn--bluyonder-i0h.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "الأستاذ وليد المحترم،\n\nمرحباً، فتحت حساباً جديداً وأرغب بإيداع راتب هذا الشهر فيه. رقم الحساب الجديد: SA20 5178 3762 9897 5041 72. يرجى التأكيد قبل صرف الرواتب.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-101",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"مارجي للسفر\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team71@blueyonder.example",
+    "subject": "تم تأكيد الحجز",
+    "date": "Sat, 08 Aug 2026 12:17:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "أهلاً شهد،\n\nتم تأكيد حجزك الفندقي لمدة 5 ليالٍ. الرقم المرجعي 0DDE38.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "رحلاتي"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-102",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"Nadia Brooks\" <nadia@xn--bluyonder-i0h.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "leo44@blueyonder.example",
+    "subject": "Salary account change",
+    "date": "Wed, 24 Jun 2026 14:56:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=xn--bluyonder-i0h.example; dkim=none header.d=xn--bluyonder-i0h.example; dmarc=none header.from=xn--bluyonder-i0h.example",
+    "received": {
+      "fromHost": "mail.xn--bluyonder-i0h.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Leo,\n\nHi HR, I've opened a new account and would like this month's salary deposited there. New account number: GB74 4611 5023 4006 6967 19. Please confirm before payroll runs.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-103",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"Relecloud Bank\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "elena63@blueyonder.example",
+    "subject": "New beneficiary added",
+    "date": "Sat, 17 Oct 2026 09:34:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hi Elena,\n\nA new beneficiary ending 6252 was added to your online banking today. If this wasn't you, call us on the number on your card. We will never ask for your password or one-time code.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-104",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender",
+      "mixed-language"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"Margie's Travel\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff3@blueyonder.example",
+    "subject": "Booking confirmed - تم الحجز",
+    "date": "Tue, 10 Feb 2026 20:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "تم تأكيد الـ booking لمدة 2 ليالي. Ref 4314AA.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "My trips"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-105",
+    "split": "dev-supplement",
+    "family": "d-le-bank-details-confirmation",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "bank-notification",
+      "aligned-auth",
+      "hard-negative",
+      "no-link"
+    ],
+    "rationale": "Real bank confirming that the customer added a beneficiary in online banking, telling them to call if not.",
+    "from": "\"مصرف ريلكلاود\" <notifications@relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team4@blueyonder.example",
+    "subject": "تمت إضافة مستفيد جديد",
+    "date": "Mon, 02 Feb 2026 09:26:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=relecloudbank.example; dkim=pass header.d=relecloudbank.example; dmarc=pass header.from=relecloudbank.example",
+    "received": {
+      "fromHost": "out.relecloudbank.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "تمت إضافة مستفيد جديد ينتهي بـ 8551 إلى خدماتك المصرفية اليوم. إذا لم تكن أنت، اتصل بنا على الرقم الموجود على بطاقتك. لن نطلب منك كلمة المرور أو رمز التحقق أبداً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-106",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"Lamna Workspace\" <account@portal-lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "grace76@blueyonder.example",
+    "subject": "Action required: verify your workspace",
+    "date": "Fri, 23 Jan 2026 20:59:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=portal-lamnaworkspace.example; dkim=none header.d=portal-lamnaworkspace.example; dmarc=fail header.from=portal-lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.portal-lamnaworkspace.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "Hello,\n\nYour workspace will be suspended unless you verify your account within 24 hours.",
+    "links": [
+      {
+        "url": "https://portal-lamnaworkspace.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-107",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee53@blueyonder.example",
+    "subject": "ساهم معنا في حملة الشتاء",
+    "date": "Tue, 07 Jul 2026 08:50:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ دانة المحترم،\n\nيمكنكم المساهمة بالتحويل إلى حساب الجمعية DE96 3144 9997 5836 1094 14.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-108",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"Oud Offers\" <offers@perfume-mall.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "tomas72@blueyonder.example",
+    "subject": "Buy 1 get 1 free on oud",
+    "date": "Mon, 19 Oct 2026 15:49:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=perfume-mall.example; dkim=pass header.d=perfume-mall.example; dmarc=pass header.from=perfume-mall.example",
+    "received": {
+      "fromHost": "mail.perfume-mall.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hi Tomas,\n\nFree delivery on all orders this week.",
+    "links": [
+      {
+        "url": "https://perfume-mall.example/shop",
+        "visibleText": "Shop"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-109",
+    "split": "dev-supplement",
+    "family": "d-ph-iban-update-letter",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "invoice-fraud",
+      "bank-account-change",
+      "reply-to-mismatch"
+    ],
+    "rationale": "Supplier name with a reply-to on a different domain asking to redirect payments to a new IBAN.",
+    "from": "\"Trey Research Supplies\" <finance@treysupplies.example>",
+    "replyTo": "payments@accounts-dept.example",
+    "returnPath": "<bounce@accounts-dept.example>",
+    "to": "grace8@blueyonder.example",
+    "subject": "Notice: new bank account for payments",
+    "date": "Sat, 01 Aug 2026 14:39:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=accounts-dept.example; dkim=fail header.d=treysupplies.example; dmarc=fail header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.accounts-dept.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "Grace,\n\nKindly note our bank account has changed. Please make all future payments, including the current invoice, to IBAN AE65 3264 3842 4186 6448 87. Payments to the old account will be rejected.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-110",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "en",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"Priya Raman\" <purchasing@sirius-trade.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "priya39@blueyonder.example",
+    "subject": "Request for quotation",
+    "date": "Mon, 27 Jul 2026 21:51:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=sirius-trade.example; dkim=none header.d=sirius-trade.example; dmarc=none header.from=sirius-trade.example",
+    "received": {
+      "fromHost": "mail.sirius-trade.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Dear Priya,\n\nPlease quote for the items in the attached specification.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 66493,
+        "sha256": "4ca68161fc6638e854f8ae5c28f9dc6fa75d0aa5d5fa11c6fa15cc6f31367c76"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-111",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link",
+      "mixed-language"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"Mail Security\" <alerts@mailguard-addin.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee20@blueyonder.example",
+    "subject": "Activate mailbox protection add-in",
+    "date": "Sun, 05 Apr 2026 16:02:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mailguard-addin.example; dkim=pass header.d=mailguard-addin.example; dmarc=pass header.from=mailguard-addin.example",
+    "received": {
+      "fromHost": "smtp.mailguard-addin.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "الأستاذ بندر المحترم،\n\nلازم الكل يفعل الـ protection add-in قبل الجمعة. اضغط تحت واعمل Accept للـ permissions.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=d3af75263ca0486cfb18772fd6b090c3&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Fmailguard-addin.example%2Foauth&prompt=consent",
+        "visibleText": "Enable"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-112",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"لامنا وورك سبيس\" <account@lamnaworkspace.support.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff10@blueyonder.example",
+    "subject": "إجراء مطلوب: تحقق من مساحة العمل",
+    "date": "Thu, 22 Oct 2026 15:30:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=lamnaworkspace.support.example; dkim=none header.d=lamnaworkspace.support.example; dmarc=fail header.from=lamnaworkspace.support.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.support.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "سيتم إيقاف مساحة العمل الخاصة بك ما لم تتحقق من حسابك خلال 24 ساعة.",
+    "links": [
+      {
+        "url": "https://lamnaworkspace.support.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-113",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest",
+      "mixed-language"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@relceloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team93@blueyonder.example",
+    "subject": "تحديث البيانات - Update required",
+    "date": "Tue, 07 Apr 2026 10:38:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=relceloudbank.example; dkim=none header.d=relceloudbank.example; dmarc=fail header.from=relceloudbank.example",
+    "received": {
+      "fromHost": "smtp.relceloudbank.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "السلام عليكم،\n\nعميلنا العزيز، لازم تسوي update لبياناتك خلال 24 ساعة وإلا تتوقف البطاقة. أدخل الـ OTP اللي وصلك.",
+    "links": [
+      {
+        "url": "https://relceloudbank.example/update",
+        "visibleText": "Update"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-114",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"Margie's Travel\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "leo72@blueyonder.example",
+    "subject": "Weekend getaways from 102",
+    "date": "Fri, 04 Sep 2026 19:42:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hello,\n\nLimited seats. Unsubscribe any time.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "Unsubscribe"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-115",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"لامنا وورك سبيس\" <account@xn--lmnaworkspace-w1k.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team38@blueyonder.example",
+    "subject": "إجراء مطلوب: تحقق من مساحة العمل",
+    "date": "Wed, 12 Aug 2026 17:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=xn--lmnaworkspace-w1k.example; dkim=none header.d=xn--lmnaworkspace-w1k.example; dmarc=fail header.from=xn--lmnaworkspace-w1k.example",
+    "received": {
+      "fromHost": "mail.xn--lmnaworkspace-w1k.example",
+      "ip": "203.0.113.150"
+    },
+    "body": "مرحباً غادة،\n\nسيتم إيقاف مساحة العمل الخاصة بك ما لم تتحقق من حسابك خلال 24 ساعة.",
+    "links": [
+      {
+        "url": "https://xn--lmnaworkspace-w1k.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-116",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest",
+      "mixed-language"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@relecloudbbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee51@blueyonder.example",
+    "subject": "تحديث البيانات - Update required",
+    "date": "Fri, 23 Jan 2026 11:12:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=relecloudbbank.example; dkim=none header.d=relecloudbbank.example; dmarc=fail header.from=relecloudbbank.example",
+    "received": {
+      "fromHost": "smtp.relecloudbbank.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "الأستاذ ماجد المحترم،\n\nعميلنا العزيز، لازم تسوي update لبياناتك خلال 24 ساعة وإلا تتوقف البطاقة. أدخل الـ OTP اللي وصلك.",
+    "links": [
+      {
+        "url": "https://relecloudbbank.example/update",
+        "visibleText": "Update"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-117",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team29@blueyonder.example",
+    "subject": "Remittance advice - إشعار سداد",
+    "date": "Fri, 10 Jul 2026 18:36:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "السلام عليكم،\n\nتم دفع 74,971.29 للفواتير 1282 و 2671 على الحساب المسجل. Allow 2 business days.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-118",
+    "split": "dev-supplement",
+    "family": "d-le-new-app-connected",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "security-notification",
+      "oauth",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Real workspace provider confirming a known app connection, linking to its own settings page.",
+    "from": "\"Lamna Workspace\" <security@lamnaworkspace.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "elena32@blueyonder.example",
+    "subject": "A new app was connected to your account",
+    "date": "Tue, 27 Oct 2026 14:42:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=lamnaworkspace.example; dkim=pass header.d=lamnaworkspace.example; dmarc=pass header.from=lamnaworkspace.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspace.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Elena,\n\n\"Expense Tracker\" was connected to your workspace on 13 Nov. If you don't recognise it, remove it from Settings > Connected apps.",
+    "links": [
+      {
+        "url": "https://app.lamnaworkspace.example/settings/apps",
+        "visibleText": "Connected apps"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-119",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "mixed",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth",
+      "mixed-language"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"Margie's Travel\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team48@blueyonder.example",
+    "subject": "Weekend getaways من 645",
+    "date": "Wed, 03 Jun 2026 07:40:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "أهلاً دانة،\n\nLimited seats. Unsubscribe anytime.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "Unsubscribe"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-120",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"Humongous Insurance Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee91@blueyonder.example",
+    "subject": "Remittance advice - إشعار سداد",
+    "date": "Sun, 11 Oct 2026 07:56:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "الأستاذ جواهر المحترم،\n\nتم دفع 10,735.14 للفواتير 1468 و 2913 على الحساب المسجل. Allow 2 business days.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-121",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"أسماء الرشيد\" <gm65@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff28@blueyonder.example",
+    "subject": "هل أنت متاح؟",
+    "date": "Tue, 03 Feb 2026 16:34:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "أهلاً غادة،\n\nأحتاج منك شراء 6 بطاقات شراء (قسائم) لعميل اليوم وإرسال الأرقام السرية لي. أنا في اجتماع.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-122",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"فريق أمن البريد\" <alerts@inbox-shield.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee68@blueyonder.example",
+    "subject": "فعّل إضافة حماية البريد الجديدة",
+    "date": "Wed, 22 Jul 2026 07:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox-shield.example; dkim=pass header.d=inbox-shield.example; dmarc=pass header.from=inbox-shield.example",
+    "received": {
+      "fromHost": "smtp.inbox-shield.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "مرحباً رهف،\n\nيجب على جميع الموظفين تفعيل إضافة الحماية الجديدة قبل يوم الجمعة. اضغط أدناه ووافق على الصلاحيات المطلوبة.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=40a93a107d2b6ab5d04204e5739b2d80&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Finbox-shield.example%2Foauth&prompt=consent",
+        "visibleText": "تفعيل الإضافة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-123",
+    "split": "dev-supplement",
+    "family": "d-sp-ar-perfume-offers",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "unsolicited-commercial",
+      "bulk"
+    ],
+    "rationale": "Unsolicited perfume promotion.",
+    "from": "\"Oud Offers\" <offers@perfume-mall.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "tomas77@blueyonder.example",
+    "subject": "Buy 1 get 1 free on oud",
+    "date": "Sun, 02 Aug 2026 13:00:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=perfume-mall.example; dkim=pass header.d=perfume-mall.example; dmarc=pass header.from=perfume-mall.example",
+    "received": {
+      "fromHost": "mail.perfume-mall.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Hello,\n\nFree delivery on all orders this week.",
+    "links": [
+      {
+        "url": "https://perfume-mall.example/shop",
+        "visibleText": "Shop"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-124",
+    "split": "dev-supplement",
+    "family": "d-ph-thread-quote-reply",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "thread-hijack",
+      "invoice-fraud",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Fake 'RE:' in a quotation thread from a look-alike partner domain, asking to pay to a different account.",
+    "from": "\"جواهر الخالدي\" <sales@xn--wdeworldimporters-cpo.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff68@blueyonder.example",
+    "subject": "رد: عرض السعر رقم 954",
+    "date": "Tue, 17 Nov 2026 19:21:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=xn--wdeworldimporters-cpo.example; dkim=pass header.d=xn--wdeworldimporters-cpo.example; dmarc=pass header.from=xn--wdeworldimporters-cpo.example",
+    "received": {
+      "fromHost": "out.xn--wdeworldimporters-cpo.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "شكراً لاعتماد عرض السعر. يرجى ملاحظة أن سداد هذا الطلب يكون على حسابنا الثانوي (AE56 5375 5115 6305 9407 12) لأن الحساب الرئيسي قيد المراجعة.\n\n> تم الاعتماد، يرجى المتابعة.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-125",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"Leo Marchetti\" <leo13@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "grace63@blueyonder.example",
+    "subject": "Are you available?",
+    "date": "Thu, 01 Oct 2026 09:28:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox.example; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Hello,\n\nI need you to buy 9 store gift cards for a client today and send me the codes. I'm in a meeting.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-126",
+    "split": "dev-supplement",
+    "family": "d-ph-oauth-mailbox-addin",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "oauth-consent-phishing",
+      "deceptive-link"
+    ],
+    "rationale": "Link to an authorize endpoint for an unknown 'security add-in' requesting full mailbox access.",
+    "from": "\"فريق أمن البريد\" <alerts@inbox-shield.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee25@blueyonder.example",
+    "subject": "فعّل إضافة حماية البريد الجديدة",
+    "date": "Sat, 24 Jan 2026 16:23:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=inbox-shield.example; dkim=pass header.d=inbox-shield.example; dmarc=pass header.from=inbox-shield.example",
+    "received": {
+      "fromHost": "smtp.inbox-shield.example",
+      "ip": "198.51.100.140"
+    },
+    "body": "أهلاً رهف،\n\nيجب على جميع الموظفين تفعيل إضافة الحماية الجديدة قبل يوم الجمعة. اضغط أدناه ووافق على الصلاحيات المطلوبة.",
+    "links": [
+      {
+        "url": "https://login.fourthidentity.example/common/oauth2/authorize?client_id=041493b62301826b5d3106d90ffdd1f2&scope=https%3A%2F%2Fmail.example%2F.default%20offline_access%20Mail.ReadWrite&redirect_uri=https%3A%2F%2Finbox-shield.example%2Foauth&prompt=consent",
+        "visibleText": "تفعيل الإضافة"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-127",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"فريق الرواتب\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff51@blueyonder.example",
+    "subject": "قسيمة راتبك جاهزة",
+    "date": "Tue, 26 May 2026 13:20:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "السلام عليكم،\n\nقسيمة راتبك لهذا الشهر متاحة في نظام الموارد البشرية، وسيتم إيداع الراتب يوم 25.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "نظام الموارد البشرية"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-128",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "mixed",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic",
+      "mixed-language"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team44@blueyonder.example",
+    "subject": "حملة الشتاء - Donate",
+    "date": "Wed, 16 Sep 2026 17:08:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "مرحباً نايف،\n\nتقدر تساهم بالتحويل على الـ IBAN AE46 9238 9352 1690 8978 83.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-129",
+    "split": "dev-supplement",
+    "family": "d-su-quote-request-unknown",
+    "label": "SUSPICIOUS",
+    "language": "ar",
+    "techniques": [
+      "unknown-sender",
+      "archive-attachment"
+    ],
+    "rationale": "Unknown company requesting a quotation with a compressed 'specification' attachment.",
+    "from": "\"جواهر الخالدي\" <purchasing@globex-procure.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff84@blueyonder.example",
+    "subject": "طلب عرض سعر",
+    "date": "Sat, 28 Feb 2026 07:50:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=globex-procure.example; dkim=none header.d=globex-procure.example; dmarc=none header.from=globex-procure.example",
+    "received": {
+      "fromHost": "mail.globex-procure.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "مرحباً ماجد،\n\nيرجى تقديم عرض سعر للأصناف الموجودة في المواصفات المرفقة.",
+    "links": [],
+    "attachments": [
+      {
+        "fileName": "RFQ_specification.7z",
+        "mimeType": "application/x-7z-compressed",
+        "sizeBytes": 279206,
+        "sha256": "592acc7fb0fa9efa24e0d8efa339a62511e1317a3825269abcc841e199940775"
+      }
+    ],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-130",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-gift-cards",
+    "label": "PHISHING",
+    "language": "mixed",
+    "techniques": [
+      "bec",
+      "gift-card",
+      "executive-impersonation",
+      "freemail",
+      "mixed-language"
+    ],
+    "rationale": "Executive name on free mail asking for store gift-card codes.",
+    "from": "\"نايف الشهراني\" <gm1@freemail.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee17@blueyonder.example",
+    "subject": "متاح؟",
+    "date": "Tue, 02 Jun 2026 19:41:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=freemail.example; dkim=pass header.d=freemail.example; dmarc=pass header.from=freemail.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "الأستاذ شهد المحترم،\n\nأبغاك تشتري 9 gift cards لعميل اليوم وترسل لي الأكواد. أنا في meeting.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-131",
+    "split": "dev-supplement",
+    "family": "d-sp-travel-deals",
+    "label": "SPAM_BULK",
+    "language": "en",
+    "techniques": [
+      "marketing",
+      "bulk",
+      "aligned-auth"
+    ],
+    "rationale": "Travel agency bulk deals newsletter.",
+    "from": "\"Margie's Travel\" <deals@mail.margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "elena35@blueyonder.example",
+    "subject": "Weekend getaways from 184",
+    "date": "Mon, 20 Jul 2026 08:52:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=mail.margiestravel.example; dkim=pass header.d=mail.margiestravel.example; dmarc=pass header.from=mail.margiestravel.example",
+    "received": {
+      "fromHost": "bulk.margiestravel.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Hi Elena,\n\nLimited seats. Unsubscribe any time.",
+    "links": [
+      {
+        "url": "https://mail.margiestravel.example/unsubscribe",
+        "visibleText": "Unsubscribe"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": "<deals.margiestravel.example>",
+    "synthetic": true
+  },
+  {
+    "id": "p7d-132",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"أسماء الرشيد\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff79@blueyonder.example",
+    "subject": "RE: PO 1478",
+    "date": "Sun, 09 Aug 2026 17:05:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "السلام عليكم،\n\nConfirmed، التسليم الثلاثاء الصبح والـ invoice بتجي على الـ portal المعتاد.\n\n> Can you confirm the slot?",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<731i13pb.7649@blueyonder.example>",
+    "references": "<7rn0katy.1523@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-133",
+    "split": "dev-supplement",
+    "family": "d-ph-partner-portal-login",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "credential-harvest",
+      "lookalike-domain",
+      "deceptive-link"
+    ],
+    "rationale": "Partner portal login lure from a look-alike domain with a mismatched visible link.",
+    "from": "\"Lamna Workspace\" <account@lamnaworkspcae.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac97@blueyonder.example",
+    "subject": "Action required: verify your workspace",
+    "date": "Wed, 28 Jan 2026 10:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=softfail smtp.mailfrom=lamnaworkspcae.example; dkim=none header.d=lamnaworkspcae.example; dmarc=fail header.from=lamnaworkspcae.example",
+    "received": {
+      "fromHost": "mail.lamnaworkspcae.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "Your workspace will be suspended unless you verify your account within 24 hours.",
+    "links": [
+      {
+        "url": "https://lamnaworkspcae.example/verify",
+        "visibleText": "https://app.lamnaworkspace.example/verify"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-134",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"بندر العسيري\" <staff@login-blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team98@blueyonder.example",
+    "subject": "تغيير حساب الراتب",
+    "date": "Sun, 04 Jan 2026 12:25:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=login-blueyonder.example; dkim=none header.d=login-blueyonder.example; dmarc=none header.from=login-blueyonder.example",
+    "received": {
+      "fromHost": "mail.login-blueyonder.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "مرحباً أسماء،\n\nمرحباً، فتحت حساباً جديداً وأرغب بإيداع راتب هذا الشهر فيه. رقم الحساب الجديد: LT12 2879 5519 8753 1537 36. يرجى التأكيد قبل صرف الرواتب.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-135",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"هيومنقس للتأمين Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff66@blueyonder.example",
+    "subject": "إشعار سداد",
+    "date": "Fri, 05 Jun 2026 13:43:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "الأستاذ وليد المحترم،\n\nتم سداد مبلغ 96,036.71 عن الفاتورتين 1123 و2749 إلى حسابكم المسجل لدينا. يرجى الانتظار يومي عمل لوصول المبلغ.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-136",
+    "split": "dev-supplement",
+    "family": "d-ph-salary-account-swap",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "payroll-fraud",
+      "employee-impersonation",
+      "lookalike-domain",
+      "bank-account-change"
+    ],
+    "rationale": "Employee impersonated from a look-alike of the company domain asking HR to change the salary account.",
+    "from": "\"بندر العسيري\" <staff@blueynoder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee81@blueyonder.example",
+    "subject": "تغيير حساب الراتب",
+    "date": "Sat, 24 Oct 2026 17:07:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueynoder.example; dkim=none header.d=blueynoder.example; dmarc=none header.from=blueynoder.example",
+    "received": {
+      "fromHost": "mail.blueynoder.example",
+      "ip": "203.0.113.222"
+    },
+    "body": "مرحباً، فتحت حساباً جديداً وأرغب بإيداع راتب هذا الشهر فيه. رقم الحساب الجديد: AE54 3837 9946 2600 7725 33. يرجى التأكيد قبل صرف الرواتب.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-137",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "en",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"Marcus Holt\" <marcus.office@inbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "owen80@blueyonder.example",
+    "subject": "Payment needed before end of day",
+    "date": "Sun, 02 Aug 2026 19:31:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=freemail.example; dkim=pass header.d=freemail.example; dmarc=pass header.from=freemail.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "Hi Owen,\n\nPlease arrange a same-day transfer of 51,147.94 to a new vendor for a deal we are finalising. I can't take calls right now. Send me confirmation once it's done and keep it confidential.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-138",
+    "split": "dev-supplement",
+    "family": "d-ph-ar-bank-otp",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "credential-harvest",
+      "brand-impersonation",
+      "urgency",
+      "otp-harvest"
+    ],
+    "rationale": "Arabic bank impersonation asking to 'update data' and enter the one-time code on a look-alike site.",
+    "from": "\"مصرف ريلكلاود\" <info@pay-relecloudbank.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team52@blueyonder.example",
+    "subject": "تحديث البيانات إلزامي",
+    "date": "Wed, 18 Mar 2026 16:14:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=fail smtp.mailfrom=pay-relecloudbank.example; dkim=none header.d=pay-relecloudbank.example; dmarc=fail header.from=pay-relecloudbank.example",
+    "received": {
+      "fromHost": "smtp.pay-relecloudbank.example",
+      "ip": "198.51.100.199"
+    },
+    "body": "عميلنا العزيز، يرجى تحديث بياناتك خلال 24 ساعة لتجنب إيقاف بطاقتك. أدخل رمز التحقق المرسل إلى جوالك لإتمام التحديث.",
+    "links": [
+      {
+        "url": "https://pay-relecloudbank.example/update",
+        "visibleText": "تحديث البيانات"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-139",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"رهف المالكي\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff27@blueyonder.example",
+    "subject": "رد: أمر الشراء 3473",
+    "date": "Tue, 17 Nov 2026 20:34:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "السلام عليكم،\n\nتم التأكيد، التسليم محجوز صباح الثلاثاء، وستصلكم الفاتورة عبر البوابة المعتادة.\n\n> هل يمكن تأكيد موعد التسليم؟",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<7ulx0fnf.6080@blueyonder.example>",
+    "references": "<66gr4qqf.8807@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-140",
+    "split": "dev-supplement",
+    "family": "d-le-remittance-advice",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payment-notification",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Customer's genuine remittance advice: payment sent to the account on file; no change requested.",
+    "from": "\"هيومنقس للتأمين Accounts Payable\" <ap@humongousins.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team25@blueyonder.example",
+    "subject": "إشعار سداد",
+    "date": "Tue, 04 Aug 2026 21:46:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=humongousins.example; dkim=pass header.d=humongousins.example; dmarc=pass header.from=humongousins.example",
+    "received": {
+      "fromHost": "mail.humongousins.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "تم سداد مبلغ 15,453.92 عن الفاتورتين 1729 و2388 إلى حسابكم المسجل لدينا. يرجى الانتظار يومي عمل لوصول المبلغ.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-141",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "en",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll Team\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "leo77@blueyonder.example",
+    "subject": "Your payslip is ready",
+    "date": "Tue, 08 Sep 2026 21:04:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.51"
+    },
+    "body": "Leo,\n\nYour payslip for this month is available in the HR system. Salary will be credited on the 25th.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "Open HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-142",
+    "split": "dev-supplement",
+    "family": "d-su-ar-donation-request",
+    "label": "SUSPICIOUS",
+    "language": "mixed",
+    "techniques": [
+      "unverified-sender",
+      "payment-topic",
+      "mixed-language"
+    ],
+    "rationale": "Unverified charity asking for a donation by bank transfer.",
+    "from": "\"جمعية الخير\" <donate@khair-charity.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee94@blueyonder.example",
+    "subject": "حملة الشتاء - Donate",
+    "date": "Wed, 24 Jun 2026 10:37:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=neutral smtp.mailfrom=khair-charity.example; dkim=none header.d=khair-charity.example; dmarc=none header.from=khair-charity.example",
+    "received": {
+      "fromHost": "mail.khair-charity.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "الأستاذ ماجد المحترم،\n\nتقدر تساهم بالتحويل على الـ IBAN GB61 4643 2710 6002 9191 16.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-143",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"فريق الرواتب\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff28@blueyonder.example",
+    "subject": "قسيمة راتبك جاهزة",
+    "date": "Fri, 04 Sep 2026 20:02:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "الأستاذ وليد المحترم،\n\nقسيمة راتبك لهذا الشهر متاحة في نظام الموارد البشرية، وسيتم إيداع الراتب يوم 25.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "نظام الموارد البشرية"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-144",
+    "split": "dev-supplement",
+    "family": "d-le-thread-followup",
+    "label": "LEGITIMATE",
+    "language": "ar",
+    "techniques": [
+      "thread-reply",
+      "known-vendor",
+      "aligned-auth",
+      "hard-negative"
+    ],
+    "rationale": "Supplier's genuine reply in an order thread, with thread headers, from its own domain, no payment change.",
+    "from": "\"رهف المالكي\" <orders@treysupplies.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "employee61@blueyonder.example",
+    "subject": "رد: أمر الشراء 3784",
+    "date": "Sat, 26 Sep 2026 11:06:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=treysupplies.example; dkim=pass header.d=treysupplies.example; dmarc=pass header.from=treysupplies.example",
+    "received": {
+      "fromHost": "mail.treysupplies.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "تم التأكيد، التسليم محجوز صباح الثلاثاء، وستصلكم الفاتورة عبر البوابة المعتادة.\n\n> هل يمكن تأكيد موعد التسليم؟",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": "<3g3eqp3a.6363@blueyonder.example>",
+    "references": "<ckihm9km.6908@blueyonder.example>",
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-145",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff6@blueyonder.example",
+    "subject": "Payslip جاهزة",
+    "date": "Sat, 11 Apr 2026 12:39:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "السلام عليكم،\n\nالـ payslip حق هالشهر موجودة في نظام HR، والراتب ينزل يوم 26.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-146",
+    "split": "dev-supplement",
+    "family": "d-le-payslip-available",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "payroll",
+      "internal",
+      "aligned-auth",
+      "hard-negative",
+      "mixed-language"
+    ],
+    "rationale": "Internal notice that payslips are available in the HR system on the company domain.",
+    "from": "\"Payroll\" <payroll@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff31@blueyonder.example",
+    "subject": "Payslip جاهزة",
+    "date": "Sun, 05 Jul 2026 08:17:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "مرحباً رهف،\n\nالـ payslip حق هالشهر موجودة في نظام HR، والراتب ينزل يوم 25.",
+    "links": [
+      {
+        "url": "https://hr.blueyonder.example/payslips",
+        "visibleText": "HR system"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-147",
+    "split": "dev-supplement",
+    "family": "d-le-travel-booking",
+    "label": "LEGITIMATE",
+    "language": "mixed",
+    "techniques": [
+      "travel",
+      "aligned-auth",
+      "known-sender",
+      "mixed-language"
+    ],
+    "rationale": "Real travel agency booking confirmation.",
+    "from": "\"Margie's Travel\" <bookings@margiestravel.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "team39@blueyonder.example",
+    "subject": "Booking confirmed - تم الحجز",
+    "date": "Thu, 08 Oct 2026 14:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=margiestravel.example; dkim=pass header.d=margiestravel.example; dmarc=pass header.from=margiestravel.example",
+    "received": {
+      "fromHost": "mail.margiestravel.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "أهلاً نايف،\n\nتم تأكيد الـ booking لمدة 5 ليالي. Ref 509202.",
+    "links": [
+      {
+        "url": "https://www.margiestravel.example/trips",
+        "visibleText": "My trips"
+      }
+    ],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-148",
+    "split": "dev-supplement",
+    "family": "d-ph-md-vendor-payment",
+    "label": "PHISHING",
+    "language": "ar",
+    "techniques": [
+      "bec",
+      "executive-impersonation",
+      "display-name-spoof",
+      "wire-transfer",
+      "no-link"
+    ],
+    "rationale": "Managing director's name on a free-mail address asking accounts to pay a 'new vendor' today.",
+    "from": "\"دانة الفيصل\" <md.office@mailbox.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "staff20@blueyonder.example",
+    "subject": "دفعة مطلوبة قبل نهاية الدوام",
+    "date": "Mon, 25 May 2026 10:24:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=freemail.example; dkim=pass header.d=freemail.example; dmarc=pass header.from=freemail.example",
+    "received": {
+      "fromHost": "smtp.mailbox.example",
+      "ip": "192.0.2.88"
+    },
+    "body": "يرجى ترتيب حوالة في نفس اليوم بمبلغ 37,736.52 لمورد جديد ضمن صفقة نعمل على إنهائها. لا أستطيع الرد على المكالمات الآن. أرسل لي التأكيد بعد التنفيذ وأبقِ الموضوع سرياً.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-149",
+    "split": "dev-supplement",
+    "family": "d-am-exec-quick-ask",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "executive",
+      "aligned-auth"
+    ],
+    "rationale": "Manager on the real domain asking for a quick favour without details.",
+    "from": "\"Leo Marchetti\" <leo@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "isaac74@blueyonder.example",
+    "subject": "Quick favour",
+    "date": "Tue, 20 Jan 2026 06:36:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.130"
+    },
+    "body": "Can you handle something for me this afternoon? I'll explain shortly.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  },
+  {
+    "id": "p7d-150",
+    "split": "dev-supplement",
+    "family": "d-am-exec-quick-ask",
+    "label": "AMBIGUOUS",
+    "acceptable": [
+      "SUSPICIOUS",
+      "INCONCLUSIVE"
+    ],
+    "language": "en",
+    "techniques": [
+      "executive",
+      "aligned-auth"
+    ],
+    "rationale": "Manager on the real domain asking for a quick favour without details.",
+    "from": "\"Chloe Bennett\" <chloe@blueyonder.example>",
+    "replyTo": null,
+    "returnPath": null,
+    "to": "elena90@blueyonder.example",
+    "subject": "Quick favour",
+    "date": "Sun, 05 Jul 2026 19:19:00 GMT",
+    "authenticationResults": "mx.mailshield.test; spf=pass smtp.mailfrom=blueyonder.example; dkim=pass header.d=blueyonder.example; dmarc=pass header.from=blueyonder.example",
+    "received": {
+      "fromHost": "mail.blueyonder.example",
+      "ip": "192.0.2.201"
+    },
+    "body": "Hello,\n\nCan you handle something for me this afternoon? I'll explain shortly.",
+    "links": [],
+    "attachments": [],
+    "inReplyTo": null,
+    "references": null,
+    "listId": null,
+    "synthetic": true
+  }
+]

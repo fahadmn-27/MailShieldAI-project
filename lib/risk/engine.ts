@@ -477,7 +477,16 @@ function collectCandidates(input: RiskInput): Candidate[] {
   return out;
 }
 
-/** One item per canonical key: the strongest tier wins, then the strongest class; all sources are kept. */
+/** No usable result: never allowed to replace a conclusive finding (risk-1.4.0). */
+const inconclusive = (candidate: Candidate) =>
+  candidate.class === "UNKNOWN" || candidate.class === "MISSING_CHECK";
+
+/**
+ * One item per canonical key: a conclusive result always beats one with no
+ * usable result (an UNKNOWN verification never erases a reported FAIL);
+ * otherwise the strongest tier wins, then the strongest class. All sources
+ * are kept.
+ */
 function merge(candidates: Candidate[]) {
   const byKey = new Map<string, { best: Candidate; all: Candidate[] }>();
   for (const candidate of candidates) {
@@ -489,6 +498,10 @@ function merge(candidates: Candidate[]) {
     entry.all.push(candidate);
     const a = candidate;
     const b = entry.best;
+    if (inconclusive(a) !== inconclusive(b)) {
+      if (inconclusive(b)) entry.best = a;
+      continue;
+    }
     const aTier = a.tier ? TIER_RANK[a.tier] : 0;
     const bTier = b.tier ? TIER_RANK[b.tier] : 0;
     if (

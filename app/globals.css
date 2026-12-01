@@ -4288,3 +4288,48 @@ h1 {
   font-size: 0.85rem;
   color: var(--muted, #5b6478);
 }
+
+/* Phase 7 accessibility fixes (axe-core, WCAG 2.1 AA 4.5:1 for small text).
+   Hues are kept; only lightness changes. Gmail's own label colours (set when
+   the labels are created in Gmail) are unchanged; these are the in-app chips. */
+th {
+  color: #5b6773; /* was #64748b on #f8fafc: 4.4:1 -> 5.5:1 */
+}
+.gmail-chip.low_risk {
+  color: #04502f; /* 3.6:1 -> 6.9:1 */
+}
+.gmail-chip.high_risk {
+  background: #cc3a21; /* white text 3.4:1 -> 5.0:1 (Gmail palette red) */
+}
+.gmail-chip.deep_checked {
+  background: #285bac; /* white text 3.6:1 -> 6.6:1 (Gmail palette blue) */
+}
+.authorization-box ul,
+.tier-note {
+  color: #475569; /* 4.3-4.4:1 -> 6.9-7.0:1 */
+}
+.inv-tools li span {
+  color: #047857; /* 3.7:1 -> 5.4:1 */
+}
+/* Visually hidden but available to screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Muted text on the soft violet surface (#f5f3ff): 4.3:1 -> 6.9:1. */
+.inv-step.selected small,
+.inv-step.active small,
+.inv-step.selected span small,
+.inv-report p {
+  color: #475569;
+}
+.inv-scenarios a.active small {
+  color: #475569; /* demo scenario tab on #f5f3ff: 4.3:1 -> 6.9:1 */
+}

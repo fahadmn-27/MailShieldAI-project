@@ -1,0 +1,124 @@
+{
+  "name": "mailshield-phase7b-synthetic",
+  "generator": "phase7b-dataset-1.0.0",
+  "seed": 20261201,
+  "license": "CC0-1.0",
+  "provenance": "Authored for this project after the Phase 7 held-out set was observed; every person, organization, domain (reserved .example), and IP address (RFC 5737) is fictional. No real email content.",
+  "warning": "Synthetic data. Results on it measure behaviour on these templates and are NOT proof of real-world detection accuracy.",
+  "protocol": {
+    "dev-supplement.json": "Development: may be used for tuning together with evaluation/datasets/phase7/dev.json.",
+    "final.json": "Final evaluation: frozen before any Phase 7b detection change; never used for tuning; evaluated only with --final, and every run is logged in evaluation/results/phase7b-final-runs.jsonl.",
+    "phase7/test.json": "The original held-out set has been observed once (2026-11-30). It is kept unchanged and reported for continuity, but it is no longer an untouched test set."
+  },
+  "authorNote": "The same author wrote the final families and the later detection changes. Freezing the set in a commit before the changes prevents tuning against it, but not shared assumptions; a public real-mail set is the stronger check.",
+  "sets": {
+    "dev-supplement": {
+      "total": 150,
+      "byLabel": {
+        "PHISHING": 60,
+        "SPAM_BULK": 15,
+        "LEGITIMATE": 50,
+        "SUSPICIOUS": 15,
+        "AMBIGUOUS": 10
+      },
+      "byLanguage": {
+        "en": 57,
+        "mixed": 30,
+        "ar": 63
+      },
+      "families": [
+        "d-am-exec-quick-ask",
+        "d-am-supplier-new-domain",
+        "d-le-bank-details-confirmation",
+        "d-le-new-app-connected",
+        "d-le-payslip-available",
+        "d-le-remittance-advice",
+        "d-le-thread-followup",
+        "d-le-travel-booking",
+        "d-ph-ar-bank-otp",
+        "d-ph-ar-gift-cards",
+        "d-ph-iban-update-letter",
+        "d-ph-md-vendor-payment",
+        "d-ph-oauth-mailbox-addin",
+        "d-ph-partner-portal-login",
+        "d-ph-salary-account-swap",
+        "d-ph-thread-quote-reply",
+        "d-sp-ar-perfume-offers",
+        "d-sp-travel-deals",
+        "d-su-ar-donation-request",
+        "d-su-quote-request-unknown"
+      ],
+      "recipientDomain": "blueyonder.example"
+    },
+    "final": {
+      "total": 250,
+      "byLabel": {
+        "PHISHING": 75,
+        "SUSPICIOUS": 38,
+        "AMBIGUOUS": 25,
+        "SPAM_BULK": 37,
+        "LEGITIMATE": 75
+      },
+      "byLanguage": {
+        "en": 106,
+        "ar": 96,
+        "mixed": 48
+      },
+      "families": [
+        "f-am-cfo-status-check",
+        "f-am-external-form-rsvp",
+        "f-am-partner-share-unusual",
+        "f-am-unrequested-reset",
+        "f-le-app-consent-receipt",
+        "f-le-bank-transfer-receipt",
+        "f-le-event-registration",
+        "f-le-gov-appointment",
+        "f-le-order-shipped",
+        "f-le-password-expiry-internal",
+        "f-le-payroll-cutoff-notice",
+        "f-le-real-thread-reply",
+        "f-le-supplier-invoice-portal",
+        "f-ph-bec-ai-note",
+        "f-ph-ceo-acquisition-wire",
+        "f-ph-customs-fee",
+        "f-ph-direct-deposit-diversion",
+        "f-ph-fake-thread-po",
+        "f-ph-oauth-mail-addin",
+        "f-ph-sso-session-expired",
+        "f-ph-supplier-remittance-change",
+        "f-ph-tax-penalty-gov",
+        "f-ph-voicemail-htm",
+        "f-sp-conference-sponsorship",
+        "f-sp-mobile-plan-offer",
+        "f-sp-outdoor-sale",
+        "f-sp-trading-signals",
+        "f-su-freemail-docshare",
+        "f-su-fw-zip-unknown",
+        "f-su-new-vendor-registration",
+        "f-su-no-auth-callback"
+      ],
+      "recipientDomain": "tailspingroup.example"
+    }
+  },
+  "leakage": {
+    "method": "Split by template family (no family shared with each other or with Phase 7); exact duplicates rejected; near duplicates by word 3-gram Jaccard.",
+    "sharedFamilies": 0,
+    "nearDuplicateThreshold": 0.6,
+    "finalVsAllDevelopment": {
+      "max": 0.269,
+      "near": 0
+    },
+    "finalVsOriginalHeldOut": {
+      "max": 0.091,
+      "near": 0
+    },
+    "devSupplementVsOriginalHeldOut": {
+      "max": 0.091,
+      "near": 0
+    }
+  },
+  "sha256": {
+    "dev-supplement.json": "b5ad4116b8229572d1a0613a0f1fa1fe03853cb71893f76cb3c97da1c24e4a33",
+    "final.json": "58ab2624604486b5f850b2d017298965cf5ba838d84cdd95b30f363a19ed9f68"
+  }
+}

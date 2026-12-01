@@ -1,5 +1,5 @@
 /*
- * Basic Analysis (basic-1.0.0): automatic, deterministic, metadata-only.
+ * Basic Analysis (basic-1.1.0): automatic, deterministic, metadata-only.
  *
  * Input is limited to sender, Reply-To, Return-Path, recipients, subject,
  * dates, selected headers, and the results of permitted sender IP and
@@ -20,7 +20,7 @@ import {
   receiverAuthResults,
 } from "../playbook/header-core";
 
-export const BASIC_VERSION = "basic-1.0.0";
+export const BASIC_VERSION = "basic-1.1.0";
 
 export type BasicClassification =
   "HIGH_RISK" | "SUSPICIOUS" | "LOW_RISK" | "INCONCLUSIVE";
@@ -115,6 +115,8 @@ export function analyzeMetadata(input: BasicInput): BasicResult {
     links: [],
     attachments: [],
     headers: input.selectedHeaders,
+    // Metadata only: recipients and thread headers (no body).
+    rawHeaders: input.rawHeaders,
   });
 
   const evidence: PlaybookInput["evidence"] = [];

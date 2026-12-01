@@ -148,7 +148,16 @@ export class ScriptedAnalystProvider implements AgentModelProvider {
             stages?: { evidence: Observed[]; gaps: { mandatory: boolean }[] }[];
           }
         | undefined;
-      return reply?.stages?.flatMap((stage) => stage.evidence) ?? [];
+      // Evidence lists arrive wrapped as untrusted email data.
+      return (
+        reply?.stages?.flatMap((stage) => {
+          const evidence = stage.evidence as unknown;
+          return Array.isArray(evidence)
+            ? (evidence as Observed[])
+            : (((evidence as { value?: Observed[] } | undefined)?.value ??
+                []) as Observed[]);
+        }) ?? []
+      );
     };
     const mandatoryGapCount = () => {
       const reply = byTool("get_investigation_findings")[0]?.reply.result as

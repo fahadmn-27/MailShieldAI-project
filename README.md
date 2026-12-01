@@ -66,7 +66,7 @@ The email page shows one correlated investigation when the Playbook is enabled (
 
 ## Phase 5: Risk Engine
 
-The Risk Engine (`lib/risk`, version `risk-1.3.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
+The Risk Engine (`lib/risk`, version `risk-1.5.0`) correlates the three independent engines: the Behavioral AI, the Indicator rules, and the AI Playbook Agent. The output is one deterministic, explainable assessment. The full rules, weights, thresholds, precedence, and conflict handling are in [`docs/risk-engine.md`](docs/risk-engine.md).
 
 - **Engines stay independent.** Each engine's own verdict, evidence, and confidence are preserved and shown. The existing `hybrid-1.0.0` score, reports, Gmail labels, and notifications are unchanged. Assessments are stored separately in `RiskAssessment`.
 - **Six evidence classes.** Every item is CONFIRMED_MALICIOUS, SUSPICIOUS, BENIGN_SIGNAL, NEUTRAL, UNKNOWN, or MISSING_CHECK. Simulated (mock) results are never confirmed.
@@ -354,15 +354,18 @@ Automatic analysis processes pending messages with bounded concurrency after imp
 
 ## Deterministic checks
 
-Version `checks-1.0.0` implements:
+Version `checks-1.1.0` (Phase 7b; rules and weights in [`docs/risk-engine.md`](docs/risk-engine.md#changes-in-risk-150-with-checks-110-and-basic-110)) implements:
 
 - missing or malformed sender;
 - display-name email versus actual sender mismatch;
 - sender and reply-to domain mismatch;
-- urgency, credential, payment, gift-card, invoice, wire-transfer, and bank-detail language;
+- urgency, credential, payment, gift-card, invoice, wire-transfer, and bank-detail language, in English, Arabic, and mixed Arabic-English;
+- payment-account redirection, payroll diversion, gift-card and card-data requests, and money requests under pressure or secrecy (business email compromise);
+- sender and Reply-To domains imitating the recipient's domain or the displayed brand, and reply subjects without thread headers;
+- OAuth consent links requesting mailbox access for an outside application, and links that download archives or programs;
 - URL hostname extraction, numeric-IP URLs, maintained local shortener list, punycode, and common look-alike patterns;
 - visible-link destination mismatch when HTML anchor metadata is available;
-- unusual, double, executable, and script attachment extensions;
+- unusual, double, executable, and script attachment extensions, disk images, and HTML attachments;
 - SPF, DKIM, and DMARC values parsed from Authentication-Results.
 
 Authentication headers are shown as unverified message-header evidence. MailShield does not independently validate DNS or the header chain. URLs are never visited. Attachment bodies are never opened, executed, retained, or malware-scanned; since the Playbook data-capture phase their SHA-256/MD5 digests are computed in memory (see below).

@@ -1,0 +1,24 @@
+{
+  "tier": "SIMULATED (local production build and database, one seeded user; no Gmail, model, or network latency)",
+  "tool": "k6 v1.0.0",
+  "profile": "ramping 0 -> 10 -> 25 -> 0 virtual users over 75 s; 3 read-only requests per iteration",
+  "requests": 2724,
+  "failedRate": 0,
+  "checksPassedRate": 1,
+  "thresholdsPassed": true,
+  "list": {
+    "p50Ms": 44,
+    "p95Ms": 96,
+    "maxMs": 208
+  },
+  "email": {
+    "p50Ms": 74,
+    "p95Ms": 164,
+    "maxMs": 247
+  },
+  "risk": {
+    "p50Ms": 24,
+    "p95Ms": 58,
+    "maxMs": 529
+  }
+}

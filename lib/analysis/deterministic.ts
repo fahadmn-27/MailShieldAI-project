@@ -1,3 +1,16 @@
+import { firstAddress } from "../address";
+import {
+  REPLY_SUBJECT,
+  contentSignals,
+  displayBrands,
+  downloadLink,
+  imitates,
+  imitatesBrand,
+  mixedScriptLabel,
+  oauthConsentLink,
+  recipientDomains,
+  threadHeaders,
+} from "./signals";
 import {
   CHECK_VERSION,
   type AnalysisEmail,
@@ -35,6 +48,9 @@ const EXECUTABLE_EXTENSIONS = new Set([
   "jar",
   "lnk",
 ]);
+/** Disk images: a common way to deliver malware past attachment filters. */
+const DISK_IMAGE_EXTENSIONS = new Set(["iso", "img", "vhd", "vhdx"]);
+const HTML_EXTENSIONS = new Set(["html", "htm", "shtml", "xhtml", "svg"]);
 const UNUSUAL_EXTENSIONS = new Set([
   ...EXECUTABLE_EXTENSIONS,
   "iso",
@@ -45,6 +61,23 @@ const UNUSUAL_EXTENSIONS = new Set([
   "xlsm",
   "docm",
 ]);
+
+const CONTENT_EXPLANATIONS: Record<string, string> = {
+  "content.payment_redirection":
+    "The message asks to send payments to a new or different bank account.",
+  "content.payroll_diversion":
+    "The message asks to change where a salary is paid.",
+  "content.card_data_request":
+    "The message asks you to confirm or enter payment-card details.",
+  "content.gift_card_request":
+    "The message asks for gift cards or their codes.",
+  "content.bec_request":
+    "A money request combined with urgency, secrecy, or unavailability, a pattern typical of business email compromise.",
+  "content.urgency_or_credentials":
+    "The message uses urgency, account pressure, or a credential request.",
+  "content.password_in_message":
+    "The message gives a password, often used to get a protected file past scanning.",
+};
 
 function finding(
   checkId: string,
@@ -63,11 +96,9 @@ function finding(
   };
 }
 
+/** First address in a header value, lowercase (linear time; see lib/address.ts). */
 function mailbox(value: string | null) {
-  if (!value) return null;
-  const bracketed = value.match(/<\s*([^<>\s]+@[^<>\s]+)\s*>/);
-  const plain = value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  return (bracketed?.[1] || plain?.[0] || "").toLowerCase() || null;
+  return firstAddress(value)?.toLowerCase() || null;
 }
 
 function displayName(value: string | null) {
@@ -182,6 +213,63 @@ export function runDeterministicChecks(
     );
   }
 
+  // Phase 7b (metadata): a sender or Reply-To domain that imitates the
+  // recipient's own domain or the brand named in the display name.
+  const recipients = recipientDomains(email.rawHeaders);
+  const brands = displayBrands(name);
+  for (const [field, candidate] of [
+    ["sender", senderDomain],
+    ["replyTo", replyDomain],
+  ] as const) {
+    if (!candidate) continue;
+    const own = recipients
+      .map((domain) => ({ domain, why: imitates(candidate, domain) }))
+      .find((item) => item.why);
+    const brand =
+      field === "sender"
+        ? (imitatesBrand(candidate, brands) ??
+          (mixedScriptLabel(candidate)
+            ? {
+                brand: mixedScriptLabel(candidate)!,
+                why: "mixed-script look-alike characters",
+              }
+            : null))
+        : null;
+    const match =
+      own ??
+      (brand
+        ? { domain: `the "${brand.brand}" brand`, why: brand.why }
+        : undefined);
+    if (match)
+      findings.push(
+        finding(
+          "sender.lookalike_domain",
+          "HIGH",
+          `The ${field === "sender" ? "sender" : "Reply-To"} domain imitates ${match.domain} (${match.why}).`,
+          `${candidate} ~ ${match.domain}`,
+          field,
+        ),
+      );
+  }
+  // A reply subject without the thread headers a real reply carries; only
+  // judged when the header capture is known to include them.
+  const thread = threadHeaders(email.rawHeaders);
+  if (
+    thread &&
+    REPLY_SUBJECT.test(email.subject || "") &&
+    !thread.inReplyTo &&
+    !thread.references
+  )
+    findings.push(
+      finding(
+        "thread.reply_without_thread_headers",
+        "LOW",
+        "The subject looks like a reply, but the message has no In-Reply-To or References header, as a fake conversation would.",
+        (email.subject || "").slice(0, 200),
+        "headers",
+      ),
+    );
+
   const combined = `${email.subject || ""}\n${email.body}`;
   const urgency = combined.match(
     /\b(urgent|immediately|act now|final warning|within \d+ hours?|account (?:will be )?(?:closed|suspended)|verify (?:your )?(?:account|password)|login credentials?)\b/i,
@@ -209,6 +297,23 @@ export function runDeterministicChecks(
         payment.index! < (email.subject || "").length ? "subject" : "body",
       ),
     );
+
+  // Phase 7b content rules (English, Arabic, mixed), sentence by sentence.
+  for (const signal of contentSignals(email.subject || "", email.body)) {
+    if (findings.some((item) => item.checkId === signal.checkId)) continue;
+    findings.push(
+      finding(
+        signal.checkId,
+        signal.checkId === "content.urgency_or_credentials" ||
+          signal.checkId === "content.password_in_message"
+          ? "MEDIUM"
+          : "HIGH",
+        CONTENT_EXPLANATIONS[signal.checkId] ?? "Content warning sign.",
+        signal.value,
+        "body",
+      ),
+    );
+  }
 
   const hosts = new Set<string>();
   const ips = new Set<string>();
@@ -238,7 +343,31 @@ export function runDeterministicChecks(
           "url",
         ),
       );
-    if (likelyLookalike(host))
+    const oauth = oauthConsentLink(link.url);
+    if (oauth)
+      findings.push(
+        finding(
+          "url.oauth_consent",
+          "HIGH",
+          "The link asks you to grant an application access to your mailbox or files, and sends the permission to a different site.",
+          link.url,
+          "url",
+        ),
+      );
+    if (downloadLink(link.url))
+      findings.push(
+        finding(
+          "url.file_download",
+          "MEDIUM",
+          "The link downloads an archive, disk image, or program.",
+          link.url,
+          "url",
+        ),
+      );
+    const imitated = [...recipients, senderDomain]
+      .filter((item): item is string => Boolean(item))
+      .find((reference) => imitates(host, reference));
+    if (likelyLookalike(host) || imitated)
       findings.push(
         finding(
           "url.lookalike_or_punycode",
@@ -275,7 +404,27 @@ export function runDeterministicChecks(
           "attachment metadata",
         ),
       );
-    if (EXECUTABLE_EXTENSIONS.has(extension))
+    if (DISK_IMAGE_EXTENSIONS.has(extension))
+      findings.push(
+        finding(
+          "attachment.disk_image",
+          "HIGH",
+          "The attachment is a disk image, a format often used to deliver malware past filters.",
+          nameValue,
+          "attachment metadata",
+        ),
+      );
+    else if (HTML_EXTENSIONS.has(extension))
+      findings.push(
+        finding(
+          "attachment.html_file",
+          "MEDIUM",
+          "The attachment is a web page, which can show a fake sign-in form offline.",
+          nameValue,
+          "attachment metadata",
+        ),
+      );
+    else if (EXECUTABLE_EXTENSIONS.has(extension))
       findings.push(
         finding(
           "attachment.executable_or_script",

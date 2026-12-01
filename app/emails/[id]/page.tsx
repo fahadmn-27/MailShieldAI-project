@@ -1,3 +1,4 @@
+import type { CapturedHeaders } from "@/lib/headers-core";
 import { notFound, redirect } from "next/navigation";
 import { DEEP_CHECK_STATE_TEXT, deepCheckState } from "@/lib/deep-check-state";
 import { qualifiesForMaliciousLabel } from "@/lib/gmail/label-core";
@@ -109,7 +110,10 @@ export default async function RealEmailPage({
     })),
     headers,
   };
-  const deterministic = runDeterministicChecks(normalized);
+  const deterministic = runDeterministicChecks({
+    ...normalized,
+    rawHeaders: (email.rawHeaders ?? null) as CapturedHeaders | null,
+  });
   const report = email.reports[0];
   const displayedFindings = report?.findings || deterministic.findings;
   const correction = report?.corrections.find((item) => !item.revertedAt);
