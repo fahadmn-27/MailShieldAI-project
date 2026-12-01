@@ -4,6 +4,16 @@ import { loadServerModules, skipReason, uniqueId } from "./helpers";
 import { PHISHING_HEADERS, assertMetadataOnly, fakeGmail } from "./fake-gmail";
 
 /*
+ * Phase 6.5: the website Gmail integration (monitoring, import, labels,
+ * website Gmail Deep Check) is dormant by default. These tests cover that
+ * preserved implementation in its explicitly re-activated mode, so it stays
+ * correct for future activation. Assertions are unchanged. The dormant
+ * default is tested in tests/db/phase65-least-privilege.db.test.ts.
+ */
+process.env.GMAIL_MONITORING_ENABLED = "true";
+process.env.GMAIL_RESTRICTED_SCOPES_VERIFIED = "true";
+
+/*
  * Phase 6.3: Gmail security labels against a local fake Gmail API.
  */
 

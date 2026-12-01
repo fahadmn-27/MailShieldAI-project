@@ -11,6 +11,10 @@ import {
   playbookEnabled,
   processDuePlaybookRuns,
 } from "@/lib/playbook/orchestrator";
+import {
+  gmailDisabledResponse,
+  gmailIntegrationEnabled,
+} from "@/lib/gmail/integration-mode";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -53,6 +57,8 @@ async function authorized(header: string | null) {
 const TIME_BUDGET_MS = 240_000;
 
 export async function POST(request: Request) {
+  // Phase 6.5: dormant unless explicitly re-activated (lib/gmail/integration-mode.ts).
+  if (!gmailIntegrationEnabled()) return gmailDisabledResponse();
   if (!(await authorized(request.headers.get("authorization"))))
     return new Response(null, { status: 401 });
   const now = new Date();

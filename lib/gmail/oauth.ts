@@ -4,6 +4,7 @@ import { google } from "googleapis";
 import { CodeChallengeMethod } from "google-auth-library";
 import { appOrigin, requireEnv } from "../server-env";
 import { decryptSecret, encryptSecret, safeEqual } from "../token-crypto";
+import { assertScopesAllowed } from "./integration-mode";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_MODIFY_SCOPE =
@@ -34,10 +35,14 @@ export function beginOAuth(userId: string, upgrade = false) {
     expiresAt: Date.now() + 10 * 60_000,
     upgrade,
   };
+  const scope = [upgrade ? GMAIL_MODIFY_SCOPE : GMAIL_SCOPE];
+  // Phase 6.5: restricted Gmail scopes are refused while dormant.
+  assertScopesAllowed(scope);
   const url = oauthClient().generateAuthUrl({
     access_type: "offline",
-    scope: [upgrade ? GMAIL_MODIFY_SCOPE : GMAIL_SCOPE],
-    include_granted_scopes: true,
+    scope,
+    // Never merge earlier grants into a new token (least privilege).
+    include_granted_scopes: false,
     prompt: "consent",
     state,
     code_challenge: challenge,

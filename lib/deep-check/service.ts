@@ -3,6 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { assertDeepCheck } from "../tier-context";
 import { fetchFullMessage } from "../gmail/content-client";
+import { assertGmailIntegrationEnabled } from "../gmail/integration-mode";
 import {
   readEmailContentForDeepCheck,
   storeEmailContent,
@@ -52,6 +53,8 @@ export async function ensureEmailContent(userId: string, emailId: string) {
   if (email.content || email.plainTextBody !== null) return "STORED" as const;
   if (email.source !== "GMAIL" || !email.gmailMessageId)
     return "UNAVAILABLE" as const;
+  // Phase 6.5: website Gmail Deep Check is replaced by the Gmail Add-on.
+  assertGmailIntegrationEnabled();
   const connection = email.gmailConnection;
   if (
     !connection ||

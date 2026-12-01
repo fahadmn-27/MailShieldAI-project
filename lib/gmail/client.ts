@@ -4,8 +4,12 @@ import type { GmailConnection } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { decryptSecret, encryptSecret } from "../token-crypto";
 import { oauthClient } from "./oauth";
+import { assertGmailIntegrationEnabled } from "./integration-mode";
 
 export async function gmailFor(connection: GmailConnection) {
+  // Phase 6.5: no Gmail API client from stored website tokens while the
+  // website integration is dormant (revocation below stays available).
+  assertGmailIntegrationEnabled();
   if (!connection.accessTokenEncrypted) throw new Error("GMAIL_NOT_CONNECTED");
   const client = oauthClient();
   client.setCredentials({

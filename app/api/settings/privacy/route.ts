@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { removeMailShieldLabels, syncPendingLabels } from "@/lib/gmail/labels";
 import { hasModifyScope } from "@/lib/gmail/monitor-core";
 import { LABEL_PENDING_UPDATE } from "@/lib/gmail/label-core";
+import { gmailIntegrationEnabled } from "@/lib/gmail/integration-mode";
 import { runBasic } from "@/lib/tier-context";
 import {
   home,
@@ -35,6 +36,9 @@ export async function POST(request: Request) {
       });
       return home(request, enabled ? "lookups-enabled" : "lookups-disabled");
     }
+    // Phase 6.5: Gmail labels are dormant with the website Gmail integration.
+    if (setting === "labels" && !gmailIntegrationEnabled())
+      return home(request, "gmail-addon-only");
     const connection = await prisma.gmailConnection.findUnique({
       where: { userId: user.id },
     });

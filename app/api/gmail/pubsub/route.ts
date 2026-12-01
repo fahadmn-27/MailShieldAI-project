@@ -6,6 +6,10 @@ import {
 } from "@/lib/gmail/monitor";
 import { PUSH_BODY_LIMIT, decodePush } from "@/lib/gmail/monitor-core";
 import { verifyPushAuth } from "@/lib/gmail/push-auth";
+import {
+  gmailDisabledResponse,
+  gmailIntegrationEnabled,
+} from "@/lib/gmail/integration-mode";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -23,6 +27,8 @@ export const maxDuration = 300;
  * Deep Check.
  */
 export async function POST(request: Request) {
+  // Phase 6.5: dormant unless explicitly re-activated (lib/gmail/integration-mode.ts).
+  if (!gmailIntegrationEnabled()) return gmailDisabledResponse();
   const config = monitoringConfig();
   if (!config.configured) return new NextResponse(null, { status: 503 });
   if (

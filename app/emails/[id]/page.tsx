@@ -182,6 +182,9 @@ export default async function RealEmailPage({
       text: "Gmail is not connected, so this email's content cannot be read. Reconnect Gmail and try again.",
       error: true,
     },
+    "gmail-integration-disabled": {
+      text: "Deep Check for Gmail messages now runs in the MailShield Gmail Add-on, which reads only the email you open, after you click Deep Check. You can also upload this email as an .eml file here.",
+    },
     "email-content-unavailable": {
       text: "This email's content is no longer available in Gmail.",
       error: true,

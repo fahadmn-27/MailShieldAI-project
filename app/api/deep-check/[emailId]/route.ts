@@ -85,6 +85,7 @@ export async function POST(
     const code = error instanceof Error ? error.message : "";
     const known = [
       "GMAIL_NOT_CONNECTED",
+      "GMAIL_INTEGRATION_DISABLED",
       "EMAIL_CONTENT_UNAVAILABLE",
       "PLAYBOOK_ACTIVE_LIMIT_REACHED",
       "PLAYBOOK_DAILY_LIMIT_REACHED",

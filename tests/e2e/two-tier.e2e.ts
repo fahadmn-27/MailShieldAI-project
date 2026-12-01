@@ -74,6 +74,11 @@ async function main() {
     GOOGLE_CLIENT_SECRET: "e2e-secret",
     PLAYBOOK_ENABLED: "true",
     PLAYBOOK_TOOL_MODE: "mock",
+    // Phase 6.5: this flow exercises the dormant website Gmail integration
+    // (fake Gmail) in its explicitly re-activated mode; the dormant default
+    // is covered by tests/phase65-least-privilege.test.ts and the DB test.
+    GMAIL_MONITORING_ENABLED: "true",
+    GMAIL_RESTRICTED_SCOPES_VERIFIED: "true",
   };
   const fake = await fakeGmail({
     canary: CANARY,

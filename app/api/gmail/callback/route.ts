@@ -12,6 +12,10 @@ import {
   readOAuthCookie,
 } from "@/lib/gmail/oauth";
 import { appOrigin } from "@/lib/server-env";
+import {
+  gmailDisabledResponse,
+  gmailIntegrationEnabled,
+} from "@/lib/gmail/integration-mode";
 
 function done(notice: string) {
   const response = NextResponse.redirect(
@@ -21,6 +25,8 @@ function done(notice: string) {
   return response;
 }
 export async function GET(request: Request) {
+  // Phase 6.5: dormant unless explicitly re-activated (lib/gmail/integration-mode.ts).
+  if (!gmailIntegrationEnabled()) return gmailDisabledResponse();
   const session = await auth();
   if (!session?.user.id) return done("sign-in-required");
   const url = new URL(request.url);

@@ -131,6 +131,11 @@ async function main() {
         labelsEnabled: true,
       },
     });
+    // Phase 6.5: test data is seeded through the dormant website Gmail sync
+    // in its re-activated mode (until just before the server starts); the
+    // server runs with the dormant default.
+    process.env.GMAIL_MONITORING_ENABLED = "true";
+    process.env.GMAIL_RESTRICTED_SCOPES_VERIFIED = "true";
     await monitor.processMailbox(owner, "PUSH");
     const email = await prisma.storedEmail.findFirstOrThrow({
       where: { userId: owner },
@@ -202,6 +207,8 @@ async function main() {
     };
     const before = await snapshot();
 
+    delete process.env.GMAIL_MONITORING_ENABLED;
+    delete process.env.GMAIL_RESTRICTED_SCOPES_VERIFIED;
     server = spawn(
       "npx",
       ["next", "start", "-p", String(PORT), "-H", "127.0.0.1"],

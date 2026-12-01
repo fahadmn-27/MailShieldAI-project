@@ -6,6 +6,7 @@ import { CONTENT_COLUMNS_OMIT } from "../email-content-core";
 import { computeRiskAssessment } from "../risk/service";
 import type { BasicResult } from "../basic/engine";
 import { metadataGmailFor } from "./metadata-client";
+import { gmailIntegrationEnabled } from "./integration-mode";
 import type { MetadataGmail } from "./metadata-core";
 import { classifyGmailError, hasModifyScope } from "./monitor-core";
 import {
@@ -207,6 +208,8 @@ async function recheckBeforeWrite(
 }
 
 export async function syncEmailLabel(userId: string, emailId: string) {
+  // Phase 6.5: Gmail labels are not part of the active (add-on) integration.
+  if (!gmailIntegrationEnabled()) return "DISABLED" as const;
   const now = new Date();
   const token = new Date(
     now.getTime() + LABEL_LOCK_MS + Math.floor(Math.random() * 1000),
@@ -390,6 +393,7 @@ export async function syncPendingLabels(
   userId: string,
   options: { deadline?: number } = {},
 ) {
+  if (!gmailIntegrationEnabled()) return { applied: 0, failed: 0 };
   const connection = await prisma.gmailConnection.findUnique({
     where: { userId },
     select: { status: true, labelsEnabled: true, grantedScopes: true },
@@ -477,6 +481,7 @@ export async function removeMailShieldLabels(
   userId: string,
   options: { deadline?: number; limit?: number } = {},
 ) {
+  if (!gmailIntegrationEnabled()) return { removed: 0 };
   const connection = await prisma.gmailConnection.findUnique({
     where: { userId },
   });

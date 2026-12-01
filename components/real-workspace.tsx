@@ -73,6 +73,8 @@ const notices: Record<string, string> = {
   "sync-baseline-missing":
     "The Gmail synchronization baseline is unavailable. Reconnect Gmail to establish a new baseline.",
   "gmail-not-connected": "Connect or reconnect Gmail before syncing.",
+  "gmail-addon-only":
+    "Gmail labels and automatic monitoring are turned off. Gmail messages are checked with the MailShield Gmail Add-on instead.",
   "analysis-enabled":
     "AI analysis is enabled. New and pending messages are analyzed automatically within your daily limit.",
   "analysis-disabled":
