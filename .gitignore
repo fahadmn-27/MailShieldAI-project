@@ -19,3 +19,7 @@ lib/generated/
 output/
 tmp/
 probe-results/
+
+# Phase 6.5 proof of concept (local test outputs; never committed)
+poc-results/
+poc-files/

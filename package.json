@@ -19,7 +19,9 @@
     "benchmark:performance": "tsx scripts/performance-benchmark.ts",
     "format:check": "prettier --check .",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "poc:addon-http": "node --conditions=react-server --import tsx poc/gmail-addon/http/server.ts",
+    "poc:compare-eml": "node --conditions=react-server --import tsx poc/gmail-addon/compare-eml.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
