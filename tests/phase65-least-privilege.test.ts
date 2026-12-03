@@ -107,6 +107,11 @@ test("the add-on endpoint verifies Google's signature before reading the body, a
   assert.ok(verifyAt > 0);
   assert.ok(verifyAt < route.indexOf("request.text()"));
   assert.ok(verifyAt < route.indexOf("verifyAddonUser(event)"));
+  // Granular consent: the missing-identity prompt comes after Google's
+  // signature check and before any attempt to identify the user.
+  const identityAt = route.indexOf("identityScopeMissing(event)");
+  assert.ok(verifyAt < identityAt);
+  assert.ok(identityAt < route.indexOf("verifyAddonUser(event)"));
   for (const file of [
     "../app/api/addon/gmail/[action]/route.ts",
     "../lib/addon/service.ts",

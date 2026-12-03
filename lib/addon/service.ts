@@ -15,8 +15,18 @@ import {
 } from "../playbook/agent/providers/config";
 import { card, requestScopes } from "./cards";
 import { createLinkNonce, linkedUserFor } from "./link";
-import { fetchOpenedMessage, storeAddonMessage } from "./ingest";
-import { missingScopes, type AddonEvent, type AddonUser } from "./verify";
+import {
+  REDUCED_MODE_GAPS,
+  fetchOpenedMessage,
+  findStoredAddonMessage,
+  storeAddonMessage,
+} from "./ingest";
+import {
+  ADDON_REQUIRED_SCOPES,
+  missingScopes,
+  type AddonEvent,
+  type AddonUser,
+} from "./verify";
 
 /*
  * Phase 6.5: Gmail Add-on handlers. Opening the add-on reads nothing from
@@ -77,6 +87,13 @@ function connectCard(user: AddonUser) {
   );
 }
 
+function reducedLines() {
+  return [
+    `Not examined: ${REDUCED_MODE_GAPS.join("; ")}.`,
+    "For a full analysis, download the message as .eml and upload it on the MailShield website.",
+  ];
+}
+
 /** Homepage and opened-email trigger: nothing is read from the email. */
 export async function handleOpen(event: AddonEvent, user: AddonUser) {
   const userId = await linkedUserFor(user.sub);
@@ -113,8 +130,28 @@ export async function handleStart(
   if (missing.length) return requestScopes(missing);
   const gmailMessageId = event.gmail?.messageId;
   if (!gmailMessageId) throw new Error("ADDON_NO_MESSAGE");
-  const fetched = await fetchOpenedMessage(event);
-  const stored = await storeAddonMessage(userId, gmailMessageId, fetched);
+  // Sent before: no second Gmail fetch; show the existing Deep Check.
+  const previous = await findStoredAddonMessage(userId, gmailMessageId);
+  if (previous) {
+    const started = await prisma.deepCheckAuthorization.count({
+      where: { userId, storedEmailId: previous.emailId },
+    });
+    if (started) return handleStatus(event, user);
+  }
+  let stored: { emailId: string; mode: "RAW" | "PARSED" };
+  if (previous) stored = previous;
+  else {
+    let fetched;
+    try {
+      fetched = await fetchOpenedMessage(event);
+    } catch (error) {
+      // Google shows its permission prompt for the add-on's own scopes.
+      if (error instanceof Error && error.message === "ADDON_SCOPE_MISSING")
+        return requestScopes(ADDON_REQUIRED_SCOPES);
+      throw error;
+    }
+    stored = await storeAddonMessage(userId, gmailMessageId, fetched);
+  }
   background(async () => {
     let driving: Promise<unknown> | null = null;
     await startDeepCheck(userId, stored.emailId, {
@@ -143,8 +180,9 @@ export async function handleStart(
     "Deep Check started",
     [
       stored.mode === "RAW"
-        ? "MailShield received this email and started the investigation."
-        : "MailShield received this email in reduced form (the original message was not available), so independent sender authentication and attachment contents cannot be checked. For a full analysis, download the message and upload the .eml on the MailShield website.",
+        ? "MailShield received this email (the original message) and started the investigation."
+        : "MailShield received this email in reduced form and started a REDUCED Deep Check.",
+      ...(stored.mode === "RAW" ? [] : reducedLines()),
       "It usually takes one to two minutes. Use Show result to see progress.",
     ],
     [
@@ -189,6 +227,7 @@ export async function handleStatus(event: AddonEvent, user: AddonUser) {
             },
           },
           reports: { take: 1, select: { id: true } },
+          rawMessage: { select: { id: true } },
         },
       })
     : null;
@@ -221,6 +260,8 @@ export async function handleStatus(event: AddonEvent, user: AddonUser) {
       ? "Investigated by the AI Playbook Agent."
       : "Investigated without AI (rule-based playbook), as disclosed when you started.",
   );
+  if (!email.rawMessage)
+    lines.push("This was a REDUCED Deep Check.", ...reducedLines());
   return card(
     "MailShield Deep Check",
     lines,

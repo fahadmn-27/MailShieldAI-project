@@ -345,16 +345,15 @@ test(
         ),
       );
       assert.match(started, /Deep Check started/);
-      assert.equal(fetchStub.calls.length, 1);
-      assert.match(fetchStub.calls[0].url, /format=raw$/);
-      assert.equal(
-        fetchStub.calls[0].headers.authorization,
-        `Bearer ${USER_TOKEN}`,
+      // One small size check, then the original message, once.
+      assert.deepEqual(
+        fetchStub.calls.map((call) => new URL(call.url).search),
+        ["?format=metadata", "?format=raw"],
       );
-      assert.equal(
-        fetchStub.calls[0].headers["x-goog-gmail-access-token"],
-        MESSAGE_TOKEN,
-      );
+      for (const call of fetchStub.calls) {
+        assert.equal(call.headers.authorization, `Bearer ${USER_TOKEN}`);
+        assert.equal(call.headers["x-goog-gmail-access-token"], MESSAGE_TOKEN);
+      }
       assert.equal(work.length, 1, "the Deep Check runs in the background");
       await work[0]();
 
@@ -420,7 +419,15 @@ test(
       );
       assert.match(status, /Status:/);
       assert.match(status, /without AI/);
-      await service.handleStart(event(messageId), user, () => undefined);
+      // A second click: no Gmail call, no second Deep Check, the result card.
+      const gmailCalls = fetchStub.calls.length;
+      const again = JSON.stringify(
+        await service.handleStart(event(messageId), user, () => {
+          throw new Error("no second Deep Check");
+        }),
+      );
+      assert.match(again, /Status:/);
+      assert.equal(fetchStub.calls.length, gmailCalls);
       assert.equal(
         await prisma.storedEmail.count({
           where: { userId, gmailMessageId: messageId },
@@ -478,7 +485,10 @@ test(
         include: { rawMessage: true },
       });
       assert.equal(email.rawMessage, null);
-      assert.match(email.parseNote ?? "", /Reduced Deep Check \(RAW_403\)/);
+      assert.match(
+        email.parseNote ?? "",
+        /Reduced Deep Check: Gmail did not provide the original message\. Not examined: independent SPF, DKIM and DMARC verification/,
+      );
       stub.restore();
       stub = stubFetch(() => new Response("{}", { status: 401 }));
       await assert.rejects(

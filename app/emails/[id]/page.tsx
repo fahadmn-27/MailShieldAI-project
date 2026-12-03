@@ -60,6 +60,7 @@ export default async function RealEmailPage({
       omit: { plainTextBody: true, extractedLinks: true },
       include: {
         attachments: true,
+        rawMessage: { select: { id: true } },
         basicAssessments: { orderBy: { createdAt: "desc" }, take: 1 },
         gmailConnection: { select: { status: true, labelsEnabled: true } },
         playbookRuns: {
@@ -309,6 +310,11 @@ export default async function RealEmailPage({
           <a className="text-link" href="/api/gmail/connect">
             Reconnect Gmail
           </a>
+        </div>
+      )}
+      {email.source === "GMAIL_ADDON" && !email.rawMessage && (
+        <div className="notice error" role="status">
+          <strong>Reduced Deep Check.</strong> {email.parseNote}
         </div>
       )}
       {email.contentTruncated && content && (

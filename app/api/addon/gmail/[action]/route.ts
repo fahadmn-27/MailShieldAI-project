@@ -1,11 +1,13 @@
 import { NextResponse, after } from "next/server";
 import {
+  USERINFO_EMAIL_SCOPE,
+  identityScopeMissing,
   verifyAddonUser,
   verifyGoogleRequest,
   type AddonEvent,
 } from "@/lib/addon/verify";
 import { handleOpen, handleStart, handleStatus } from "@/lib/addon/service";
-import { card } from "@/lib/addon/cards";
+import { card, requestScopes } from "@/lib/addon/cards";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -24,7 +26,20 @@ const SAFE_MESSAGES: Record<string, string> = {
     "MailShield could not confirm your Google account. Reopen the add-on and try again.",
   ADDON_NO_MESSAGE: "Open an email first, then choose Deep Check.",
   ADDON_TOKEN_REJECTED:
-    "Gmail did not allow access to this email. Reopen it and try again.",
+    "Google did not accept the add-on's sign-in. Reload Gmail and try again.",
+  ADDON_TOKEN_EXPIRED:
+    "Gmail's permission for this email has expired (it lasts only a few minutes). Reopen the email and click Send and analyze again.",
+  ADDON_MESSAGE_FORBIDDEN:
+    "Gmail allows access only to the email you have open. Open the email you want to check and try again.",
+  ADDON_SCOPE_MISSING:
+    "The add-on does not have permission to read this email. Reopen the email and accept the permission prompt.",
+  ADDON_PERMISSION_DENIED:
+    "Gmail refused access to this email. Reopen it and try again.",
+  ADDON_MESSAGE_NOT_FOUND: "This email is no longer available in Gmail.",
+  ADDON_GMAIL_TIMEOUT:
+    "Gmail took too long to provide this email. Try again; for a very large email, download it as .eml and upload it on the MailShield website.",
+  ADDON_GMAIL_UNAVAILABLE:
+    "Gmail is temporarily unavailable. Try again in a minute.",
   ADDON_MESSAGE_UNAVAILABLE:
     "Gmail could not provide this email. Download it as .eml and upload it on the MailShield website instead.",
   DAILY_ANALYSIS_LIMIT_REACHED:
@@ -65,6 +80,10 @@ export async function POST(
   } catch {
     return NextResponse.json({ error: "BAD_REQUEST" }, { status: 400 });
   }
+  // Granular consent: without the email-address scope there is no user ID
+  // token, so ask Google to show the permission prompt again.
+  if (identityScopeMissing(event))
+    return NextResponse.json(requestScopes([USERINFO_EMAIL_SCOPE]));
   try {
     const user = await verifyAddonUser(event);
     const body =

@@ -104,12 +104,24 @@ export async function verifyAddonUser(
   }
 }
 
-/** The narrow scopes the add-on needs for a Deep Check. */
+export const USERINFO_EMAIL_SCOPE =
+  "https://www.googleapis.com/auth/userinfo.email";
+
+/** The narrow scopes the add-on needs for a Deep Check (all in the manifest). */
 export const ADDON_REQUIRED_SCOPES = [
   "https://www.googleapis.com/auth/gmail.addons.execute",
   "https://www.googleapis.com/auth/gmail.addons.current.message.action",
-  "https://www.googleapis.com/auth/userinfo.email",
+  USERINFO_EMAIL_SCOPE,
 ];
+
+/**
+ * Google includes the signed user ID token only when the user granted the
+ * email-address scope. Without it the user cannot be identified, so Google's
+ * permission prompt is shown again instead of an error (granular consent).
+ */
+export function identityScopeMissing(event: AddonEvent) {
+  return !event.authorizationEventObject?.userIdToken;
+}
 
 export function missingScopes(event: AddonEvent) {
   const granted = event.authorizationEventObject?.authorizedScopes;
