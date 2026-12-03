@@ -172,3 +172,20 @@ Leave staging running only as long as needed. To remove it: uninstall the add-on
 (`gcloud workspace-add-ons deployments uninstall mailshield-staging`), delete the Vercel
 staging project, the Neon database, and the test Google Cloud project. Also remove the
 Apps Script PoC test deployment from the test account.
+
+## Known warnings observed on staging (assessed, no action needed for the MVP)
+
+- **`SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as
+  aliases for 'verify-full'`** (runtime, stderr, once per cold start). Emitted by
+  `pg-connection-string` because the Neon URL uses `sslmode=require`. Today `pg` 8.x
+  already enforces `verify-full` (certificate and host name checked), so the connection
+  is secure. It matters only on a future upgrade to `pg` 9, where `require` would stop
+  verifying the certificate. Fix, when approved: change `sslmode=require` to
+  `sslmode=verify-full` in the staging `DATABASE_URL` (and `DATABASE_URL_UNPOOLED`).
+  This changes no behaviour today and only removes the warning. No code change.
+- **`node-domexception@1.0.0` deprecated** (build). Transitive dependency:
+  `google-auth-library` → `gaxios` → `node-fetch@3` → `fetch-blob`. Not used at runtime
+  on Node 22, which has a built-in `DOMException`. No action; it goes away when upstream
+  updates.
+- **`eslint@9.39.5` deprecated** (build). Development-only dependency pulled in by
+  `eslint-config-next@16.4.6`; never part of the deployed application. No action.
