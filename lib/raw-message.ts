@@ -27,7 +27,7 @@ export function encryptRawUpload(bytes: Buffer, userId: string) {
 export type RawMessageResult =
   | {
       available: true;
-      source: "EML_UPLOAD" | "GMAIL";
+      source: "EML_UPLOAD" | "GMAIL_ADDON" | "GMAIL";
       bytes: Buffer;
       sha256: string;
     }
@@ -57,7 +57,9 @@ export async function loadRawMessage(
   });
   if (!email) return { available: false, reason: "EMAIL_NOT_FOUND_OR_EXPIRED" };
 
-  if (email.source === "EML_UPLOAD") {
+  // Uploaded files and Gmail Add-on emails: only the stored encrypted
+  // original. Add-on emails never fall back to the mailbox connection.
+  if (email.source === "EML_UPLOAD" || email.source === "GMAIL_ADDON") {
     const record = email.rawMessage;
     if (!record || record.expiresAt <= now)
       return { available: false, reason: "RAW_NOT_STORED" };
@@ -65,7 +67,7 @@ export async function loadRawMessage(
       const bytes = openRawMessage(record, userId, key());
       return {
         available: true,
-        source: "EML_UPLOAD",
+        source: email.source,
         bytes,
         sha256: record.sha256,
       };

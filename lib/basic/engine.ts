@@ -18,6 +18,7 @@ import {
   addressDomain,
   parseReceivedChain,
   receiverAuthResults,
+  smtpContext,
 } from "../playbook/header-core";
 
 export const BASIC_VERSION = "basic-1.1.0";
@@ -88,11 +89,10 @@ const NOT_CHECKED = [
   "DMARC re-verification (depends on DKIM; only the reported result is used)",
 ];
 
-/** The IP that connected to the receiving server: the newest hop with a public IP. */
+/** The IP that connected to the receiving server, within the receiver's trust boundary (see smtpContext). */
 export function connectingIp(rawHeaders: CapturedHeaders | null) {
-  const hops = parseReceivedChain(rawHeaders);
-  for (const hop of hops) if (hop.publicIps.length) return hop.publicIps[0];
-  return null;
+  const smtp = smtpContext(rawHeaders);
+  return smtp.trusted ? smtp.ip : null;
 }
 
 export function senderDomains(input: {

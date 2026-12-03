@@ -3,6 +3,16 @@ import type { AnalysisEmail, NormalizedLink } from "../analysis/types";
 import type { CapturedHeaders } from "../headers-core";
 import { headerValues } from "../headers-core";
 import type { PlaybookDefinition } from "./definition";
+import { integrationConfig } from "./integrations/config";
+import {
+  authResolver,
+  checkEmailAuthentication,
+  type AuthCheck,
+  type DnsResolver,
+} from "./integrations/email-auth";
+import { staticScan } from "./integrations/static-scan";
+import { hashAttachment } from "../attachment-hash";
+import { AUTH_MEANING } from "./agent/toolbox";
 import {
   addressDomain,
   defangUrl,
@@ -104,6 +114,8 @@ export type InvestigationContext = {
     actor: "AGENT" | "TOOL" | "SYSTEM",
     detail: Record<string, unknown>,
   ) => void;
+  /** DNS resolver for independent authentication (tests inject one). */
+  dnsResolver?: DnsResolver;
   findSimilarMessages: (keys: {
     senderDomain: string | null;
     urlHosts: string[];
@@ -303,6 +315,53 @@ const initialTriage: StageExecutor = async (context) => {
   };
 };
 
+/**
+ * Retrospective SPF/DKIM/DMARC check of the stored original against current
+ * DNS, through the shared, guarded check (checkEmailAuthentication: trusted
+ * SMTP context, timeouts with cancellation, query cap, absence vs failure,
+ * no local part in DNS). Only DNS queries leave MailShield.
+ */
+async function verifyAuthenticationLocally(
+  context: InvestigationContext,
+): Promise<
+  | { ok: true; check: Extract<AuthCheck, { data: unknown }> }
+  | {
+      ok: false;
+      reason: "INPUT_UNAVAILABLE" | "SERVICE_UNAVAILABLE";
+      summary: string;
+    }
+> {
+  const raw = await context.loadRaw();
+  if (!raw.available || !raw.bytes)
+    return {
+      ok: false,
+      reason: "INPUT_UNAVAILABLE",
+      summary: `The original message is unavailable${raw.available ? "" : ` (${raw.reason})`}; SPF, DKIM and DMARC cannot be re-checked and are UNKNOWN.`,
+    };
+  try {
+    const check = await checkEmailAuthentication(
+      raw.bytes,
+      context.dnsResolver
+        ? { resolve: context.dnsResolver }
+        : authResolver(integrationConfig().emailAuth),
+    );
+    if (check.status === "UNAVAILABLE")
+      return {
+        ok: false,
+        reason: "SERVICE_UNAVAILABLE",
+        summary: `The DNS re-check could not run (${check.reason}); SPF, DKIM and DMARC are UNKNOWN.`,
+      };
+    return { ok: true, check };
+  } catch {
+    return {
+      ok: false,
+      reason: "SERVICE_UNAVAILABLE",
+      summary:
+        "The DNS re-check could not complete (DNS_ERROR); SPF, DKIM and DMARC are UNKNOWN.",
+    };
+  }
+}
+
 const headerAnalysis: StageExecutor = async (context) => {
   const { headers, source } = await effectiveHeaders(context);
   const actions: ActionResult[] = [];
@@ -369,6 +428,7 @@ const headerAnalysis: StageExecutor = async (context) => {
       text: "No Received headers were present.",
     });
 
+  const verified = await verifyAuthenticationLocally(context);
   actions.push(
     performed(
       "extract_headers",
@@ -382,20 +442,44 @@ const headerAnalysis: StageExecutor = async (context) => {
     ),
     performed(
       "review_receiver_auth_results",
-      `Receiver reported SPF ${auth.spf.result}, DKIM ${auth.dkim.result}, DMARC ${auth.dmarc.result} (unverified header values).`,
+      `Receiving server reported at delivery: SPF ${auth.spf.result}, DKIM ${auth.dkim.result}, DMARC ${auth.dmarc.result} (unverified header values).`,
       ["local.header_parser"],
     ),
-    notPerformed(
-      "verify_authentication",
-      "TOOL_NOT_INTEGRATED",
-      "Independent DNS verification of SPF, DKIM, and DMARC is not enabled yet; results are UNKNOWN.",
-      ["dns.email_authentication"],
-    ),
+    !verified.ok
+      ? notPerformed(
+          "verify_authentication",
+          verified.reason,
+          verified.summary,
+          ["dns.email_authentication"],
+        )
+      : verified.check.status === "COMPLETE"
+        ? performed(
+            "verify_authentication",
+            `Re-checked now against current DNS (not the receiving server's check at delivery): SPF ${verified.check.data.spf}, DKIM ${verified.check.data.dkim}, DMARC ${verified.check.data.dmarc}.`,
+            ["dns.email_authentication"],
+          )
+        : // Incomplete: never counted as a completed check.
+          notPerformed(
+            "verify_authentication",
+            // A DNS problem (including the seal's key lookup) is a service gap;
+            // no trusted SMTP context is an input gap.
+            Object.values(verified.check.unknown).some(
+              (why) => why?.startsWith("DNS_") || why === "ARC_DNS_FAILURE",
+            )
+              ? "SERVICE_UNAVAILABLE"
+              : "INPUT_UNAVAILABLE",
+            `Incomplete DNS re-check: SPF ${verified.check.data.spf}, DKIM ${verified.check.data.dkim}, DMARC ${verified.check.data.dmarc}; not determined: ${Object.entries(
+              verified.check.unknown,
+            )
+              .map(([method, why]) => `${method.toUpperCase()} (${why})`)
+              .join(", ")}.`,
+            ["dns.email_authentication"],
+          ),
     publicIps.length
       ? notPerformed(
           "ip_reputation",
-          "TOOL_NOT_INTEGRATED",
-          `IP reputation lookups are not enabled yet; ${publicIps.length} IP(s) are UNKNOWN.`,
+          "NOT_CONFIGURED",
+          `Not performed: no IP reputation service is used in this investigation; ${publicIps.length} IP(s) are UNKNOWN.`,
           ["ipinfo.lookup", "abuseipdb.check"],
         )
       : notApplicable(
@@ -403,6 +487,35 @@ const headerAnalysis: StageExecutor = async (context) => {
           "No public IP addresses were found in the Received chain.",
         ),
   );
+  // Independently VERIFIED results, kept apart from the receiver's OBSERVED
+  // (unverified) Authentication-Results above.
+  if (verified.ok)
+    for (const method of ["spf", "dkim", "dmarc"] as const) {
+      const result = verified.check.data[method];
+      evidence.push({
+        actionId: "verify_authentication",
+        kind: "verified_auth_result",
+        dedupKey: `authverify:${method}`,
+        // NONE is a confirmed absence, never a successful authentication.
+        value: result === "NONE" ? "VERIFIED_ABSENCE" : result,
+        observation:
+          result === "FAIL"
+            ? "SUSPICIOUS"
+            : result === "PASS"
+              ? "CLEAN"
+              : result === "NONE"
+                ? "OBSERVED"
+                : "UNKNOWN",
+        source: "dns",
+        detail: {
+          verified: true,
+          timing: "RETROSPECTIVE",
+          meaning: AUTH_MEANING[method][result],
+          notDetermined: verified.check.unknown[method] ?? null,
+          details: verified.check.data.details ?? null,
+        },
+      });
+    }
   for (const method of ["spf", "dkim", "dmarc"] as const)
     evidence.push({
       actionId: "review_receiver_auth_results",
@@ -411,7 +524,11 @@ const headerAnalysis: StageExecutor = async (context) => {
       value: auth[method].result,
       observation: auth[method].result === "FAIL" ? "SUSPICIOUS" : "OBSERVED",
       source: "local.header_parser",
-      detail: { reported: auth[method].raw, verified: false },
+      detail: {
+        reported: auth[method].raw,
+        verified: false,
+        timing: "AT_DELIVERY",
+      },
     });
   for (const ip of publicIps)
     evidence.push({
@@ -515,8 +632,8 @@ const urlAnalysis: StageExecutor = async (context) => {
         ? notApplicable("url_reputation", "No URLs to check.")
         : notPerformed(
             "url_reputation",
-            "TOOL_NOT_INTEGRATED",
-            `URL reputation scanners are not enabled yet; ${urls.length} URL(s) are UNKNOWN.`,
+            "NOT_CONFIGURED",
+            `Not performed: no URL reputation service is used in this investigation; ${urls.length} URL(s) are UNKNOWN.`,
             ["virustotal.url", "urlscan.scan"],
           ),
     ],
@@ -572,6 +689,48 @@ const attachmentAnalysis: StageExecutor = async (context) => {
       detail: { checkId: item.checkId, severity: item.severity },
     });
   const tools = ["local.attachment_hash", "gmail.attachment_fetch"];
+  // Static analysis (local, nothing executed or uploaded): bytes come from
+  // the stored original message, in memory only.
+  let scanned = 0;
+  const unavailable: string[] = [];
+  for (const [index, item] of attachments.entries()) {
+    const bytes = context.loadAttachment
+      ? await context.loadAttachment(index).catch(() => null)
+      : null;
+    if (!bytes) {
+      unavailable.push(item.fileName);
+      continue;
+    }
+    const digest = item.sha256 ?? hashAttachment(bytes).sha256;
+    const result = staticScan(bytes, item.fileName, item.mimeType);
+    scanned += 1;
+    evidence.push({
+      actionId: "static_analysis",
+      kind: "static_scan",
+      dedupKey: `static:${digest}`,
+      value: result.trueType,
+      // No static indicators is an observation, never CLEAN.
+      observation: result.findings.some(
+        (finding) => finding.severity === "HIGH",
+      )
+        ? "SUSPICIOUS"
+        : "OBSERVED",
+      source: "local.static_scan",
+      detail: { fileName: item.fileName, typeMismatch: result.typeMismatch },
+    });
+    for (const finding of result.findings.filter(
+      (entry) => entry.severity !== "LOW",
+    ))
+      evidence.push({
+        actionId: "static_analysis",
+        kind: "static_finding",
+        dedupKey: `static:${digest}:${finding.id}`,
+        value: finding.detail.slice(0, 300),
+        observation: "SUSPICIOUS",
+        source: "local.static_scan",
+        detail: { severity: finding.severity, attachmentIndex: index },
+      });
+  }
   return {
     actions: [
       performed(
@@ -597,18 +756,24 @@ const attachmentAnalysis: StageExecutor = async (context) => {
             ),
       none
         ? notApplicable("static_analysis", "No attachments to analyze.")
-        : notPerformed(
-            "static_analysis",
-            "TOOL_NOT_INTEGRATED",
-            "Static file analysis is not enabled yet.",
-            ["local.static_scan"],
-          ),
+        : unavailable.length
+          ? notPerformed(
+              "static_analysis",
+              "INPUT_UNAVAILABLE",
+              `${scanned} of ${attachments.length} attachment(s) analyzed statically; the content of ${unavailable.length} is unavailable (the original message is not stored).`,
+              ["local.static_scan"],
+            )
+          : performed(
+              "static_analysis",
+              `${scanned} attachment(s) analyzed statically (file type, structure, embedded scripts); nothing was executed or uploaded.`,
+              ["local.static_scan"],
+            ),
       none
         ? notApplicable("hash_reputation", "No attachment hashes to look up.")
         : notPerformed(
             "hash_reputation",
-            "TOOL_NOT_INTEGRATED",
-            "Hash reputation lookups are not enabled yet; verdicts are UNKNOWN.",
+            "NOT_CONFIGURED",
+            "Not performed: no file-hash reputation service is used in this investigation; verdicts are UNKNOWN.",
             ["virustotal.file_hash"],
           ),
       none
@@ -674,13 +839,13 @@ const verdict: StageExecutor = async (context) => {
       notPerformed(
         "classify",
         "AGENT_NOT_ENABLED",
-        "The AI Playbook Agent is not enabled yet, so no classification was made.",
+        "Not performed: this investigation ran without AI (local collectors), so no classification was made.",
         ["agent.classifier"],
       ),
       notPerformed(
         "recommend_actions",
         "AGENT_NOT_ENABLED",
-        "The AI Playbook Agent is not enabled yet, so no actions were recommended.",
+        "Not performed: this investigation ran without AI (local collectors), so no actions were recommended.",
         ["agent.recommender"],
       ),
     ],

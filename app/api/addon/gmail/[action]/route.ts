@@ -83,7 +83,7 @@ export async function POST(
   // Granular consent: without the email-address scope there is no user ID
   // token, so ask Google to show the permission prompt again.
   if (identityScopeMissing(event))
-    return NextResponse.json(requestScopes([USERINFO_EMAIL_SCOPE]));
+    return NextResponse.json(requestScopes([USERINFO_EMAIL_SCOPE], "identity"));
   try {
     const user = await verifyAddonUser(event);
     const body =

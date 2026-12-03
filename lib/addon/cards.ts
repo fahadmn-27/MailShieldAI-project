@@ -2,6 +2,7 @@
  * Phase 6.5: Google Workspace Add-on card responses (HTTP runtime JSON).
  * Text is escaped: email-derived values are never rendered as markup.
  */
+import { logScopeRequest, type ScopeRequestReason } from "./diagnostics";
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -47,6 +48,10 @@ export function card(
 }
 
 /** Asks Google to show the granular consent prompt for missing scopes. */
-export function requestScopes(scopes: string[]) {
+export function requestScopes(
+  scopes: string[],
+  reason: ScopeRequestReason = "start",
+) {
+  logScopeRequest(reason, scopes);
   return { requesting_google_scopes: { scopes } };
 }

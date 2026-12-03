@@ -113,9 +113,6 @@ for (const fault of FAULTS)
       auth: await backend.verifyAuthentication({
         raw: Buffer.from("From: a@a.example\r\n\r\nx"),
         senderDomain: "a.example",
-        clientIp: "198.51.100.7",
-        mailFrom: "a@a.example",
-        helo: "a.example",
       }),
     };
     for (const [name, result] of Object.entries(results)) {

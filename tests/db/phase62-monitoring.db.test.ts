@@ -534,12 +534,14 @@ test(
         source: "test",
         data: { verdict: "CLEAN" },
       });
+      // An upload makes no SPF query (no trusted SMTP context), so the
+      // failure is injected into the IP lookup instead.
       const failing = {
-        lookupIp: ok,
-        lookupDomain: ok,
-        verifySpf: () => {
+        lookupIp: () => {
           throw new Error("RESOLVER_DOWN");
         },
+        lookupDomain: ok,
+        verifySpf: async () => "PASS",
       };
       const working = {
         lookupIp: ok,

@@ -1,4 +1,9 @@
 import test from "node:test";
+import {
+  TEST_ARC_KEY_NAME,
+  TEST_ARC_KEY_RECORD,
+  sealAsGmail,
+} from "./fixtures/gmail-arc";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { requestJson } from "../lib/playbook/integrations/http";
@@ -602,8 +607,10 @@ async function signedMessage(body = "Hello\r\n") {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
   });
+  // As delivered by Gmail: its MX entry hop, the envelope sender, then the
+  // DKIM signature, then Gmail's ARC seal (test key).
   const message = Buffer.from(
-    `From: Team <team@sender.example>\r\nTo: user@example.net\r\nSubject: Update\r\nMessage-ID: <x@sender.example>\r\nDate: Mon, 28 Sep 2026 10:00:00 +0000\r\n\r\n${body}`,
+    `Received: from origin.example (origin.example [8.8.4.4]) by mx.google.com with ESMTPS; Mon, 28 Sep 2026 10:00:01 +0000\r\nReturn-Path: <bounce@sender.example>\r\nFrom: Team <team@sender.example>\r\nTo: user@example.net\r\nSubject: Update\r\nMessage-ID: <x@sender.example>\r\nDate: Mon, 28 Sep 2026 10:00:00 +0000\r\n\r\n${body}`,
   );
   const signed = await dkimSign(message, {
     signatureData: [
@@ -624,13 +631,19 @@ async function signedMessage(body = "Hello\r\n") {
     "_dmarc.sender.example:TXT": [["v=DMARC1; p=reject"]],
   };
   const resolver: DnsResolver = async (name, rr) => {
+    // A working resolver answers the health check (see checkEmailAuthentication).
+    if (name === "example.com" && rr === "A") return ["192.0.2.1"];
+    if (name === TEST_ARC_KEY_NAME) return TEST_ARC_KEY_RECORD;
     const value = zone[`${name}:${rr}`];
     if (!value)
       throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
     return value;
   };
   return {
-    raw: Buffer.concat([Buffer.from(signed.signatures), message]),
+    raw: await sealAsGmail(
+      Buffer.concat([Buffer.from(signed.signatures), message]),
+      { ip: "8.8.4.4", mailFrom: "bounce@sender.example" },
+    ),
     resolver,
   };
 }
@@ -679,11 +692,11 @@ test("SPF, DKIM, and DMARC are verified independently against DNS", async () => 
     "a DNS failure never yields PASS",
   );
 
+  // The live backend takes the SMTP context from the message's own verified seal.
   const live = backend(() => ({ status: 500 }), ALL, ENV, resolver);
   const verified = await live.instance.verifyAuthentication({
     raw,
     senderDomain: "sender.example",
-    ...envelope,
   });
   assert.deepEqual(
     [verified.status, verified.source, verified.data?.dmarc],
@@ -694,7 +707,6 @@ test("SPF, DKIM, and DMARC are verified independently against DNS", async () => 
       await live.instance.verifyAuthentication({
         raw: null,
         senderDomain: "x",
-        ...envelope,
       })
     ).reason,
     "INPUT_UNAVAILABLE",
@@ -999,7 +1011,23 @@ test("missing SPF, DKIM, or DMARC is recorded as verified absence, never as a pa
     ["NONE", "NONE", "NONE"],
   );
 
-  const live = backend(() => ({ status: 500 }), ALL, ENV, empty);
+  // A healthy resolver with no records for the sender: a real absence. (A
+  // resolver that also fails the health check is unavailable, never absence.)
+  const emptyButHealthy: DnsResolver = async (name, rr) =>
+    name === "example.com" && rr === "A"
+      ? ["192.0.2.1"]
+      : name === TEST_ARC_KEY_NAME
+        ? TEST_ARC_KEY_RECORD
+        : empty(name, rr);
+  // Delivered through Gmail (sealed), so SPF has a trusted context.
+  const sealed = await sealAsGmail(
+    Buffer.from(
+      "Received: from origin.example (origin.example [8.8.4.4]) by mx.google.com; Mon, 28 Sep 2026 10:00:01 +0000\r\nReturn-Path: <a@nothing.example>\r\n" +
+        raw.toString(),
+    ),
+    { ip: "8.8.4.4", mailFrom: "a@nothing.example", spf: "none" },
+  );
+  const live = backend(() => ({ status: 500 }), ALL, ENV, emptyButHealthy);
   const normal = SCENARIOS.find((item) => item.id === "normal")!;
   const base = scenarioContext(normal);
   const replies: string[] = [];
@@ -1036,7 +1064,7 @@ test("missing SPF, DKIM, or DMARC is recorded as verified absence, never as a pa
     live.instance,
   )({
     ...base,
-    loadRaw: async () => ({ ...(await base.loadRaw()), bytes: raw }),
+    loadRaw: async () => ({ ...(await base.loadRaw()), bytes: sealed }),
     priorStages: [],
   });
   for (const method of ["dkim", "dmarc", "spf"]) {

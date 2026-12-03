@@ -170,6 +170,11 @@ export type InvestigationView = {
   engine: string;
   agent: { provider: string | null; model: string | null };
   toolMode: "live" | "mock" | "unavailable";
+  /**
+   * External services this run actually contacted (from its evidence and
+   * attempted DNS verification), not what is configured.
+   */
+  servicesUsed: Provider["id"][];
   simulated: boolean;
   consent: {
     threatIntelLookups: boolean;
@@ -246,6 +251,31 @@ export function provenanceOf(source: string, observation: string): Provenance {
 
 export function gapText(reason: string) {
   return GAP_TEXT[reason] ?? "Not performed";
+}
+
+/** Tools of performed and not-performed local actions (not-applicable ones did not run). */
+function localToolUses(actions: unknown): ToolUseView[] {
+  return list(actions).flatMap((value) => {
+    const action = record(value);
+    if (action.outcome !== "PERFORMED" && action.outcome !== "NOT_PERFORMED")
+      return [];
+    return list(action.tools)
+      .filter((tool): tool is string => typeof tool === "string")
+      .map((tool) => ({
+        tool,
+        status:
+          action.outcome === "PERFORMED"
+            ? ("OK" as const)
+            : ("UNAVAILABLE" as const),
+        reason:
+          action.outcome === "PERFORMED" ||
+          typeof action.reason !== "string" ||
+          !/^[A-Z0-9_]{2,64}$/.test(action.reason)
+            ? null
+            : action.reason,
+        simulated: false,
+      }));
+  });
 }
 
 function toolUse(value: unknown): ToolUseView | null {
@@ -339,10 +369,15 @@ export function presentRun(run: RawRun): InvestigationView {
   const stages: StageView[] = STAGES.map((definition, index) => {
     const raw = run.stages.find((stage) => stage.stageId === definition.id);
     const output = record(raw?.output);
-    const toolUses = list(output.toolCalls)
+    const agentToolUses = list(output.toolCalls)
       .map(toolUse)
-      .filter((item): item is ToolUseView => item !== null)
-      .slice(0, 40);
+      .filter((item): item is ToolUseView => item !== null);
+    // Local collectors (no AI) record their tools on each action instead.
+    const toolUses = (
+      agentToolUses.length || run.engine === "AI_AGENT"
+        ? agentToolUses
+        : localToolUses(raw?.actions)
+    ).slice(0, 40);
     const evidence = (raw?.evidence ?? []).slice(0, 60).map((item) => ({
       key: clip(item.dedupKey, 160),
       kind: clip(item.kind, 40),
@@ -472,6 +507,26 @@ export function presentRun(run: RawRun): InvestigationView {
       run.toolMode === "live" || run.toolMode === "mock"
         ? run.toolMode
         : "unavailable",
+    servicesUsed: [
+      ...new Set([
+        ...allEvidence
+          .filter((item) => item.provenance !== "SIMULATED")
+          .flatMap((item) => item.providers),
+        // DNS verification that was attempted counts even if it failed.
+        ...(run.stages.some((stage) =>
+          list(stage.actions).some((value) => {
+            const action = record(value);
+            return (
+              action.actionId === "verify_authentication" &&
+              (action.outcome === "PERFORMED" ||
+                action.reason === "SERVICE_UNAVAILABLE")
+            );
+          }),
+        )
+          ? (["dns"] as const)
+          : []),
+      ]),
+    ],
     simulated:
       run.simulated ||
       allEvidence.some((item) => item.provenance === "SIMULATED"),

@@ -151,8 +151,11 @@ export function BasicAnalysisCard({
         </>
       ) : (
         <p>
-          Basic Analysis runs automatically when new mail arrives. It has not
-          run for this email yet; it retries automatically.
+          {label.source === "GMAIL"
+            ? "Basic Analysis runs automatically when new mail arrives. It has not run for this email yet; it retries automatically."
+            : label.source === "GMAIL_ADDON"
+              ? "Basic Analysis does not run for emails sent with the Gmail add-on; they are analyzed only in a Deep Check you authorize. See the Deep Check for this email."
+              : "Basic Analysis runs automatically after an upload and has no result for this file yet. A Deep Check can be requested for it."}
         </p>
       )}
       <div className="tier-label">
@@ -163,11 +166,13 @@ export function BasicAnalysisCard({
             ? label.keys.map((key) => LABEL_TEXT[key] ?? key).join(", ")
             : "none"}
           {" · "}
-          {label.source !== "GMAIL"
-            ? LABEL_STATUS.NOT_REQUIRED
-            : !label.enabled
-              ? LABEL_STATUS.DISABLED
-              : (LABEL_STATUS[label.status] ?? readable(label.status))}
+          {label.source === "GMAIL_ADDON"
+            ? "No Gmail label (sent with the Gmail add-on)"
+            : label.source !== "GMAIL"
+              ? LABEL_STATUS.NOT_REQUIRED
+              : !label.enabled
+                ? LABEL_STATUS.DISABLED
+                : (LABEL_STATUS[label.status] ?? readable(label.status))}
           {label.basis === "DEEP_CHECK"
             ? " · based on the Deep Check"
             : label.basis === "BASIC"

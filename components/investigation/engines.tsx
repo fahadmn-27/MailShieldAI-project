@@ -1,8 +1,9 @@
 import { BrainCircuit, ListChecks, Workflow } from "lucide-react";
 import type { RiskAssessment } from "@/lib/risk/engine";
-import type {
-  EngineSummaries,
-  InvestigationView,
+import {
+  PROVIDERS,
+  type EngineSummaries,
+  type InvestigationView,
 } from "@/lib/investigation/view";
 
 const ORIGIN_TEXT: Record<string, string> = {
@@ -156,11 +157,17 @@ export function EngineSections({
               </dd>
               <dt>Security tools</dt>
               <dd>
-                {run.toolMode === "live"
-                  ? "Live services"
-                  : run.toolMode === "mock"
-                    ? "Simulated (not real)"
-                    : "Unavailable"}
+                {/* What actually ran in this investigation, not the setting. */}
+                {run.simulated || run.toolMode === "mock"
+                  ? "Simulated (not real)"
+                  : run.servicesUsed.length === 0
+                    ? "Local tools only (no external services)"
+                    : run.servicesUsed.length === 1 &&
+                        run.servicesUsed[0] === "dns"
+                      ? "Local tools and DNS lookups (no reputation services)"
+                      : `Local tools and ${run.servicesUsed
+                          .map((id) => PROVIDERS[id].name)
+                          .join(", ")}`}
               </dd>
             </dl>
           ) : (

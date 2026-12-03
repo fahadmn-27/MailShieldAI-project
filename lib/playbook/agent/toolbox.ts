@@ -168,11 +168,11 @@ export const AUTH_MEANING: Record<
   Record<AuthResult, string>
 > = {
   spf: {
-    PASS: "The connecting server is authorized by the sender's SPF record.",
-    FAIL: "The connecting server is not authorized by the sender's SPF record.",
+    PASS: "Checked now against current DNS: the connecting server is authorized by the sender's SPF record.",
+    FAIL: "Checked now against current DNS: the connecting server is not authorized by the sender's SPF record (records may have changed since delivery).",
     NONE: "Verified absence: the sender's domain publishes no SPF record. This is not a successful authentication.",
     UNKNOWN:
-      "SPF could not be evaluated (no connecting IP or a DNS error). Unverified.",
+      "SPF could not be determined (no reliably established connecting IP, a policy that needs the sender's local part, or a DNS error). Unverified.",
   },
   dkim: {
     PASS: "A DKIM signature verified against the signer's published key.",
@@ -565,7 +565,8 @@ tool({
         spf: auth.spf.result,
         dkim: auth.dkim.result,
         dmarc: auth.dmarc.result,
-        note: "Reported by the receiving server; not independently verified.",
+        timing: "AT_DELIVERY",
+        note: "Reported by the receiving server at delivery time; not independently verified.",
       },
       evidence: (["spf", "dkim", "dmarc"] as const).map((method) => ({
         kind: "receiver_auth_result",
@@ -576,7 +577,7 @@ tool({
             ? ("SUSPICIOUS" as const)
             : ("OBSERVED" as const),
         source: "local.header_parser",
-        detail: { verified: false },
+        detail: { verified: false, timing: "AT_DELIVERY" },
       })),
     };
   },
@@ -585,23 +586,16 @@ tool({
   name: "verify_email_authentication",
   playbookTools: ["dns.email_authentication"],
   description:
-    "Independently verifies SPF, DKIM, DMARC, and alignment against live DNS using the original message.",
+    "Retrospectively re-checks SPF, DKIM, DMARC, and alignment of the original message against current DNS (not the receiving server's check at delivery time).",
   schema: noArgs,
   jsonSchema: NO_ARGS,
   run: async (runtime) => {
     const raw = await runtime.context.loadRaw();
-    const headers = await headersFor(runtime);
-    const hops = parseReceivedChain(headers);
-    // SPF needs the IP that connected to the receiving server: the newest
-    // Received hop that carries a public IP.
-    const receiving = hops.find((hop) => hop.publicIps.length);
+    // The SMTP context is established inside the shared check, from the
+    // original message's own verified ARC seal (see sealedSmtpContext).
     const result = await runtime.backend.verifyAuthentication({
       raw: raw.available ? (raw.bytes ?? null) : null,
       senderDomain: addressDomain(runtime.context.email.sender),
-      clientIp: receiving?.publicIps[0] ?? null,
-      mailFrom:
-        headerValues(headers, "return-path")[0]?.replace(/[<>\s]/g, "") || null,
-      helo: receiving?.from ?? null,
     });
     return external(
       result,
@@ -622,6 +616,8 @@ tool({
                   : ("UNKNOWN" as const),
           source: "",
           detail: {
+            verified: true,
+            timing: "RETROSPECTIVE",
             meaning: AUTH_MEANING[method][data[method]],
             details: data.details ?? null,
           },

@@ -283,7 +283,7 @@ export async function handleStart(
     } catch (error) {
       // Google shows its permission prompt for the add-on's own scopes.
       if (error instanceof Error && error.message === "ADDON_SCOPE_MISSING")
-        return requestScopes(ADDON_REQUIRED_SCOPES);
+        return requestScopes(ADDON_REQUIRED_SCOPES, "start-gmail-denied");
       throw error;
     }
     prepared = await prepareAddonMessage(userId, fetched);

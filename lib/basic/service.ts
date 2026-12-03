@@ -8,12 +8,11 @@ import { integrationConfig } from "../playbook/integrations/config";
 import { dbCache, dbRateLimiter } from "../playbook/integrations/infra-db";
 import { createLiveBackend } from "../playbook/integrations/live-backend";
 import {
-  dohResolver,
-  systemResolver,
+  authResolver,
   verifySpfOnly,
 } from "../playbook/integrations/email-auth";
 import type { CapturedHeaders } from "../headers-core";
-import { parseReceivedChain } from "../playbook/header-core";
+import { smtpContext } from "../playbook/header-core";
 import {
   analyzeMetadata,
   connectingIp,
@@ -65,21 +64,24 @@ export function liveBasicBackend(
       fileUpload: false,
     },
   });
-  const resolver =
-    config.emailAuth.resolver === "doh"
-      ? dohResolver(config.emailAuth.dohUrl)
-      : systemResolver;
   return {
     lookupIp: (ip) => live.lookupIp(ip),
     lookupDomain: (domain) => live.lookupDomain!(domain),
-    verifySpf: (input) => verifySpfOnly(input, resolver),
+    verifySpf: (input) => verifySpfOnly(input, authResolver(config.emailAuth)),
   };
 }
+
+/**
+ * Gmail Add-on emails never get Basic Analysis (automatic, batch or single):
+ * they are analyzed only in an explicitly authorized Deep Check.
+ */
+const NOT_ADDON = { source: { not: "GMAIL_ADDON" } } as const;
 
 /** Columns Basic Analysis may read. Body, links, and content are not selected. */
 export const BASIC_EMAIL_SELECT = {
   id: true,
   userId: true,
+  source: true,
   sender: true,
   replyTo: true,
   subject: true,
@@ -103,7 +105,12 @@ export async function runBasicAnalysis(
 ) {
   const [email, user] = await Promise.all([
     prisma.storedEmail.findFirst({
-      where: { id: emailId, userId, expiresAt: { gt: new Date() } },
+      where: {
+        id: emailId,
+        userId,
+        expiresAt: { gt: new Date() },
+        ...NOT_ADDON,
+      },
       select: BASIC_EMAIL_SELECT,
     }),
     prisma.user.findUnique({
@@ -142,9 +149,8 @@ export async function runBasicAnalysis(
   } else {
     // Independent lookups run in parallel; each sends one IP or domain only.
     const mailFrom = headers.returnPath?.match(/<?([^<>\s]+@[^<>\s]+)>?/)?.[1];
-    const helo =
-      parseReceivedChain(rawHeaders).find((hop) => hop.publicIps.length)
-        ?.from ?? null;
+    const smtp = smtpContext(rawHeaders);
+    const helo = smtp.trusted ? smtp.helo : null;
     const jobs: Promise<void>[] = [];
     if (ip)
       jobs.push(
@@ -182,7 +188,17 @@ export async function runBasicAnalysis(
             });
           }),
         );
-    if (ip && mailFrom)
+    // Basic Analysis has no original message, so no verified SMTP context.
+    // SPF runs only for the dormant connected-mailbox source; for an uploaded
+    // file it is UNKNOWN and no DNS query is made.
+    if (ip && mailFrom && email.source !== "GMAIL")
+      results.push({
+        kind: "SPF",
+        target: addressDomain(mailFrom),
+        status: "UNKNOWN",
+        reason: "UNTRUSTED_SMTP_CONTEXT",
+      });
+    else if (ip && mailFrom)
       jobs.push(
         lookupsBackend
           .verifySpf({ clientIp: ip, mailFrom, helo })
@@ -286,6 +302,7 @@ export async function runBasicBatch(
       await prisma.storedEmail.findMany({
         where: {
           userId,
+          ...NOT_ADDON,
           expiresAt: { gt: now },
           basicAssessments: { none: {} },
           automaticAnalysisRetries: { lt: BASIC_MAX_ATTEMPTS },
@@ -312,6 +329,7 @@ export async function runBasicBatch(
       where: {
         id,
         userId,
+        ...NOT_ADDON,
         basicAssessments: { none: {} },
         automaticAnalysisRetries: { lt: BASIC_MAX_ATTEMPTS },
         OR: [
@@ -368,6 +386,7 @@ export function basicBacklog(userId: string) {
   return prisma.storedEmail.count({
     where: {
       userId,
+      ...NOT_ADDON,
       expiresAt: { gt: new Date() },
       basicAssessments: { none: {} },
     },

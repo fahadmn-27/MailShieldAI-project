@@ -8,6 +8,7 @@ import { parseGmailMessage } from "../gmail/parser";
 import { encryptRawUpload } from "../raw-message";
 import { storeUploadedEmailContent } from "../email-content";
 import type { AddonEvent } from "./verify";
+import { logGmailRequest } from "./diagnostics";
 
 /*
  * Phase 6.5: the add-on's single fetch of the opened email, inside the
@@ -120,16 +121,18 @@ async function gmailGet(event: AddonEvent, query: string, deadline: number) {
     });
     const body = (await response.json().catch(() => null)) as
       (gmail_v1.Schema$Message & GmailError) | null;
+    logGmailRequest(query, response.status);
     return { status: response.status, body };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("ADDON_"))
       throw error;
     // Timeout or network failure: no Gmail data was received.
-    throw new Error(
+    const code =
       error instanceof Error && /timeout|abort/i.test(error.name)
         ? "ADDON_GMAIL_TIMEOUT"
-        : "ADDON_GMAIL_UNAVAILABLE",
-    );
+        : "ADDON_GMAIL_UNAVAILABLE";
+    logGmailRequest(query, code);
+    throw new Error(code);
   }
 }
 

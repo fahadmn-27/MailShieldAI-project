@@ -85,10 +85,6 @@ export type AuthInput = {
   /** Original message bytes, server-side only. Null when unavailable. */
   raw: Buffer | null;
   senderDomain: string | null;
-  /** IP that connected to the receiving server (newest public Received hop). */
-  clientIp: string | null;
-  mailFrom: string | null;
-  helo: string | null;
 };
 export type SandboxInput = {
   sha256: string;

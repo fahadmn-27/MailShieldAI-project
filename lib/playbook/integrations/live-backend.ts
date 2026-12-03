@@ -14,9 +14,9 @@ import type {
 } from "../tools/external";
 import type { IntegrationConfig } from "./config";
 import {
-  dohResolver,
-  systemResolver,
-  verifyEmailAuthentication,
+  authResolver,
+  checkEmailAuthentication,
+  type AuthResolver,
   type DnsResolver,
 } from "./email-auth";
 import type { FetchLike } from "./http";
@@ -199,11 +199,11 @@ export function createLiveBackend(options: {
     );
   }
 
-  const resolver =
-    options.resolver ??
-    (config.emailAuth.resolver === "doh"
-      ? dohResolver(config.emailAuth.dohUrl, options.fetchImpl)
-      : systemResolver);
+  // A fresh resolver per check, so the check's deadline cancels only its own queries.
+  const resolverFor = (): AuthResolver =>
+    options.resolver
+      ? { resolve: options.resolver }
+      : authResolver(config.emailAuth, options.fetchImpl);
 
   return {
     mode: "live",
@@ -213,12 +213,17 @@ export function createLiveBackend(options: {
     ): Promise<ExternalResult<AuthVerification>> {
       if (!input.raw) return gap("dns", "UNAVAILABLE", "INPUT_UNAVAILABLE");
       try {
-        const data = await verifyEmailAuthentication(
-          input.raw,
-          input,
-          resolver,
-        );
-        return { status: "OK", source: "dns", simulated: false, data };
+        const check = await checkEmailAuthentication(input.raw, resolverFor());
+        if (check.status === "UNAVAILABLE")
+          return gap("dns", "ERROR", "SERVICE_UNAVAILABLE");
+        // PARTIAL results carry UNKNOWN methods, which count as unknown
+        // evidence (never as a completed check) and block a BENIGN verdict.
+        return {
+          status: "OK",
+          source: "dns",
+          simulated: false,
+          data: check.data,
+        };
       } catch {
         return gap("dns", "ERROR", "SERVICE_UNAVAILABLE");
       }

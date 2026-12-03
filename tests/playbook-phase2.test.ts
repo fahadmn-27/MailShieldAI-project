@@ -369,9 +369,11 @@ test("a normal email completes all stages with documented gaps and no clean verd
       .filter((gap) => gap.mandatory)
       .map((gap) => `${gap.actionId}:${gap.reason}`),
   );
+  // No original message in this context: verification is honestly
+  // unavailable; reputation services are not used without AI.
   assert.deepEqual(gaps, [
-    "verify_authentication:TOOL_NOT_INTEGRATED",
-    "ip_reputation:TOOL_NOT_INTEGRATED",
+    "verify_authentication:INPUT_UNAVAILABLE",
+    "ip_reputation:NOT_CONFIGURED",
     "classify:AGENT_NOT_ENABLED",
     "recommend_actions:AGENT_NOT_ENABLED",
   ]);

@@ -150,3 +150,109 @@ export function urlHost(url: string) {
     return null;
   }
 }
+
+/*
+ * SMTP context for independent SPF verification: the IP that connected to the
+ * receiving server, and its HELO name. Shared by every path that checks SPF
+ * (local Deep Check, AI Deep Check, Basic Analysis).
+ *
+ * Trust boundary. Received headers are prepended, so the newest (topmost)
+ * ones are written by the receiving server and every header below its entry
+ * hop was written by the sender's side and can be forged. The helper reads
+ * top-down and stops at the receiver's entry hop: the first header that starts
+ * with a "from" clause recording a public peer address. It never reads below
+ * it, so headers added by the sender cannot choose the IP.
+ *  - Headers without a "from" clause (Gmail's internal "Received: by 2002:...")
+ *    record no peer and are skipped.
+ *  - A "from" clause with a private address is an internal relay inside the
+ *    receiving organization; reading continues.
+ *  - The peer address is taken from the receiver's TCP-info comment
+ *    "(... [IP])", never from the HELO name, which the sender chooses.
+ *  - If the receiver did not record a peer address, the IP is not established
+ *    (no guessing further down).
+ *  - If the receiver's own Received-SPF or Authentication-Results header names
+ *    a different client IP, the context is in conflict and not used.
+ * Anything not established reliably returns trusted: false, and SPF is then
+ * reported as UNKNOWN. Assumes the topmost headers come from the receiving
+ * server (true for Gmail; an uploaded file is only as trustworthy as its source).
+ */
+export const RECEIVED_SCAN_LIMIT = 25;
+
+export type SmtpContextGap =
+  | "NO_RECEIVED_HEADERS"
+  | "NO_CONNECTING_IP"
+  | "NO_PUBLIC_CONNECTING_IP"
+  | "SMTP_CONTEXT_CONFLICT";
+
+export type SmtpContext =
+  | {
+      trusted: true;
+      ip: string;
+      helo: string | null;
+      hopIndex: number;
+      receivedBy: string | null;
+      /** The receiver's own SPF header names the same client IP. */
+      corroborated: boolean;
+    }
+  | { trusted: false; reason: SmtpContextGap };
+
+export function ipToken(token: string) {
+  const bare = token
+    .replace(/^\[|\]$/g, "")
+    .replace(/^ipv6:/i, "")
+    .replace(/\.$/, "");
+  const version = isIP(bare);
+  return version === 6 ? bare.toLowerCase() : version === 4 ? bare : null;
+}
+
+/** The peer address the receiver recorded: the last IP in its TCP-info comments, else the last bracketed IP. */
+function peerAddress(clause: string) {
+  const fromComments = [...clause.matchAll(/\(([^()]*)\)/g)].flatMap((match) =>
+    match[1]
+      .split(/[\s,;=]+/)
+      .map(ipToken)
+      .filter((ip): ip is string => Boolean(ip)),
+  );
+  if (fromComments.length) return fromComments[fromComments.length - 1];
+  const bracketed = [...clause.matchAll(/\[([^\]\s]+)\]/g)]
+    .map((match) => ipToken(match[1]))
+    .filter((ip): ip is string => Boolean(ip));
+  return bracketed.length ? bracketed[bracketed.length - 1] : null;
+}
+
+/** Client IP the receiving server itself recorded in its SPF headers, if any. */
+function receiverRecordedClientIp(captured: unknown) {
+  const spf = headerValues(captured, "received-spf")[0];
+  const fromSpf = spf?.match(/client-ip\s*=\s*([0-9a-fA-F:.]+)/)?.[1];
+  if (fromSpf && ipToken(fromSpf)) return ipToken(fromSpf);
+  const results = headerValues(captured, "authentication-results")[0];
+  const fromResults = results?.match(/sender IP is\s+([0-9a-fA-F:.]+)/i)?.[1];
+  return fromResults ? ipToken(fromResults) : null;
+}
+
+export function smtpContext(captured: unknown): SmtpContext {
+  const values = headerValues(captured, "received");
+  if (!values.length) return { trusted: false, reason: "NO_RECEIVED_HEADERS" };
+  for (const [index, value] of values.slice(0, RECEIVED_SCAN_LIMIT).entries()) {
+    const flat = value.replace(/\s+/g, " ").trim();
+    const clause = flat.match(/^from\s+(.*?)(?=\sby\s|;|$)/i)?.[1];
+    if (!clause) continue;
+    const ip = peerAddress(clause);
+    if (!ip) return { trusted: false, reason: "NO_CONNECTING_IP" };
+    if (!isPublicIp(ip)) continue;
+    const recorded = receiverRecordedClientIp(captured);
+    if (recorded && recorded !== ip)
+      return { trusted: false, reason: "SMTP_CONTEXT_CONFLICT" };
+    const helo = clause.match(/^([^\s;()[\]]+)/)?.[1]?.replace(/\.$/, "");
+    return {
+      trusted: true,
+      ip,
+      helo: helo && !ipToken(helo) ? helo : null,
+      hopIndex: index,
+      receivedBy:
+        flat.match(/\sby\s+([^\s;()]+)/i)?.[1]?.replace(/\.$/, "") ?? null,
+      corroborated: recorded === ip,
+    };
+  }
+  return { trusted: false, reason: "NO_PUBLIC_CONNECTING_IP" };
+}
