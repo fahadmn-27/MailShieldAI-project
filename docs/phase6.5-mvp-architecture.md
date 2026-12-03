@@ -67,6 +67,18 @@ therefore receive add-on content only if listed in `ADDON_AI_PROVIDERS_APPROVED`
   account ID + confirmation.
 - Opening the add-on performs no Gmail call; one fetch per consent click; repeat clicks reuse
   the stored copy.
+- Simultaneous clicks on the same email (double-click, or a burst of 10 in tests) create one
+  stored email, one Deep Check authorization and one investigation; every other click gets
+  the status card, never an error. A transaction-scoped PostgreSQL advisory lock
+  (`pg_advisory_xact_lock`) on (user, Gmail message) covers only the database writes;
+  the Gmail fetch and parsing run before it and the investigation after it. Tested on a
+  direct connection and through PgBouncer in transaction pooling mode (Neon's pooled
+  connection uses the same model). A start that fails before its investigation exists
+  releases its authorization at once; a start that was stopped (no investigation after
+  2 minutes) can be retried; a failure inside the transaction leaves nothing stored.
+- **Known limitation (accepted for the MVP):** simultaneous clicks that all arrive before
+  the first one has stored the email each read the message from Gmail once (read-only,
+  each with that click's own one-time token). Only one copy is stored.
 - No OAuth token appears in the database or logs (asserted by test).
 - With no approved provider, no request reaches any AI host (asserted by test).
 - If Gmail cannot provide the original message, a reduced Deep Check runs and the

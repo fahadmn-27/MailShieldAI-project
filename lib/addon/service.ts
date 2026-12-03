@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "../db";
 import { appOrigin } from "../server-env";
 import { startDeepCheck } from "../deep-check/service";
-import { drivePlaybookRun } from "../playbook/orchestrator";
+import { drivePlaybookRun, playbookEnabled } from "../playbook/orchestrator";
+import { createDeepCheckAuthorization } from "../deep-check/authorization";
 import { DEEP_CHECK_STATE_TEXT, deepCheckState } from "../deep-check-state";
 import { aiApprovedForSource } from "../ai-gate";
 import {
@@ -18,8 +19,10 @@ import { createLinkNonce, linkedUserFor } from "./link";
 import {
   REDUCED_MODE_GAPS,
   fetchOpenedMessage,
-  findStoredAddonMessage,
-  storeAddonMessage,
+  prepareAddonMessage,
+  storePreparedAddonMessage,
+  type Db,
+  type PreparedAddonMessage,
 } from "./ingest";
 import {
   ADDON_REQUIRED_SCOPES,
@@ -118,7 +121,142 @@ export async function handleOpen(event: AddonEvent, user: AddonUser) {
   );
 }
 
-/** The consent click: one fetch, encrypted storage, background Deep Check. */
+/**
+ * A start whose investigation does not exist after this long is treated as
+ * failed (for example, the function was stopped), so the user can retry.
+ */
+export const START_GRACE_MS = 120_000;
+
+type StartState =
+  | { kind: "STARTED" }
+  | { kind: "NEW" }
+  | {
+      kind: "STORED";
+      emailId: string;
+      mode: "RAW" | "PARSED";
+      /** Add-on authorizations whose start failed; revoked before a retry. */
+      stale: string[];
+    };
+
+/**
+ * Whether a Deep Check of this email exists or is starting. "Started" means
+ * an investigation exists, or an authorization was created less than
+ * START_GRACE_MS ago and its start is still in flight.
+ */
+async function startState(
+  db: Db,
+  where: { userId: string } & (
+    { source: "GMAIL_ADDON"; gmailMessageId: string } | { id: string }
+  ),
+): Promise<StartState> {
+  const now = new Date();
+  const email = await db.storedEmail.findFirst({
+    where,
+    select: {
+      id: true,
+      rawMessage: { select: { id: true } },
+      playbookRuns: { select: { id: true }, take: 1 },
+      deepCheckAuthorizations: {
+        where: { revokedAt: null, expiresAt: { gt: now } },
+        select: { id: true, createdAt: true, origin: true },
+      },
+    },
+  });
+  if (!email) return { kind: "NEW" };
+  const live = email.deepCheckAuthorizations;
+  if (
+    email.playbookRuns.length ||
+    // Without the Playbook, no run is ever created: keep the earlier rule.
+    (!playbookEnabled() && live.length) ||
+    live.some(
+      (item) => now.getTime() - item.createdAt.getTime() < START_GRACE_MS,
+    )
+  )
+    return { kind: "STARTED" };
+  return {
+    kind: "STORED",
+    emailId: email.id,
+    mode: email.rawMessage ? "RAW" : "PARSED",
+    stale: live
+      .filter((item) => item.origin === "GMAIL_ADDON")
+      .map((item) => item.id),
+  };
+}
+
+/**
+ * Stores the email (if needed) and creates its one Deep Check authorization
+ * under a transaction-scoped advisory lock on (user, Gmail message), so
+ * simultaneous clicks create one stored email, one authorization and one
+ * investigation. Only database work runs inside the transaction: the Gmail
+ * fetch and parsing happen before it, the investigation after it.
+ * Returns null when another click already started the Deep Check.
+ */
+async function claimStart(
+  userId: string,
+  gmailMessageId: string,
+  prepared: PreparedAddonMessage | null,
+) {
+  const lockKey = `mailshield:addon-start:${userId}:${gmailMessageId}`;
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      let state = await startState(tx, {
+        userId,
+        source: "GMAIL_ADDON",
+        gmailMessageId,
+      });
+      if (state.kind === "NEW") {
+        if (!prepared) throw new Error("ADDON_MESSAGE_UNAVAILABLE");
+        const stored = await storePreparedAddonMessage(
+          userId,
+          gmailMessageId,
+          prepared,
+          tx,
+        );
+        // The same original message may already be stored (e.g. uploaded).
+        state = stored.reused
+          ? await startState(tx, { userId, id: stored.emailId })
+          : { kind: "STORED", ...stored, stale: [] };
+      }
+      if (state.kind === "STARTED") return null;
+      if (state.kind === "NEW") throw new Error("ADDON_MESSAGE_UNAVAILABLE");
+      if (state.stale.length)
+        await tx.deepCheckAuthorization.updateMany({
+          where: { id: { in: state.stale }, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      const authorization = await createDeepCheckAuthorization(
+        userId,
+        state.emailId,
+        { allowUrlSubmission: false, allowFileUpload: false },
+        "FULL",
+        { origin: "GMAIL_ADDON", consentVersion: ADDON_CONSENT_VERSION },
+        tx,
+      );
+      return {
+        emailId: state.emailId,
+        mode: state.mode,
+        authorizationId: authorization.id,
+      };
+    },
+    { maxWait: 10_000, timeout: 15_000 },
+  );
+}
+
+/** Revokes an authorization whose start failed before its investigation existed. */
+async function releaseFailedStart(authorizationId: string) {
+  const run = await prisma.playbookRun.findUnique({
+    where: { deepCheckAuthorizationId: authorizationId },
+    select: { id: true },
+  });
+  if (!run)
+    await prisma.deepCheckAuthorization.updateMany({
+      where: { id: authorizationId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+}
+
+/** "Send and analyze": one click, one explicit Deep Check of the opened email. */
 export async function handleStart(
   event: AddonEvent,
   user: AddonUser,
@@ -130,17 +268,15 @@ export async function handleStart(
   if (missing.length) return requestScopes(missing);
   const gmailMessageId = event.gmail?.messageId;
   if (!gmailMessageId) throw new Error("ADDON_NO_MESSAGE");
-  // Sent before: no second Gmail fetch; show the existing Deep Check.
-  const previous = await findStoredAddonMessage(userId, gmailMessageId);
-  if (previous) {
-    const started = await prisma.deepCheckAuthorization.count({
-      where: { userId, storedEmailId: previous.emailId },
-    });
-    if (started) return handleStatus(event, user);
-  }
-  let stored: { emailId: string; mode: "RAW" | "PARSED" };
-  if (previous) stored = previous;
-  else {
+  // Sent before: no Gmail fetch; show the existing Deep Check.
+  const before = await startState(prisma, {
+    userId,
+    source: "GMAIL_ADDON",
+    gmailMessageId,
+  });
+  if (before.kind === "STARTED") return handleStatus(event, user);
+  let prepared: PreparedAddonMessage | null = null;
+  if (before.kind === "NEW") {
     let fetched;
     try {
       fetched = await fetchOpenedMessage(event);
@@ -150,32 +286,40 @@ export async function handleStart(
         return requestScopes(ADDON_REQUIRED_SCOPES);
       throw error;
     }
-    stored = await storeAddonMessage(userId, gmailMessageId, fetched);
+    prepared = await prepareAddonMessage(userId, fetched);
   }
+  const claimed = await claimStart(userId, gmailMessageId, prepared);
+  // Another click started this Deep Check first.
+  if (!claimed) return handleStatus(event, user);
   background(async () => {
     let driving: Promise<unknown> | null = null;
-    await startDeepCheck(userId, stored.emailId, {
+    await startDeepCheck(userId, claimed.emailId, {
       allowUrlSubmission: false,
       allowFileUpload: false,
       behavioral: true,
       playbook: true,
       origin: "GMAIL_ADDON",
       consentVersion: ADDON_CONSENT_VERSION,
+      authorizationId: claimed.authorizationId,
       onPlaybookStarted: (runId) => {
         driving = drivePlaybookRun(runId, Date.now() + 285_000).catch(() =>
           console.error("Add-on Deep Check could not be advanced", { runId }),
         );
       },
-    }).catch((error) =>
+    }).catch(async (error) => {
       console.error("Add-on Deep Check could not start", {
         code:
           error instanceof Error && /^[A-Z0-9_]{1,60}$/.test(error.message)
             ? error.message
             : "INTERNAL",
-      }),
-    );
+      });
+      // A start that failed before its investigation existed must not block
+      // a retry: the next click starts again.
+      await releaseFailedStart(claimed.authorizationId).catch(() => null);
+    });
     if (driving) await driving;
   });
+  const stored = claimed;
   return card(
     "Deep Check started",
     [
@@ -268,6 +412,13 @@ export async function handleStatus(event: AddonEvent, user: AddonUser) {
     [
       ...(state.state === "IN_PROGRESS" || state.state === "VERDICT_READY"
         ? [{ label: "Refresh", action: endpoint("status") }]
+        : []),
+      // Starting, or a start that failed: refresh, or send it again.
+      ...(state.state === "NONE"
+        ? [
+            { label: "Refresh", action: endpoint("status") },
+            { label: "Send and analyze", action: endpoint("start") },
+          ]
         : []),
       {
         label: "Open full report",

@@ -31,16 +31,18 @@ export async function createDeepCheckAuthorization(
   scope: DeepCheckScope = "FULL",
   /** Phase 6.5: where the consent was given and which text the user saw. */
   record: { origin?: "WEB" | "GMAIL_ADDON"; consentVersion?: string } = {},
+  /** A transaction client, to create the record in the caller's transaction. */
+  db: Pick<typeof prisma, "storedEmail" | "deepCheckAuthorization"> = prisma,
 ) {
   // Automatic work can never create a Deep Check.
   if (currentTier()?.kind === "BASIC")
     throw new Error("DEEP_CHECK_REQUIRES_USER");
-  const email = await prisma.storedEmail.findFirst({
+  const email = await db.storedEmail.findFirst({
     where: { id: emailId, userId, expiresAt: { gt: new Date() } },
     select: { id: true },
   });
   if (!email) throw new Error("EMAIL_NOT_FOUND");
-  return prisma.deepCheckAuthorization.create({
+  return db.deepCheckAuthorization.create({
     data: {
       userId,
       storedEmailId: emailId,

@@ -105,9 +105,11 @@ export async function storeUploadedEmailContent(
   emailId: string,
   payload: EmailContentPayload,
   expiresAt: Date,
+  /** A transaction client, to write as part of the caller's transaction. */
+  db: Pick<typeof prisma, "emailContent"> = prisma,
 ) {
   assertNotBasic("storeUploadedEmailContent");
-  return writeEncrypted(userId, emailId, payload, "EML_UPLOAD", expiresAt);
+  return writeEncrypted(userId, emailId, payload, "EML_UPLOAD", expiresAt, db);
 }
 
 async function writeEncrypted(
@@ -116,6 +118,7 @@ async function writeEncrypted(
   payload: EmailContentPayload,
   source: string,
   expiresAt: Date,
+  db: Pick<typeof prisma, "emailContent"> = prisma,
 ) {
   const key = master();
   const sealed = sealEmailContent(
@@ -137,7 +140,7 @@ async function writeEncrypted(
     fetchedAt: new Date(),
     expiresAt,
   };
-  await prisma.emailContent.upsert({
+  await db.emailContent.upsert({
     where: { storedEmailId: emailId },
     create: { storedEmailId: emailId, userId, ...data },
     update: data,

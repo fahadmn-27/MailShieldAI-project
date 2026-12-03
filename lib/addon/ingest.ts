@@ -174,12 +174,16 @@ export async function fetchOpenedMessage(
   );
 }
 
+/** Prisma client or the client of an open transaction. */
+export type Db = Prisma.TransactionClient | typeof prisma;
+
 /** A stored add-on email, if this Gmail message was sent before. */
 export async function findStoredAddonMessage(
   userId: string,
   gmailMessageId: string,
+  db: Db = prisma,
 ) {
-  const email = await prisma.storedEmail.findFirst({
+  const email = await db.storedEmail.findFirst({
     where: { userId, source: "GMAIL_ADDON", gmailMessageId },
     select: { id: true, rawMessage: { select: { id: true } } },
   });
@@ -199,80 +203,79 @@ function reducedNote(reason: string, maxBytes: number) {
   return `Reduced Deep Check: ${why}. Not examined: ${REDUCED_MODE_GAPS.join("; ")}. For a full analysis, download the message as .eml and upload it on the MailShield website.`;
 }
 
+export type PreparedAddonMessage =
+  | {
+      mode: "RAW";
+      parsed: Awaited<ReturnType<typeof parseEml>>;
+      raw: ReturnType<typeof encryptRawUpload>;
+    }
+  | {
+      mode: "PARSED";
+      parsed: ReturnType<typeof parseGmailMessage>;
+      parseNote: string;
+    };
+
 /**
- * Stores the fetched email for this user (encrypted content, and the
- * encrypted raw message when available). A second Deep Check of the same
- * Gmail message reuses the stored copy.
+ * CPU work before any database write: parsing, and encrypting the original
+ * message. Kept outside the per-message lock so the lock is held briefly.
  */
-export async function storeAddonMessage(
+export async function prepareAddonMessage(
+  userId: string,
+  fetched: FetchedMessage,
+): Promise<PreparedAddonMessage> {
+  if (fetched.mode === "RAW")
+    return {
+      mode: "RAW",
+      parsed: await parseEml(fetched.bytes, "gmail-addon.eml"),
+      raw: encryptRawUpload(fetched.bytes, userId),
+    };
+  const parsed = parseGmailMessage(fetched.message);
+  return {
+    mode: "PARSED",
+    parsed,
+    parseNote: [parsed.parseNote, reducedNote(fetched.reason, rawMaxBytes())]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
+
+/**
+ * Writes a prepared email for this user (encrypted content, and the
+ * encrypted raw message when available). A second Deep Check of the same
+ * Gmail message reuses the stored copy. Pass a transaction client to make
+ * the writes part of the caller's transaction.
+ */
+export async function storePreparedAddonMessage(
   userId: string,
   gmailMessageId: string,
-  fetched: FetchedMessage,
+  prepared: PreparedAddonMessage,
+  db: Db = prisma,
 ) {
-  const existing = await findStoredAddonMessage(userId, gmailMessageId);
+  const existing = await findStoredAddonMessage(userId, gmailMessageId, db);
   if (existing) return { ...existing, reused: true };
   const retention = expiresAt();
-  if (fetched.mode === "RAW") {
-    const parsed = await parseEml(fetched.bytes, "gmail-addon.eml");
-    const duplicate = await prisma.storedEmail.findUnique({
+  const { parsed } = prepared;
+  if (prepared.mode === "RAW") {
+    const duplicate = await db.storedEmail.findUnique({
       where: {
-        userId_contentHash: { userId, contentHash: parsed.contentHash },
+        userId_contentHash: {
+          userId,
+          contentHash: prepared.parsed.contentHash,
+        },
       },
       select: { id: true },
     });
     if (duplicate)
       return { emailId: duplicate.id, mode: "RAW" as const, reused: true };
-    const raw = encryptRawUpload(fetched.bytes, userId);
-    const stored = await prisma.storedEmail.create({
-      data: {
-        userId,
-        source: "GMAIL_ADDON",
-        gmailMessageId,
-        contentHash: parsed.contentHash,
-        uploadedAt: new Date(),
-        sender: parsed.sender,
-        replyTo: parsed.replyTo,
-        recipients: parsed.recipients as Prisma.InputJsonValue,
-        subject: parsed.subject,
-        receivedAt: parsed.receivedAt,
-        plainTextBody: null,
-        selectedHeaders: parsed.selectedHeaders as Prisma.InputJsonValue,
-        rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
-        contentTruncated: parsed.contentTruncated,
-        parseNote: parsed.parseNote,
-        processingStatus: "NOT_ANALYZED",
-        expiresAt: retention,
-        attachments: { create: parsed.attachments },
-        rawMessage: {
-          create: {
-            userId,
-            ciphertext: raw.ciphertext,
-            sha256: raw.sha256,
-            sizeBytes: raw.sizeBytes,
-            keyVersion: raw.keyVersion,
-            expiresAt: retention,
-          },
-        },
-      },
-    });
-    await storeUploadedEmailContent(
-      userId,
-      stored.id,
-      {
-        plainTextBody: parsed.plainTextBody,
-        extractedLinks: parsed.extractedLinks,
-      },
-      retention,
-    );
-    return { emailId: stored.id, mode: "RAW" as const, reused: false };
   }
-  // Reduced: Gmail's parsed form (no raw bytes, so no independent DKIM check).
-  const parsed = parseGmailMessage(fetched.message);
-  const stored = await prisma.storedEmail.create({
+  const stored = await db.storedEmail.create({
     data: {
       userId,
       source: "GMAIL_ADDON",
       gmailMessageId,
+      ...(prepared.mode === "RAW"
+        ? { contentHash: prepared.parsed.contentHash }
+        : {}),
       uploadedAt: new Date(),
       sender: parsed.sender,
       replyTo: parsed.replyTo,
@@ -283,18 +286,36 @@ export async function storeAddonMessage(
       selectedHeaders: parsed.selectedHeaders as Prisma.InputJsonValue,
       rawHeaders: parsed.rawHeaders as Prisma.InputJsonValue,
       contentTruncated: parsed.contentTruncated,
-      parseNote: [parsed.parseNote, reducedNote(fetched.reason, rawMaxBytes())]
-        .filter(Boolean)
-        .join(" "),
+      parseNote:
+        prepared.mode === "RAW"
+          ? prepared.parsed.parseNote
+          : prepared.parseNote,
       processingStatus: "NOT_ANALYZED",
       expiresAt: retention,
       attachments: {
-        create: parsed.attachments.map((item) => ({
-          fileName: item.fileName,
-          mimeType: item.mimeType,
-          sizeBytes: item.sizeBytes,
-        })),
+        create:
+          prepared.mode === "RAW"
+            ? prepared.parsed.attachments
+            : prepared.parsed.attachments.map((item) => ({
+                fileName: item.fileName,
+                mimeType: item.mimeType,
+                sizeBytes: item.sizeBytes,
+              })),
       },
+      ...(prepared.mode === "RAW"
+        ? {
+            rawMessage: {
+              create: {
+                userId,
+                ciphertext: prepared.raw.ciphertext,
+                sha256: prepared.raw.sha256,
+                sizeBytes: prepared.raw.sizeBytes,
+                keyVersion: prepared.raw.keyVersion,
+                expiresAt: retention,
+              },
+            },
+          }
+        : {}),
     },
   });
   await storeUploadedEmailContent(
@@ -305,6 +326,22 @@ export async function storeAddonMessage(
       extractedLinks: parsed.extractedLinks,
     },
     retention,
+    db,
   );
-  return { emailId: stored.id, mode: "PARSED" as const, reused: false };
+  return { emailId: stored.id, mode: prepared.mode, reused: false };
+}
+
+/** Prepare and store in one step (no lock; used by scripts and tests). */
+export async function storeAddonMessage(
+  userId: string,
+  gmailMessageId: string,
+  fetched: FetchedMessage,
+) {
+  const existing = await findStoredAddonMessage(userId, gmailMessageId);
+  if (existing) return { ...existing, reused: true };
+  return storePreparedAddonMessage(
+    userId,
+    gmailMessageId,
+    await prepareAddonMessage(userId, fetched),
+  );
 }

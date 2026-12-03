@@ -36,6 +36,12 @@ export type DeepCheckOptions = {
   /** Phase 6.5: where the consent was given and which text the user saw. */
   origin?: "WEB" | "GMAIL_ADDON";
   consentVersion?: string;
+  /**
+   * Phase 6.5: an authorization the caller already created for this email
+   * (the Gmail Add-on creates it under its per-message lock). It is
+   * re-validated by withDeepCheck like any other.
+   */
+  authorizationId?: string;
 };
 
 /** Makes the email's content available for this Deep Check. */
@@ -103,20 +109,23 @@ export async function startDeepCheck(
   emailId: string,
   options: DeepCheckOptions,
 ) {
-  const authorization = await createDeepCheckAuthorization(
-    userId,
-    emailId,
-    {
-      allowUrlSubmission: options.allowUrlSubmission,
-      allowFileUpload: options.allowFileUpload,
-    },
-    options.behavioral && options.playbook
-      ? "FULL"
-      : options.playbook
-        ? "PLAYBOOK_ONLY"
-        : "BEHAVIORAL_ONLY",
-    { origin: options.origin, consentVersion: options.consentVersion },
-  );
+  // The Gmail Add-on creates the authorization under its per-message lock.
+  const authorization = options.authorizationId
+    ? { id: options.authorizationId }
+    : await createDeepCheckAuthorization(
+        userId,
+        emailId,
+        {
+          allowUrlSubmission: options.allowUrlSubmission,
+          allowFileUpload: options.allowFileUpload,
+        },
+        options.behavioral && options.playbook
+          ? "FULL"
+          : options.playbook
+            ? "PLAYBOOK_ONLY"
+            : "BEHAVIORAL_ONLY",
+        { origin: options.origin, consentVersion: options.consentVersion },
+      );
   return withDeepCheck(authorization.id, { userId, emailId }, async () => {
     const content = await ensureEmailContent(userId, emailId);
     // Phase 6.4: the Playbook investigation starts before the Behavioral AI,
